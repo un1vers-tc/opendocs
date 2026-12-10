@@ -16,12 +16,14 @@
 - (Fase 1, adelantado) 1.1 `core::money` + `tests/fixtures/money.json` + `src/lib/money.ts`: mismos vectores en cargo test y Vitest
 - (Fase 1, adelantado) 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN mod 97) con `tests/fixtures/validate.json`
 
+- (Fase 1, adelantado) 1.3 `core::{db,error,hlc}`: rusqlite bundled, migración v1 (`migrations/001_init.sql`, todas las tablas + triggers de inmutabilidad), `Db::write` (transacción + sello hlc/local_seq), snapshot antes de migrar. Migraciones a mano con `user_version` (sin rusqlite_migration)
+
 ## En curso
 - Revisión de la Fase 0 por el `architect` → `docs/REVIEW-phase0.md`
 
 ## Siguiente paso exacto
 1. Corregir lo grave de `docs/REVIEW-phase0.md`, marcar COMPLIANCE.md, commit, línea `✔ Fase 0 terminada`
-2. Fase 1 según PLAN §8: 1.3 `core::db` (rusqlite, migración v1, helper de escritura); 1.4 numeración…
+2. Fase 1 según PLAN §8: 1.4 `core::numbering` (contadores, lease, `issue()` + tests); 1.5 tests de los triggers (ya están en la migración v1); 1.6 comandos…
 
 ## Decisiones
 - Diseño completo en `docs/PLAN.md` (talonario único para series fiscales, sync Noise sobre TCP, copia cifrada con age, PDF con Typst)

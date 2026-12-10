@@ -3,6 +3,9 @@
 //! This crate has no Tauri dependency so that the rules (money, numbering,
 //! immutability of issued invoices) can be tested with plain `cargo test`.
 
+pub mod db;
+pub mod error;
+pub mod hlc;
 pub mod money;
 pub mod validate;
 
