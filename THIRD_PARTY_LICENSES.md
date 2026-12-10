@@ -127,7 +127,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | xmlchars | 2.2.0 | MIT |
 | zimmerframe | 1.1.5 | MIT |
 
-## Cargo crates (608)
+## Cargo crates (615)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -139,6 +139,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | anyhow | 1.0.105 | MIT OR Apache-2.0 |
 | approx | 0.5.1 | Apache-2.0 |
 | ar_archive_writer | 0.5.5 | Apache-2.0 WITH LLVM-exception |
+| argon2 | 0.6.0 | MIT OR Apache-2.0 |
 | arrayref | 0.3.9 | BSD-2-Clause |
 | arrayvec | 0.7.9 | MIT OR Apache-2.0 |
 | async-channel | 2.5.0 | Apache-2.0 OR MIT |
@@ -150,6 +151,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | base64 | 0.21.7 | MIT OR Apache-2.0 |
 | base64 | 0.22.1 | MIT OR Apache-2.0 |
 | base64 | 0.23.1 | MIT OR Apache-2.0 |
+| base64ct | 1.8.3 | Apache-2.0 OR MIT |
 | biblatex | 0.12.0 | MIT OR Apache-2.0 |
 | bincode | 1.3.3 | MIT |
 | bit-set | 0.11.1 | Apache-2.0 OR MIT |
@@ -157,6 +159,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | bit-vec | 0.10.2 | Apache-2.0 OR MIT |
 | bit-vec | 0.8.0 | Apache-2.0 OR MIT |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 |
+| blake2 | 0.11.0 | MIT OR Apache-2.0 |
 | block-buffer | 0.12.2 | MIT OR Apache-2.0 |
 | block2 | 0.6.2 | MIT |
 | brotli | 9.1.5 | BSD-3-Clause AND MIT |
@@ -187,6 +190,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | ciborium-io | 0.2.2 | Apache-2.0 |
 | ciborium-ll | 0.2.2 | Apache-2.0 |
 | citationberg | 0.7.0 | MIT OR Apache-2.0 |
+| cmov | 0.5.4 | Apache-2.0 OR MIT |
 | cobs | 0.3.0 | MIT OR Apache-2.0 |
 | codex | 0.3.0 | Apache-2.0 |
 | color | 0.3.3 | Apache-2.0 OR MIT |
@@ -215,6 +219,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | csv | 1.4.0 | Unlicense/MIT |
 | csv-core | 0.1.13 | Unlicense/MIT |
 | ctor | 1.0.14 | Apache-2.0 OR MIT |
+| ctutils | 0.4.9 | Apache-2.0 OR MIT |
 | darling | 0.24.1 | MIT |
 | darling_core | 0.24.1 | MIT |
 | darling_macro | 0.24.1 | MIT |
@@ -444,10 +449,12 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | parking | 2.2.1 | Apache-2.0 OR MIT |
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 |
+| password-hash | 0.6.1 | MIT OR Apache-2.0 |
 | paste | 1.0.15 | MIT OR Apache-2.0 |
 | pdf-writer | 0.15.0 | MIT OR Apache-2.0 |
 | peniko | 0.6.1 | Apache-2.0 OR MIT |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
+| phc | 0.6.1 | Apache-2.0 OR MIT |
 | phf | 0.13.1 | MIT |
 | phf | 0.14.0 | MIT |
 | phf_codegen | 0.14.0 | MIT |

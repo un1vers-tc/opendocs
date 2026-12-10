@@ -17,6 +17,7 @@ export const es = {
     oneResult: "1 resultado",
     results: "{n} resultados",
     emptyTable: "No hay nada todavía.",
+    cancel: "Cancelar",
   },
   tabs: {
     label: "Secciones de opendocx",
@@ -267,6 +268,24 @@ export const es = {
     title: "Word y Excel",
     intro: "El editor de documentos y la hoja de cálculo llegarán en una próxima versión.",
   },
+  lock: {
+    title: "opendocx está bloqueado",
+    intro: "Escribe tu PIN para seguir.",
+    pin: "PIN",
+    unlock: "Desbloquear",
+    wrong: "PIN incorrecto. Intentos que quedan: {n}.",
+    wait: "Has fallado varias veces. Espera {s} segundos y vuelve a intentarlo.",
+    forgot: "He olvidado el PIN",
+    recoveryIntro:
+      "Escribe el código de recuperación que apuntaste al poner el PIN. Se quitará el PIN y podrás poner otro en Ajustes.",
+    recoveryCode: "Código de recuperación",
+    recoveryHint: "12 letras y números. Ejemplo: ABCD-2345-EFGH",
+    recover: "Usar el código",
+    wrongCode: "El código no es correcto. Intentos que quedan: {n}.",
+    recovered: "PIN quitado. Puedes poner uno nuevo en Ajustes.",
+    backToPin: "Volver al PIN",
+    unlocked: "opendocx desbloqueado.",
+  },
   ajustes: {
     title: "Ajustes",
     appearance: "Apariencia",
@@ -311,6 +330,30 @@ export const es = {
     textSizeHelp: "Cambia el tamaño de las letras de toda la aplicación en este dispositivo.",
     textSizes: { normal: "Normal", grande: "Grande", "muy-grande": "Muy grande" },
     textSizeNow: "Tamaño del texto: {size}.",
+    lockTitle: "Bloqueo con PIN",
+    lockHelp:
+      "Pide un PIN al abrir opendocx y tras un rato sin usarlo. Protege la aplicación, no el dispositivo: pon también un bloqueo de pantalla.",
+    lockOff: "No hay PIN puesto.",
+    lockOn: "El PIN está puesto.",
+    newPin: "PIN nuevo",
+    newPinHint: "Entre 4 y 12 números.",
+    repeatPin: "Repite el PIN",
+    pinMismatch: "Los dos PIN no coinciden. Escríbelos otra vez.",
+    setPin: "Poner PIN",
+    changePin: "Cambiar el PIN",
+    removePin: "Quitar el PIN",
+    removeConfirm: "¿Quitar el PIN? opendocx se abrirá sin pedirlo.",
+    pinRemoved: "PIN quitado.",
+    pinSaved: "PIN guardado.",
+    recoveryTitle: "Apunta tu código de recuperación",
+    recoveryText:
+      "Si olvidas el PIN, este código lo quita. Apúntalo en un papel y guárdalo lejos del dispositivo. Solo se muestra ahora.",
+    recoveryWarning: "Si pierdes el PIN y este código, no podrás abrir opendocx en este dispositivo.",
+    recoveryDone: "Ya lo he apuntado",
+    autoLock: "Bloquear tras un rato sin usarlo",
+    autoLockOptions: { 0: "Nunca", 1: "1 minuto", 5: "5 minutos", 15: "15 minutos", 30: "30 minutos" },
+    autoLockSaved: "Bloqueo automático guardado.",
+    lockNow: "Bloquear ahora",
     about: "Acerca de",
     version: "Versión",
     license: "Licencia",
@@ -345,9 +388,13 @@ export const es = {
       export_failed: "No se ha podido crear el archivo. Vuelve a intentarlo.",
       not_available: "Esto solo funciona en la aplicación instalada.",
       unknown: "Algo ha fallado. Vuelve a intentarlo.",
+      locked: "opendocx está bloqueado. Escribe tu PIN para seguir.",
+      lock_failed: "No se ha podido comprobar el PIN. Vuelve a intentarlo.",
+      pin_not_set: "No hay ningún PIN puesto.",
     },
     /** `{campo}` is replaced by the field name below. */
     reasons: {
+      pin_format: "Revisa {campo}: debe tener entre 4 y 12 números, sin letras.",
       required: "Falta {campo}.",
       empty: "Falta {campo}.",
       format: "Revisa {campo}: no tiene un formato válido.",
@@ -369,6 +416,8 @@ export const es = {
     },
     /** Clearer wording for some field + reason pairs. */
     specific: {
+      "recovery_code.format":
+        "El código de recuperación tiene 12 letras y números, por ejemplo ABCD-2345-EFGH. Revísalo.",
       "client.required": "Elige un cliente.",
       "client_nif.required":
         "Falta el NIF del cliente. Una factura lo necesita: añádelo en la ficha del cliente.",
@@ -382,6 +431,9 @@ export const es = {
       "payment_terms_days.format": "Escribe un número de días entre 0 y 365.",
     },
     fields: {
+      pin: "el PIN",
+      recovery_code: "el código de recuperación",
+      auto_lock: "el bloqueo automático",
       legal_name: "el nombre o razón social",
       nif: "el NIF",
       address: "la dirección",

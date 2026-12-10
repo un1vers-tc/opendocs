@@ -1,7 +1,7 @@
 //! Files written for the user: exported PDF and .docx. They go to the
 //! output folder chosen in Ajustes, or to "Documentos/opendocx" by default.
 
-use crate::commands::{AppState, CommandError};
+use crate::commands::{open_db, AppState, CommandError};
 use opendocx_core::{documents, settings};
 use opendocx_export::pdf::{document_pdf, PdfExtras};
 use std::path::PathBuf;
@@ -17,7 +17,7 @@ fn failed(code: &str) -> CommandError {
 /// The folder where exported files are saved (created if missing).
 pub fn output_dir(app: &AppHandle, state: &State<'_, AppState>) -> Result<PathBuf, CommandError> {
     let chosen: Option<String> = {
-        let db = state.db.lock().map_err(|_| failed("internal"))?;
+        let db = open_db(state)?;
         settings::get_local(db.conn(), OUTPUT_DIR_KEY)?
     };
     let dir = match chosen.filter(|d| !d.trim().is_empty()) {
@@ -43,7 +43,7 @@ pub fn export_pdf(
     id: String,
 ) -> Result<String, CommandError> {
     let (doc, footer) = {
-        let db = state.db.lock().map_err(|_| failed("internal"))?;
+        let db = open_db(&state)?;
         let doc = documents::get(db.conn(), &id)?;
         let footer = settings::invoice(db.conn())?.footer_note;
         (doc, footer)
@@ -77,7 +77,7 @@ pub fn export_docx(
         return Err(failed("export_failed"));
     }
     let doc = {
-        let db = state.db.lock().map_err(|_| failed("internal"))?;
+        let db = open_db(&state)?;
         documents::get(db.conn(), &id)?
     };
     let path = output_dir(&app, &state)?.join(opendocx_export::file_name(&doc, "docx"));

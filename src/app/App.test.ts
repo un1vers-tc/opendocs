@@ -17,6 +17,7 @@ async function violations(): Promise<string[]> {
 describe("App shell", () => {
   it("has no axe violations in any of the three sections", async () => {
     render(App);
+    await screen.findByRole("tab", { name: es.tabs.facturas });
     for (const label of [es.tabs.facturas, es.tabs.editor, es.tabs.ajustes]) {
       await fireEvent.click(screen.getByRole("tab", { name: label }));
       expect(screen.getByRole("tabpanel", { name: label })).toBeTruthy();

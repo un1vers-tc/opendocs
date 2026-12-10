@@ -2,10 +2,12 @@
 
 mod commands;
 mod files;
+mod lock;
 
 use commands::AppState;
 use opendocx_core::db::Db;
 use opendocx_core::AppInfo;
+use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
 use tauri::Manager;
 
@@ -26,7 +28,12 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             let db = Db::open(&dir.join(DATABASE_FILE))?;
-            app.manage(AppState { db: Mutex::new(db) });
+            // With a PIN set, the app starts locked.
+            let locked = opendocx_core::lock::status(db.conn(), lock::now_ms())?.enabled;
+            app.manage(AppState {
+                db: Mutex::new(db),
+                locked: AtomicBool::new(locked),
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -59,6 +66,13 @@ pub fn run() {
             commands::rectify_document,
             files::export_pdf,
             files::export_docx,
+            lock::lock_status,
+            lock::unlock,
+            lock::recover_pin,
+            lock::lock_now,
+            lock::set_pin,
+            lock::remove_pin,
+            lock::set_auto_lock,
         ])
         .run(tauri::generate_context!())
         .expect("error while running opendocx");

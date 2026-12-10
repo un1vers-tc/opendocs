@@ -3,6 +3,7 @@
   import { getAppInfo, type AppInfo } from "../../lib/api/app";
   import ThemeToggle from "../../lib/ui/ThemeToggle.svelte";
   import IssuerSettings from "./IssuerSettings.svelte";
+  import LockSettings from "./LockSettings.svelte";
   import TaxSettingsForm from "./TaxSettingsForm.svelte";
   import TextSizePicker from "./TextSizePicker.svelte";
 
@@ -20,6 +21,7 @@
 
   <IssuerSettings />
   <TaxSettingsForm />
+  <LockSettings />
 
   <div class="card">
     <h3>{es.ajustes.appearance}</h3>

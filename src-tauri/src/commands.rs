@@ -10,11 +10,14 @@ use opendocx_core::model::{
 };
 use opendocx_core::{clients, dates, numbering, settings};
 use serde::Serialize;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard};
 use tauri::State;
 
 pub struct AppState {
     pub db: Mutex<Db>,
+    /// The app is locked with the PIN: only the lock commands work.
+    pub locked: AtomicBool,
 }
 
 /// Error sent to the UI. `code` picks the Spanish message (src/lib/api/errors.ts);
@@ -66,16 +69,21 @@ impl CommandError {
     }
 }
 
-type CommandResult<T> = Result<T, CommandError>;
+pub type CommandResult<T> = Result<T, CommandError>;
+
+/// The database, unless the app is locked with the PIN.
+pub fn open_db(state: &AppState) -> CommandResult<MutexGuard<'_, Db>> {
+    if state.locked.load(Ordering::SeqCst) {
+        return Err(CommandError::code("locked"));
+    }
+    state.db.lock().map_err(|_| CommandError::code("internal"))
+}
 
 fn with_db<T>(
     state: &State<'_, AppState>,
     f: impl FnOnce(&mut Db) -> opendocx_core::error::Result<T>,
 ) -> CommandResult<T> {
-    let mut db = state
-        .db
-        .lock()
-        .map_err(|_| CommandError::code("internal"))?;
+    let mut db = open_db(state)?;
     Ok(f(&mut db)?)
 }
 
@@ -335,5 +343,16 @@ mod tests {
         );
         let rule = CommandError::from(Error::Rule("already_issued"));
         assert_eq!(rule.code, "already_issued");
+    }
+
+    #[test]
+    fn a_locked_app_refuses_the_database() {
+        let state = AppState {
+            db: Mutex::new(Db::open_in_memory().unwrap()),
+            locked: AtomicBool::new(true),
+        };
+        assert_eq!(open_db(&state).err().unwrap().code, "locked");
+        state.locked.store(false, Ordering::SeqCst);
+        assert!(open_db(&state).is_ok());
     }
 }

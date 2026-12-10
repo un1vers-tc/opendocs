@@ -47,6 +47,9 @@ Fuera de esos dos casos, opendocx no se conecta a Internet.
 - **opendocx no puede borrar a distancia los datos de un móvil perdido.** Puedes desvincularlo
   para que deje de sincronizar, pero lo que ya tenía guardado sigue en él. Usa el bloqueo de
   pantalla del móvil.
+- **El PIN de opendocx bloquea la aplicación, no cifra los datos.** Sirve para que nadie la abra
+  con el dispositivo en la mano. El PIN y el código de recuperación se guardan solo como huella
+  Argon2id, nunca tal cual. Si pierdes los dos, no podrás abrir opendocx en ese dispositivo.
 - Los PDF y .docx que exportas o compartes ya no dependen de opendocx: quien los reciba los tiene.
 
 ## Tus derechos sobre los datos

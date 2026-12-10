@@ -4,6 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { InvoiceSettings, Issuer, TaxSettings } from "../../lib/api/types";
 import { es } from "../../lib/i18n/es";
+import { appLock } from "../../lib/lock.svelte";
 import { getTextSize, setTextSize } from "../../lib/ui/textSize.svelte";
 import Ajustes from "./Ajustes.svelte";
 
@@ -55,6 +56,11 @@ function backend(issuer: Issuer | null = ISSUER): Calls {
       case "save_invoice_settings":
         invoice = args.invoice as InvoiceSettings;
         return invoice;
+      case "set_pin":
+        return "ABCD-2345-EFGH";
+      case "set_auto_lock":
+      case "remove_pin":
+        return null;
       default:
         throw { code: "unknown" };
     }
@@ -71,6 +77,7 @@ describe("Ajustes", () => {
   afterEach(() => {
     clearMocks();
     setTextSize("normal");
+    Object.assign(appLock, { enabled: false, locked: false, autoLockMin: 5 });
     delete (globalThis as { isTauri?: boolean }).isTauri;
   });
 
@@ -147,5 +154,30 @@ describe("Ajustes", () => {
     expect(getTextSize()).toBe("grande");
     expect(document.documentElement.dataset.textSize).toBe("grande");
     expect(localStorage.getItem("opendocx.textSize")).toBe("grande");
+  });
+
+  it("sets a PIN, shows the recovery code once and sets the auto-lock", async () => {
+    const calls = backend();
+    render(Ajustes);
+    expect(screen.getByText(t.lockOff)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: t.setPin }));
+    await fireEvent.input(screen.getByLabelText(/^PIN nuevo/), { target: { value: "4826" } });
+    await fireEvent.input(screen.getByLabelText(/^Repite el PIN/), { target: { value: "4827" } });
+    await fireEvent.click(screen.getByRole("button", { name: t.setPin }));
+    expect(screen.getByText(t.pinMismatch)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Repite el PIN/));
+
+    await fireEvent.input(screen.getByLabelText(/^Repite el PIN/), { target: { value: "4826" } });
+    await fireEvent.click(screen.getByRole("button", { name: t.setPin }));
+    const dialog = await screen.findByRole("dialog", { name: t.recoveryTitle });
+    expect(dialog.textContent).toContain("ABCD-2345-EFGH");
+    expect(sent(calls, "set_pin")).toEqual({ pin: "4826" });
+    await fireEvent.click(screen.getByRole("button", { name: t.recoveryDone }));
+    expect(screen.queryByText("ABCD-2345-EFGH")).toBeNull();
+
+    expect(screen.getByText(t.lockOn)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("radio", { name: t.autoLockOptions[15] }));
+    await waitFor(() => expect(sent(calls, "set_auto_lock")).toEqual({ minutes: 15 }));
+    expect(appLock.autoLockMin).toBe(15);
   });
 });
