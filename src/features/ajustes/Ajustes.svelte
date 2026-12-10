@@ -4,6 +4,7 @@
   import ThemeToggle from "../../lib/ui/ThemeToggle.svelte";
   import IssuerSettings from "./IssuerSettings.svelte";
   import LockSettings from "./LockSettings.svelte";
+  import StyleSettings from "./StyleSettings.svelte";
   import OutputFolderSettings from "./OutputFolderSettings.svelte";
   import TaxSettingsForm from "./TaxSettingsForm.svelte";
   import TextSizePicker from "./TextSizePicker.svelte";
@@ -22,6 +23,7 @@
 
   <IssuerSettings />
   <TaxSettingsForm />
+  <StyleSettings />
   <OutputFolderSettings />
   <LockSettings />
 

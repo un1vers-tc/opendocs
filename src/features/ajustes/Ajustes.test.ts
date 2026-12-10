@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import axe from "axe-core";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { InvoiceSettings, Issuer, TaxSettings } from "../../lib/api/types";
+import type { DocumentStyle, InvoiceSettings, Issuer, TaxSettings } from "../../lib/api/types";
 import { es } from "../../lib/i18n/es";
 import { appLock } from "../../lib/lock.svelte";
 import { getTextSize, setTextSize } from "../../lib/ui/textSize.svelte";
@@ -36,6 +36,7 @@ function backend(issuer: Issuer | null = ISSUER): Calls {
     reducido_note: "",
   };
   let invoice: InvoiceSettings = { payment_terms_days: 30, footer_note: "" };
+  let style: DocumentStyle = { accent: "#6d28d9", font: "sans", logo_position: "left" };
   mockIPC((command, raw) => {
     const args = (raw ?? {}) as Record<string, unknown>;
     calls.push([command, args]);
@@ -56,6 +57,15 @@ function backend(issuer: Issuer | null = ISSUER): Calls {
       case "save_invoice_settings":
         invoice = args.invoice as InvoiceSettings;
         return invoice;
+      case "get_style":
+        return style;
+      case "save_style": {
+        const next = args.style as DocumentStyle;
+        // Same rule as the core: dark enough for paper.
+        if (next.accent === "#ffff00") throw { code: "invalid", field: "accent", reason: "low_contrast" };
+        style = next;
+        return style;
+      }
       case "output_folder":
         return { path: "G:\\Mi unidad\\opendocx", chosen: false, google_drive: true };
       case "choose_output_folder":
@@ -117,6 +127,33 @@ describe("Ajustes", () => {
     backend(null);
     render(Ajustes);
     expect(await screen.findByText(t.noIssuer)).toBeTruthy();
+  });
+
+  it("saves the document style and shows the core's contrast message inline", async () => {
+    const calls = backend();
+    render(Ajustes);
+    const color = await screen.findByLabelText(/^Color de los títulos/);
+    expect((color as HTMLInputElement).value).toBe("#6d28d9");
+
+    await fireEvent.input(color, { target: { value: "#ffff00" } });
+    await fireEvent.click(screen.getByRole("radio", { name: t.styleFonts.serif }));
+    await fireEvent.click(screen.getByRole("radio", { name: t.styleLogos.right }));
+    await fireEvent.click(screen.getByRole("button", { name: t.saveStyle }));
+    expect(await screen.findByText(/demasiado claro/)).toBeTruthy();
+    expect(color.getAttribute("aria-invalid")).toBe("true");
+
+    await fireEvent.input(color, { target: { value: "not a colour" } });
+    await fireEvent.click(screen.getByRole("button", { name: t.saveStyle }));
+    expect(await screen.findByText(/no tiene un formato válido/)).toBeTruthy();
+    expect(calls.filter(([c]) => c === "save_style")).toHaveLength(1);
+
+    await fireEvent.input(color, { target: { value: "#1d4ed8" } });
+    await fireEvent.click(screen.getByRole("button", { name: t.saveStyle }));
+    await waitFor(() => expect(calls.filter(([c]) => c === "save_style")).toHaveLength(2));
+    expect(sent(calls, "save_style")).toBeTruthy();
+    const last = calls.filter(([c]) => c === "save_style").at(-1)?.[1];
+    expect(last?.style).toEqual({ accent: "#1d4ed8", font: "serif", logo_position: "right" });
+    expect(screen.getByTestId("style-preview").classList.contains("serif")).toBe(true);
   });
 
   it("saves tax options in basis points and keeps the default among them", async () => {

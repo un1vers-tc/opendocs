@@ -236,5 +236,33 @@ describe("buildDocx", () => {
     // 4×2 stays 2:1 (pixels in EMU: 9525 each); never enlarged.
     expect(xml).toContain('cx="38100" cy="19050"');
   });
+
+  it("applies the document style: accent colour, serif font and logo alignment", async () => {
+    const png = Uint8Array.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x02, 0x08, 0x02, 0x00, 0x00, 0x00, 0xf0, 0xca, 0xea,
+      0x34, 0x00, 0x00, 0x00, 0x10, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xc8, 0xb6, 0x5f, 0x00,
+      0x47, 0x0c, 0xc8, 0x1c, 0x00, 0x84, 0x82, 0x0a, 0x51, 0x2e, 0x2a, 0xd7, 0x06, 0x00, 0x00, 0x00,
+      0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ]);
+    const style = { accent: "#1d4ed8", font: "serif", logo_position: "right" } as const;
+    const files = unzip(await buildDocx(invoice, { footer: "", logo: png, style }));
+    const styles = files.get("word/styles.xml") ?? "";
+    const heading1 = styles.match(/<w:style[^>]*w:styleId="Heading1".*?<\/w:style>/s)?.[0] ?? "";
+    expect(heading1).toContain('<w:color w:val="1D4ED8"');
+    expect(heading1).toContain('w:ascii="Times New Roman"');
+    expect(styles).not.toContain("Arial");
+    const dom = parse(files.get("word/document.xml"));
+    const logoParagraph = Array.from(dom.getElementsByTagNameNS(W, "p")).find(
+      (p) => p.getElementsByTagName("wp:docPr").length > 0,
+    );
+    expect(logoParagraph?.getElementsByTagNameNS(W, "jc")[0]?.getAttributeNS(W, "val")).toBe("right");
+    // The lines table header rule uses the accent too.
+    expect(files.get("word/document.xml")).toContain('w:color="1D4ED8"');
+
+    const plain = unzip(await buildDocx(invoice, { footer: "" }));
+    expect(plain.get("word/styles.xml")).toContain("6D28D9");
+    expect(plain.get("word/styles.xml")).toContain("Arial");
+  });
 });
 

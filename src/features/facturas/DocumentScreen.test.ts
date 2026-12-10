@@ -125,6 +125,8 @@ function backend(start: Document): Calls {
         return { ...draft, id: "doc-2", kind: "rectificativa" };
       case "get_invoice_settings":
         return { payment_terms_days: null, footer_note: "" };
+      case "get_style":
+        return { accent: "#6d28d9", font: "sans", logo_position: "left" };
       case "export_docx":
         return "Documentos/opendocx/Factura 2026-001 - Reformas Ejemplo SL.docx";
       default:

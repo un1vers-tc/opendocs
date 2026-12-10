@@ -27,7 +27,7 @@ import {
   TextRun,
   WidthType,
 } from "docx";
-import type { DocKind, Document, Unit } from "../api/types";
+import { DEFAULT_STYLE, type DocKind, type Document, type DocumentStyle, type Unit } from "../api/types";
 import { displayDate } from "../dates";
 import { formatEuros } from "../money";
 import { formatMilli, formatPercent } from "../numbers";
@@ -38,6 +38,8 @@ export interface DocxExtras {
   footer: string;
   /** The issuer's logo as PNG bytes, if any. */
   logo?: Uint8Array;
+  /** Colour, font and logo position from Ajustes (defaults if absent). */
+  style?: DocumentStyle;
 }
 
 /** Logo box: about 2 cm high, like the PDF (pixels at 96 per inch). */
@@ -81,7 +83,8 @@ const TEXT = {
 } as const;
 
 const LANGUAGE = "es-ES";
-const FONT = "Arial"; // by name only; Word/LibreOffice substitute Liberation Sans
+// Fonts by name only; Word/LibreOffice substitute Liberation Sans / Serif.
+const FONTS = { sans: "Arial", serif: "Times New Roman" } as const;
 const NBSP = " ";
 
 // A4 in twips (1/20 pt); margins as in the PDF: 2 cm, bottom 2.5 cm.
@@ -125,11 +128,23 @@ function addressLines(address: string, postalCode: string, city: string, provinc
 }
 
 function heading(text: string, level: 1 | 2): Paragraph {
+  // Colour and font come from the heading styles (see `buildDocx`).
   return new Paragraph({
     heading: level === 1 ? HeadingLevel.HEADING_1 : HeadingLevel.HEADING_2,
     children: runs(text),
   });
 }
+
+/** `#rrggbb` as the six hex digits Word expects; the default if malformed. */
+function accentHex(accent: string): string {
+  return /^#[0-9a-fA-F]{6}$/.test(accent) ? accent.slice(1).toUpperCase() : DEFAULT_STYLE.accent.slice(1).toUpperCase();
+}
+
+const LOGO_ALIGNMENT = {
+  left: AlignmentType.LEFT,
+  right: AlignmentType.RIGHT,
+  center: AlignmentType.CENTER,
+} as const;
 
 /** One paragraph, one line per entry (`w:br` between them). */
 function block(entries: string[], first: TextRun[] = []): Paragraph | null {
@@ -145,9 +160,9 @@ function labelled(label: string, value: string): Paragraph {
   return new Paragraph({ children: [new TextRun({ text: `${label} `, bold: true }), ...runs(value)] });
 }
 
-function cell(text: string, column: number, header: boolean): TableCell {
+function cell(text: string, column: number, header: boolean, accent: string): TableCell {
   const rule = header
-    ? { style: BorderStyle.SINGLE, size: 8, color: "000000" }
+    ? { style: BorderStyle.SINGLE, size: 8, color: accent }
     : { style: BorderStyle.SINGLE, size: 4, color: "8C8C8C" };
   return new TableCell({
     width: { size: COLUMNS[column] ?? NUMBER_COLUMN, type: WidthType.DXA },
@@ -161,11 +176,11 @@ function cell(text: string, column: number, header: boolean): TableCell {
   });
 }
 
-function linesTable(doc: Document): Table {
+function linesTable(doc: Document, accent: string): Table {
   const header = new TableRow({
     tableHeader: true,
     cantSplit: true,
-    children: [TEXT.description, TEXT.quantity, TEXT.price, TEXT.amount].map((t, i) => cell(t, i, true)),
+    children: [TEXT.description, TEXT.quantity, TEXT.price, TEXT.amount].map((t, i) => cell(t, i, true, accent)),
   });
   const rows = doc.lines.map(
     (line) =>
@@ -176,7 +191,7 @@ function linesTable(doc: Document): Table {
           `${formatMilli(line.quantity_milli)}${NBSP}${UNIT_LABEL[line.unit]}`,
           formatEuros(line.unit_price_cents),
           formatEuros(line.amount_cents),
-        ].map((t, i) => cell(t, i, false)),
+        ].map((t, i) => cell(t, i, false, accent)),
       }),
   );
   const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
@@ -202,6 +217,9 @@ function totalLine(label: string, value: string, strong = false): Paragraph {
 
 /** Builds the .docx of `doc` (same content as its PDF). */
 export async function buildDocx(doc: Document, extras: DocxExtras): Promise<Uint8Array> {
+  const style = extras.style ?? DEFAULT_STYLE;
+  const accent = accentHex(style.accent);
+  const font = FONTS[style.font] ?? FONTS.sans;
   const kind = KIND_TITLE[doc.kind];
   const fiscal = doc.kind === "factura" || doc.kind === "rectificativa";
   const draft = doc.status === "borrador";
@@ -252,6 +270,7 @@ export async function buildDocx(doc: Document, extras: DocxExtras): Promise<Uint
     body.push(
       new Paragraph({ children: [] }),
       new Paragraph({
+        alignment: LOGO_ALIGNMENT[style.logo_position] ?? AlignmentType.LEFT,
         children: [
           new ImageRun({
             type: "png",
@@ -281,7 +300,7 @@ export async function buildDocx(doc: Document, extras: DocxExtras): Promise<Uint
     );
   }
 
-  body.push(heading(TEXT.detail, 2), linesTable(doc), new Paragraph({ children: [] }));
+  body.push(heading(TEXT.detail, 2), linesTable(doc, accent), new Paragraph({ children: [] }));
 
   body.push(totalLine(TEXT.base, formatEuros(doc.base_cents)));
   body.push(
@@ -328,19 +347,19 @@ export async function buildDocx(doc: Document, extras: DocxExtras): Promise<Uint
     title: clean(title),
     creator: clean(issuerName),
     lastModifiedBy: clean(issuerName),
-    theme: { fonts: { headings: FONT, body: FONT } },
+    theme: { fonts: { headings: font, body: font } },
     styles: {
       default: {
         document: {
-          run: { font: FONT, size: 20, language: { value: LANGUAGE } },
+          run: { font, size: 20, language: { value: LANGUAGE } },
           paragraph: { spacing: { after: 60 } },
         },
         heading1: {
-          run: { font: FONT, size: 36, bold: true, color: "000000" },
+          run: { font, size: 36, bold: true, color: accent },
           paragraph: { spacing: { before: 0, after: 160 }, keepNext: true, outlineLevel: 0 },
         },
         heading2: {
-          run: { font: FONT, size: 24, bold: true, color: "000000" },
+          run: { font, size: 24, bold: true, color: accent },
           paragraph: { spacing: { before: 240, after: 80 }, keepNext: true, outlineLevel: 1 },
         },
       },

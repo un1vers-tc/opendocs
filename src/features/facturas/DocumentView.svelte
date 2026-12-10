@@ -10,6 +10,7 @@
     exportDocx,
     exportPdf,
     getInvoiceSettings,
+    getStyle,
     rectifyDocument,
     setArchived,
     setPayment,
@@ -107,12 +108,13 @@
   const saveWord = () =>
     run(async () => {
       const logoHash = doc.issuer?.logo_blob;
-      const [{ buildDocx }, settings, logo] = await Promise.all([
+      const [{ buildDocx }, settings, style, logo] = await Promise.all([
         import("../../lib/export/docx"),
         getInvoiceSettings(),
+        getStyle(),
         logoHash ? readBlob(logoHash).catch(() => undefined) : undefined,
       ]);
-      const bytes = await buildDocx(doc, { footer: settings.footer_note, logo });
+      const bytes = await buildDocx(doc, { footer: settings.footer_note, logo, style });
       const path = await exportDocx(doc.id, bytes);
       announce(t.wordSaved.replace("{ruta}", path), "ok");
     });
