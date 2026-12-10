@@ -9,14 +9,14 @@
 ## Hecho
 - **Fase 0:** base Tauri v2 + Svelte 5 + Vite + TS, workspace Cargo `crates/{core,sync,export}`, shell (pestañas, tema morado claro/oscuro, avisos aria-live), CSP y permisos mínimos, licencias (`pnpm licenses:check`), CI (check, tests, fmt, clippy, licencias), README, PRIVACIDAD, ACCESIBILIDAD
 - **Revisión Fase 0** (`docs/REVIEW-phase0.md`: 0 BLOCKER, 0 HIGH): corregidos M1, M3–M8 y L1–L4, L6, L7, L9–L12, L14; M2 a medias (LICENSE y lista de terceros van en el instalador + copyright en «Acerca de»; textos completos = tarea 5.8b)
-- **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` · 1.4–1.5 numeración, emisión, rectificativas, inmutabilidad · 1.6 comandos Tauri + API tipada + errores en español · 1.7 kit de UI accesible · 1.8 asistente de primer uso · 1.9 inicio · 1.10 clientes
+- **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` · 1.4–1.5 numeración, emisión, rectificativas, inmutabilidad · 1.6 comandos Tauri + API tipada + errores en español · 1.7 kit de UI accesible · 1.8 asistente de primer uso · 1.9 inicio · 1.10 clientes · 1.11 catálogo
 
 ## En curso
-- Nada a medias. 1.11 hecha: `CatalogueList.svelte` (trabajos con unidad y precio, Dialog, ocultar/borrar) + `src/lib/numbers.ts` (`parseCents`, `parseMilli`, `formatMilli`: «15,50», «1.500», «15.50»)
+- Nada a medias. 1.12 hecha: `DocumentForm.svelte` (cliente con Combobox + «Nuevo cliente», líneas con catálogo, IVA general/reducido/ISP, IRPF, fechas, notas, motivo en rectificativas; totales en vivo; autoguardado ~0,8 s y al salir; lista «Para emitirlo falta»; borrar borrador)
 
 ## Siguiente paso exacto
-1. 1.12 `DocumentForm.svelte` (vista `document` en `Facturas.svelte`): cliente con Combobox (+ «Nuevo cliente»), líneas (elegir del catálogo, descripción, cantidad, unidad, precio, quitar), IVA general/reducido/ISP, IRPF, fechas, notas; totales en vivo con `src/lib/money.ts`; autoguardado del borrador (`saveDocument`, con espera de ~1 s); `issueProblems` para mostrar qué falta
-2. 1.13 emitir (confirmación, número, bloqueo) → 1.14 lista con filtros/archivo/cobro → 1.15 presupuesto/albarán → 1.16 rectificativa
+1. 1.13 emitir: botón «Emitir factura» en `DocumentForm` (activo solo sin problemas y con talonario), Dialog de confirmación («después no se podrá cambiar»), `issueDocument`, y `DocumentView.svelte` de solo lectura para emitidas (número, datos congelados, totales, texto legal)
+2. 1.14 lista con filtros/archivo/cobro → 1.15 presupuesto/albarán (finalizar, convertir en factura, duplicar) → 1.16 rectificativa («Anular factura», «Corregir importes»)
 3. 1.17 PDF Typst, 1.18 .docx (subagente `expert`), 1.19–1.22
 
 ## Decisiones

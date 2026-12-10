@@ -75,3 +75,10 @@ export function formatMilli(milli: number): string {
   const fraction = (abs % 1000).toString().padStart(3, "0").replace(/0+$/, "");
   return `${negative ? "-" : ""}${whole}${fraction ? `,${fraction}` : ""}`;
 }
+
+/** Rate in basis points as a Spanish percentage number: 2100 → "21", 1050 → "10,5". */
+export function formatPercent(bp: number): string {
+  const whole = Math.trunc(bp / 100);
+  const fraction = (bp % 100).toString().padStart(2, "0").replace(/0+$/, "");
+  return fraction ? `${whole},${fraction}` : String(whole);
+}

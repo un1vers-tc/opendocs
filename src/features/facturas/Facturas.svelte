@@ -13,6 +13,7 @@
   import { announce } from "../../lib/ui/toast.svelte";
   import CatalogueList from "./CatalogueList.svelte";
   import ClientList from "./ClientList.svelte";
+  import DocumentForm from "./DocumentForm.svelte";
   import DocumentList from "./DocumentList.svelte";
   import FacturasHome, { type HomeTarget } from "./FacturasHome.svelte";
   import SetupWizard from "./SetupWizard.svelte";
@@ -77,9 +78,10 @@
       <ClientList />
     {:else if view.name === "catalogue"}
       <CatalogueList />
-    {:else}
-      <h2 tabindex="-1">{f.newInvoice}</h2>
-      <p>{f.comingSoon}</p>
+    {:else if view.name === "document"}
+      {#key view.id}
+        <DocumentForm id={view.id} onclose={home} />
+      {/key}
     {/if}
   {/if}
 </div>

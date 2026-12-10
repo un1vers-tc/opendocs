@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMilli, parseCents, parseMilli } from "./numbers";
+import { formatMilli, formatPercent, parseCents, parseMilli } from "./numbers";
 
 describe("parseCents", () => {
   it.each([
@@ -53,4 +53,15 @@ describe("quantities", () => {
     expect(formatMilli(milli)).toBe(text);
     expect(parseMilli(text)).toEqual({ ok: true, value: milli });
   });
+});
+
+it("formats rates as percentages", () => {
+  expect([2100, 1000, 1050, 0, 1500, 100].map(formatPercent)).toEqual([
+    "21",
+    "10",
+    "10,5",
+    "0",
+    "15",
+    "1",
+  ]);
 });

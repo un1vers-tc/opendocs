@@ -1,0 +1,616 @@
+<!--
+  Draft of an invoice, quote, delivery note or corrective invoice. Totals are
+  computed live with the same rules as the core (src/lib/money.ts); every
+  change is saved by itself after a short pause. The list under the form says
+  what is still missing to issue it.
+-->
+<script lang="ts">
+  import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { errorMessage, fieldMessage } from "../../lib/api/errors";
+  import {
+    deleteDocument,
+    getDocument,
+    getTaxSettings,
+    issueProblems,
+    listCatalogue,
+    listClients,
+    saveDocument,
+  } from "../../lib/api/facturas";
+  import type {
+    CatalogueItem,
+    Client,
+    Document,
+    DocumentInput,
+    IvaMode,
+    Problem,
+    TaxSettings,
+    Unit,
+  } from "../../lib/api/types";
+  import { es } from "../../lib/i18n/es";
+  import { formatCents, formatEuros, lineAmount, totals, type Totals } from "../../lib/money";
+  import { formatMilli, formatPercent, parseCents, parseMilli } from "../../lib/numbers";
+  import Button from "../../lib/ui/Button.svelte";
+  import Combobox from "../../lib/ui/Combobox.svelte";
+  import Dialog from "../../lib/ui/Dialog.svelte";
+  import Field from "../../lib/ui/Field.svelte";
+  import { announce } from "../../lib/ui/toast.svelte";
+  import ClientForm from "./ClientForm.svelte";
+  import { documentName } from "./labels";
+
+  interface Props {
+    id: string;
+    onclose: () => void;
+    /** Pause before saving, in milliseconds (0 in tests). */
+    saveDelay?: number;
+  }
+
+  let { id, onclose, saveDelay = 800 }: Props = $props();
+  const f = es.facturas;
+  const t = f.form;
+  const UNITS: Unit[] = ["m2", "ml", "h", "ud"];
+
+  interface LineDraft {
+    key: number;
+    catalogue_item_id: string | null;
+    description: string;
+    quantity: string;
+    unit: Unit;
+    price: string;
+  }
+  interface LineCheck {
+    quantity?: string;
+    price?: string;
+    amount: number | null;
+  }
+
+  let doc = $state<Document | null>(null);
+  let clients = $state<Client[]>([]);
+  let catalogue = $state<CatalogueItem[]>([]);
+  let tax = $state<TaxSettings | null>(null);
+
+  let clientId = $state<string | null>(null);
+  let clientQuery = $state("");
+  let issueDate = $state("");
+  let operationDate = $state("");
+  let dueDate = $state("");
+  let ivaMode = $state<IvaMode>("general");
+  let irpfBp = $state(0);
+  let notes = $state("");
+  let reason = $state("");
+  let lines = $state<LineDraft[]>([]);
+
+  let problems = $state<Problem[]>([]);
+  let saveState = $state<"saved" | "saving" | "invalid" | "error">("saved");
+  let newClientOpen = $state(false);
+  let clientBusy = $state(false);
+  let confirming = $state(false);
+  let linesBox: HTMLElement | undefined = $state();
+  let nextKey = 0;
+
+  const corrective = $derived(doc?.kind === "rectificativa");
+
+  function blankLine(): LineDraft {
+    return { key: nextKey++, catalogue_item_id: null, description: "", quantity: "", unit: "m2", price: "" };
+  }
+
+  function ivaBpFor(mode: IvaMode): number {
+    if (!tax || mode === "isp") return 0;
+    return mode === "reducido" ? tax.iva_reducido_bp : tax.iva_general_bp;
+  }
+
+  /** Parses every line once: errors to show, amounts, and the input to save. */
+  const built = $derived.by(() => {
+    const checks = new Map<number, LineCheck>();
+    const input: DocumentInput = {
+      client_id: clientId,
+      issue_date: issueDate || null,
+      operation_date: operationDate || null,
+      due_date: dueDate || null,
+      iva_mode: ivaMode,
+      irpf_bp: irpfBp,
+      lines: [],
+      notes,
+      rectification_reason: reason.trim() || null,
+      ready_to_issue: false,
+    };
+    let valid = true;
+    for (const line of lines) {
+      const check: LineCheck = { amount: null };
+      checks.set(line.key, check);
+      if (!line.description.trim() && !line.quantity.trim() && !line.price.trim()) continue;
+      const quantity = line.quantity.trim() ? parseMilli(line.quantity) : { ok: true as const, value: 0 };
+      const price = line.price.trim() ? parseCents(line.price) : { ok: true as const, value: 0 };
+      if (!quantity.ok) check.quantity = fieldMessage("quantity", quantity.error);
+      if (!price.ok) check.price = fieldMessage("unit_price", price.error);
+      if (!quantity.ok || !price.ok) {
+        valid = false;
+        continue;
+      }
+      try {
+        check.amount = lineAmount(quantity.value, price.value);
+      } catch {
+        check.price = fieldMessage("unit_price", "amount_out_of_range");
+        valid = false;
+        continue;
+      }
+      input.lines.push({
+        catalogue_item_id: line.catalogue_item_id,
+        description: line.description,
+        quantity_milli: quantity.value,
+        unit: line.unit,
+        unit_price_cents: price.value,
+      });
+    }
+    const ivaBp = corrective && doc ? doc.iva_bp : ivaBpFor(ivaMode);
+    const irpf = corrective && doc ? doc.irpf_bp : irpfBp;
+    let sums: Totals | null = null;
+    try {
+      sums = totals(
+        [...checks.values()].map((c) => c.amount ?? 0),
+        ivaBp,
+        irpf,
+      );
+    } catch {
+      valid = false;
+    }
+    return { input, checks, valid, sums, ivaBp, irpf };
+  });
+
+  onMount(async () => {
+    try {
+      const [loaded, clientList, items, taxSettings] = await Promise.all([
+        getDocument(id),
+        listClients(),
+        listCatalogue(),
+        getTaxSettings(),
+      ]);
+      clients = clientList;
+      catalogue = items;
+      tax = taxSettings;
+      clientId = loaded.client_id;
+      clientQuery =
+        clientList.find((c) => c.id === loaded.client_id)?.name ?? loaded.client?.name ?? "";
+      issueDate = loaded.issue_date ?? "";
+      operationDate = loaded.operation_date ?? "";
+      dueDate = loaded.due_date ?? "";
+      ivaMode = loaded.iva_mode;
+      irpfBp = loaded.irpf_bp;
+      notes = loaded.notes;
+      reason = loaded.rectification_reason ?? "";
+      lines = loaded.lines.map((line) => ({
+        key: nextKey++,
+        catalogue_item_id: line.catalogue_item_id,
+        description: line.description,
+        quantity: formatMilli(line.quantity_milli),
+        unit: line.unit,
+        price: formatCents(line.unit_price_cents),
+      }));
+      if (lines.length === 0) lines = [blankLine()];
+      doc = loaded;
+      problems = await issueProblems(id);
+    } catch (error) {
+      announce(errorMessage(error), "error");
+    }
+  });
+
+  // Autosave: after a pause, send the draft if it changed and every number is valid.
+  let lastSaved: string | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  $effect(() => {
+    if (!doc) return;
+    const { input, valid } = built;
+    const json = JSON.stringify(input);
+    untrack(() => {
+      if (lastSaved === null) {
+        lastSaved = json;
+        return;
+      }
+      clearTimeout(timer);
+      timer = undefined;
+      if (!valid) {
+        saveState = "invalid";
+        return;
+      }
+      if (json === lastSaved) {
+        if (saveState === "invalid") saveState = "saved";
+        return;
+      }
+      saveState = "saving";
+      timer = setTimeout(() => void save(json, input), saveDelay);
+    });
+  });
+
+  async function save(json: string, input: DocumentInput): Promise<void> {
+    timer = undefined;
+    try {
+      const saved = await saveDocument(id, input);
+      lastSaved = json;
+      doc = saved;
+      if (saveState === "saving") saveState = "saved";
+      problems = await issueProblems(id);
+    } catch (error) {
+      saveState = "error";
+      announce(`${t.saveFailed} ${errorMessage(error)}`, "error");
+    }
+  }
+
+  onDestroy(() => {
+    // Leaving the screen: send what is pending straight away.
+    if (timer !== undefined && built.valid) {
+      clearTimeout(timer);
+      void saveDocument(id, $state.snapshot(built.input)).catch((error: unknown) =>
+        announce(`${t.saveFailed} ${errorMessage(error)}`, "error"),
+      );
+    }
+  });
+
+  // Typing another name unselects the client.
+  $effect(() => {
+    const selected = clients.find((c) => c.id === clientId);
+    if (clientId && (!selected || selected.name !== clientQuery)) clientId = null;
+  });
+
+  function pick(line: LineDraft, itemId: string): void {
+    const item = catalogue.find((i) => i.id === itemId);
+    line.catalogue_item_id = item?.id ?? null;
+    if (!item) return;
+    line.description = item.description;
+    line.unit = item.unit;
+    line.price = formatCents(item.unit_price_cents);
+    if (!line.quantity.trim()) line.quantity = "1";
+  }
+
+  async function focusLine(key: number | null): Promise<void> {
+    await tick();
+    const target =
+      key === null
+        ? linesBox?.querySelector<HTMLElement>("[data-add-line]")
+        : linesBox?.querySelector<HTMLElement>(`[data-line-description="${key}"]`);
+    target?.focus();
+  }
+
+  async function addLine(): Promise<void> {
+    const line = blankLine();
+    lines.push(line);
+    await focusLine(line.key);
+  }
+
+  async function removeLine(index: number): Promise<void> {
+    lines.splice(index, 1);
+    announce(t.lineRemoved);
+    await focusLine(lines[index]?.key ?? lines[index - 1]?.key ?? null);
+  }
+
+  async function clientSaved(client: Client): Promise<void> {
+    newClientOpen = false;
+    clients = await listClients();
+    clientId = client.id;
+    clientQuery = client.name;
+  }
+
+  async function removeDraft(): Promise<void> {
+    clearTimeout(timer);
+    timer = undefined;
+    try {
+      await deleteDocument(id);
+      announce(t.removed, "ok");
+      onclose();
+    } catch (error) {
+      announce(errorMessage(error), "error");
+    }
+  }
+
+  const irpfOptions = $derived(
+    [...new Set([...(tax?.irpf_options_bp ?? [0]), irpfBp])].sort((a, b) => a - b),
+  );
+  const activeItems = $derived(catalogue.filter((i) => i.active));
+  const saveText = $derived(
+    { saved: t.saved, saving: t.saving, invalid: t.unsaved, error: t.saveFailed }[saveState],
+  );
+</script>
+
+{#if !doc}
+  <h2 tabindex="-1">{f.loading}</h2>
+{:else}
+  <h2 tabindex="-1">{documentName(doc)}</h2>
+  <p class="save-state" class:warn={saveState === "invalid" || saveState === "error"}>
+    {#if saveState === "invalid" || saveState === "error"}<span aria-hidden="true">⚠ </span>{/if}
+    {saveText}
+  </p>
+
+  <section aria-labelledby="client-title">
+    <h3 id="client-title">{t.client}</h3>
+    {#if corrective}
+      <p>{doc.client?.name ?? f.noClient}</p>
+      <p class="muted">{t.clientFixed}</p>
+      <Field label={t.reason} name="rectification_reason" multiline required bind:value={reason} />
+    {:else}
+      <Combobox
+        label={t.client}
+        hint={t.clientHint}
+        options={clients.map((c) => ({ value: c.id, label: c.name, detail: c.nif || undefined }))}
+        bind:query={clientQuery}
+        onselect={(option) => (clientId = option.value)}
+      />
+      <Button onclick={() => (newClientOpen = true)}>
+        <span aria-hidden="true">➕</span>
+        {t.newClient}
+      </Button>
+    {/if}
+  </section>
+
+  <section aria-labelledby="dates-title">
+    <h3 id="dates-title">{t.dates}</h3>
+    <div class="row">
+      <Field label={t.issueDate} hint={t.issueDateHint} type="date" bind:value={issueDate} />
+      <Field label={t.operationDate} type="date" bind:value={operationDate} />
+      <Field label={t.dueDate} type="date" bind:value={dueDate} />
+    </div>
+  </section>
+
+  <section aria-labelledby="lines-title" bind:this={linesBox}>
+    <h3 id="lines-title">{t.lines}</h3>
+    {#each lines as line, index (line.key)}
+      {@const check = built.checks.get(line.key)}
+      <fieldset class="line">
+        <legend>{t.line.replace("{n}", String(index + 1))}</legend>
+        {#if activeItems.length > 0}
+          <Field label={t.pick}>
+            {#snippet children(control)}
+              <select
+                id={control.id}
+                class="control"
+                value={line.catalogue_item_id ?? ""}
+                onchange={(e) => pick(line, e.currentTarget.value)}
+              >
+                <option value="">{t.pickNone}</option>
+                {#each activeItems as item (item.id)}
+                  <option value={item.id}>{item.description}</option>
+                {/each}
+              </select>
+            {/snippet}
+          </Field>
+        {/if}
+        <Field
+          label={t.description}
+          data-line-description={line.key}
+          autocomplete="off"
+          bind:value={line.description}
+        />
+        <div class="row">
+          <Field
+            label={t.quantity}
+            inputmode="decimal"
+            autocomplete="off"
+            bind:value={line.quantity}
+            error={check?.quantity}
+          />
+          <Field label={t.unit}>
+            {#snippet children(control)}
+              <select id={control.id} class="control" bind:value={line.unit}>
+                {#each UNITS as unit (unit)}
+                  <option value={unit}>{f.unitNames[unit]}</option>
+                {/each}
+              </select>
+            {/snippet}
+          </Field>
+          <Field
+            label={t.price}
+            inputmode="decimal"
+            autocomplete="off"
+            bind:value={line.price}
+            error={check?.price}
+          />
+        </div>
+        <div class="line-end">
+          <p class="amount">
+            {t.amount}: <strong>{formatEuros(check?.amount ?? 0)}</strong>
+          </p>
+          <Button variant="danger" onclick={() => removeLine(index)}>
+            {t.removeLine.replace("{n}", String(index + 1))}
+          </Button>
+        </div>
+      </fieldset>
+    {/each}
+    <Button data-add-line onclick={addLine}>
+      <span aria-hidden="true">➕</span>
+      {t.addLine}
+    </Button>
+  </section>
+
+  <section aria-labelledby="tax-title">
+    <h3 id="tax-title">{t.tax}</h3>
+    {#if corrective}
+      <p class="muted">{t.ivaFixed}</p>
+    {:else}
+      <fieldset class="choices">
+        <legend>{t.iva}</legend>
+        {#each [["general", t.ivaGeneral.replace("{p}", formatPercent(ivaBpFor("general")))], ["reducido", t.ivaReducido.replace("{p}", formatPercent(ivaBpFor("reducido")))], ["isp", t.ivaIsp]] as const as [mode, label] (mode)}
+          <label class="choice">
+            <input type="radio" name="iva-{id}" value={mode} bind:group={ivaMode} />
+            {label}
+          </label>
+        {/each}
+      </fieldset>
+      <fieldset class="choices">
+        <legend>{t.irpf}</legend>
+        {#each irpfOptions as rate (rate)}
+          <label class="choice">
+            <input type="radio" name="irpf-{id}" value={rate} bind:group={irpfBp} />
+            {formatPercent(rate)} %
+          </label>
+        {/each}
+      </fieldset>
+    {/if}
+    <Field label={t.notes} multiline bind:value={notes} />
+  </section>
+
+  <section aria-labelledby="totals-title" class="totals">
+    <h3 id="totals-title">{t.totals}</h3>
+    {#if built.sums}
+      <dl>
+        <dt>{t.base}</dt>
+        <dd>{formatEuros(built.sums.base_cents)}</dd>
+        <dt>{t.ivaAmount.replace("{p}", formatPercent(built.ivaBp))}</dt>
+        <dd>{formatEuros(built.sums.iva_cents)}</dd>
+        {#if built.irpf > 0}
+          <dt>{t.irpfAmount.replace("{p}", formatPercent(built.irpf))}</dt>
+          <dd>−{formatEuros(built.sums.irpf_cents)}</dd>
+        {/if}
+        <dt class="total">{t.total}</dt>
+        <dd class="total">{formatEuros(built.sums.total_cents)}</dd>
+      </dl>
+    {/if}
+  </section>
+
+  <section aria-labelledby="missing-title" class="missing">
+    {#if problems.length > 0}
+      <h3 id="missing-title">{t.missing}</h3>
+      <ul>
+        {#each problems as problem (`${problem.field}.${problem.code}`)}
+          <li>{fieldMessage(problem.field, problem.code)}</li>
+        {/each}
+      </ul>
+    {:else}
+      <h3 id="missing-title">{t.ready}</h3>
+    {/if}
+  </section>
+
+  <p class="danger-zone">
+    {#if confirming}
+      <span role="alert" class="confirm">{t.confirmRemove}</span>
+      <Button variant="danger" onclick={removeDraft}>{f.clientsScreen.confirmYes}</Button>
+      <Button onclick={() => (confirming = false)}>{f.clientsScreen.confirmNo}</Button>
+    {:else}
+      <Button variant="danger" onclick={() => (confirming = true)}>{t.remove}</Button>
+    {/if}
+  </p>
+
+  <Dialog bind:open={newClientOpen} title={t.newClient}>
+    {#if newClientOpen}
+      <ClientForm
+        formId="new-client-form"
+        id={null}
+        initial={{
+          name: clientQuery,
+          nif: "",
+          address: "",
+          postal_code: "",
+          city: "",
+          province: "",
+          country: "ES",
+          email: "",
+          phone: "",
+          notes: "",
+        }}
+        onsaved={clientSaved}
+        bind:busy={clientBusy}
+      />
+    {/if}
+    {#snippet actions()}
+      <Button type="submit" form="new-client-form" variant="primary" busy={clientBusy}>
+        {f.clientsScreen.save}
+      </Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+<style>
+  section {
+    margin-bottom: var(--space-4);
+  }
+  .save-state {
+    color: var(--text-muted);
+  }
+  .save-state.warn {
+    color: var(--warn);
+    font-weight: 600;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+  }
+  .row > :global(*) {
+    flex: 1 1 12rem;
+  }
+  fieldset {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: var(--space-3) var(--space-4);
+    margin: 0 0 var(--space-3);
+  }
+  legend {
+    font-weight: 700;
+    padding: 0 var(--space-2);
+  }
+  .line-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .amount {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .choice {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target);
+    padding: var(--space-2) var(--space-3);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .choice:has(input:checked) {
+    border-color: var(--primary);
+    border-width: 3px;
+    background: var(--surface-2);
+  }
+  .choice input {
+    width: 1.25rem;
+    height: 1.25rem;
+    accent-color: var(--primary);
+  }
+  .totals dl {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    gap: var(--space-1) var(--space-4);
+    font-size: 1.25rem;
+    margin: 0;
+  }
+  .totals dd {
+    margin: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .totals .total {
+    font-weight: 700;
+    font-size: 1.5rem;
+  }
+  .missing {
+    border-left: 4px solid var(--border);
+    padding-left: var(--space-3);
+  }
+  .danger-zone {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .confirm {
+    font-weight: 600;
+    color: var(--danger);
+  }
+</style>
