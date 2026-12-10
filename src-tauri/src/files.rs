@@ -1,9 +1,11 @@
-//! Files written for the user: exported PDF and .docx. They go to the
+//! Files written for the user: exported PDF, .docx and the quarterly .xlsx. They go to the
 //! output folder chosen in Ajustes, or to "Documentos/opendocx" by default.
 
 use crate::commands::{open_db, AppState, CommandError};
+use opendocx_core::model::{DocStatus, DocumentFilter};
 use opendocx_core::{blobs, documents, settings};
 use opendocx_export::pdf::{document_pdf, PdfExtras};
+use opendocx_export::xlsx;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager, State};
@@ -200,6 +202,49 @@ pub fn export_pdf(
         failed("export_failed")
     })?;
     let path = output_dir(&app, &state)?.join(opendocx_export::file_name(&doc, "pdf"));
+    std::fs::write(&path, bytes).map_err(|e| {
+        eprintln!("opendocx: cannot write {}: {e}", path.display());
+        failed("io")
+    })?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// Saves the quarterly report of issued invoices («Facturas T1 2026.xlsx»)
+/// in the output folder and returns the file path. Archived invoices count:
+/// archiving only hides them from the list.
+#[tauri::command]
+pub fn export_quarter(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    year: i32,
+    quarter: u8,
+) -> Result<String, CommandError> {
+    if !(1..=4).contains(&quarter) || !(2000..=2999).contains(&year) {
+        return Err(failed("invalid"));
+    }
+    let docs = {
+        let db = open_db(&state)?;
+        let filter = DocumentFilter {
+            status: Some(DocStatus::Emitida),
+            include_archived: true,
+            ..DocumentFilter::default()
+        };
+        documents::list(db.conn(), &filter)?
+            .into_iter()
+            .filter(|row| row.kind.is_fiscal())
+            .filter(|row| {
+                row.issue_date
+                    .as_deref()
+                    .is_some_and(|date| xlsx::in_quarter(date, year, quarter))
+            })
+            .map(|row| documents::get(db.conn(), &row.id))
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    let bytes = xlsx::quarter_report(&docs, year, quarter).map_err(|e| {
+        eprintln!("opendocx: {e}");
+        failed("export_failed")
+    })?;
+    let path = output_dir(&app, &state)?.join(xlsx::quarter_file_name(year, quarter));
     std::fs::write(&path, bytes).map_err(|e| {
         eprintln!("opendocx: cannot write {}: {e}", path.display());
         failed("io")

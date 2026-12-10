@@ -70,6 +70,7 @@ pub fn run() {
             commands::rectify_document,
             files::export_pdf,
             files::export_docx,
+            files::export_quarter,
             files::output_folder,
             files::choose_output_folder,
             files::reset_output_folder,
