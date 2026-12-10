@@ -1,26 +1,38 @@
 <!--
   Root of "Facturas y albaranes". Shows the first-run wizard until the
-  contractor's details exist, then the home screen. When the view changes,
-  focus goes to the new heading so screen-reader users know where they are.
+  contractor's details exist, then the home screen and the screens it opens.
+  When the screen changes, focus goes to its heading so screen-reader users
+  know where they are (WCAG 2.4.3).
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { setupStatus } from "../../lib/api/facturas";
+  import { errorMessage } from "../../lib/api/errors";
+  import { createDocument, setupStatus } from "../../lib/api/facturas";
+  import type { DocKind } from "../../lib/api/types";
   import { es } from "../../lib/i18n/es";
-  import FacturasHome from "./FacturasHome.svelte";
+  import { announce } from "../../lib/ui/toast.svelte";
+  import DocumentList from "./DocumentList.svelte";
+  import FacturasHome, { type HomeTarget } from "./FacturasHome.svelte";
   import SetupWizard from "./SetupWizard.svelte";
 
-  type View = "loading" | "setup" | "home";
-  let view = $state<View>("loading");
+  type View =
+    | { name: "loading" }
+    | { name: "setup" }
+    | { name: "home" }
+    | { name: HomeTarget }
+    | { name: "document"; id: string };
+
+  const f = es.facturas;
+  let view = $state<View>({ name: "loading" });
   let root: HTMLElement | undefined = $state();
 
   onMount(async () => {
     try {
       const status = await setupStatus();
-      view = status.installed && status.has_issuer ? "home" : "setup";
+      view = { name: status.installed && status.has_issuer ? "home" : "setup" };
     } catch {
       // Outside the installed app (browser preview): nothing can be saved.
-      view = "home";
+      view = { name: "home" };
     }
   });
 
@@ -29,15 +41,42 @@
     await tick();
     root?.querySelector<HTMLElement>("h2")?.focus();
   }
+
+  async function create(kind: DocKind): Promise<void> {
+    try {
+      const doc = await createDocument(kind);
+      await go({ name: "document", id: doc.id });
+    } catch (error) {
+      announce(errorMessage(error), "error");
+    }
+  }
+
+  const open = (id: string) => go({ name: "document", id });
+  const home = () => go({ name: "home" });
 </script>
 
 <div bind:this={root} class="facturas">
-  {#if view === "loading"}
-    <p role="status">{es.facturas.loading}</p>
-  {:else if view === "setup"}
-    <SetupWizard ondone={() => go("home")} />
+  {#if view.name === "loading"}
+    <p role="status">{f.loading}</p>
+  {:else if view.name === "setup"}
+    <SetupWizard ondone={home} />
+  {:else if view.name === "home"}
+    <FacturasHome oncreate={create} onopen={open} onnavigate={(name) => go({ name })} />
   {:else}
-    <FacturasHome />
+    <nav aria-label={f.title}>
+      <button type="button" class="btn back" onclick={home}>
+        <span aria-hidden="true">←</span>
+        {f.back}
+      </button>
+    </nav>
+    {#if view.name === "documents"}
+      <DocumentList onopen={open} />
+    {:else}
+      <h2 tabindex="-1">
+        {view.name === "clients" ? f.clients : view.name === "catalogue" ? f.catalogue : f.newInvoice}
+      </h2>
+      <p>{f.comingSoon}</p>
+    {/if}
   {/if}
 </div>
 
@@ -45,5 +84,8 @@
   /* Larger text for a user who is not comfortable with computers. */
   .facturas {
     font-size: 1.125rem;
+  }
+  .back {
+    margin-bottom: var(--space-3);
   }
 </style>

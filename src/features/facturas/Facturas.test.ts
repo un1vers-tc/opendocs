@@ -3,6 +3,7 @@ import axe from "axe-core";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { es } from "../../lib/i18n/es";
+import { formatEuros } from "../../lib/money";
 import Facturas from "./Facturas.svelte";
 
 const t = es.facturas.wizard;
@@ -110,5 +111,77 @@ describe("first-run wizard", () => {
     expect(
       screen.getByText("Revisa el correo electrónico: no tiene un formato válido."),
     ).toBeTruthy();
+  });
+});
+
+describe("home screen", () => {
+  const summary = {
+    id: "doc-1",
+    kind: "factura",
+    status: "emitida",
+    display_number: "2026-001",
+    issue_date: "2026-03-10",
+    due_date: null,
+    client_name: "Reformas Ejemplo SL",
+    total_cents: 25572,
+    payment_status: "pendiente",
+    archived: false,
+    ready_to_issue: false,
+    rectified_by: null,
+  };
+
+  beforeEach(() => {
+    (globalThis as { isTauri?: boolean }).isTauri = true;
+  });
+  afterEach(() => {
+    clearMocks();
+    delete (globalThis as { isTauri?: boolean }).isTauri;
+  });
+
+  function installed(): Calls {
+    const calls: Calls = [];
+    mockIPC((command, args) => {
+      calls.push([command, args as Record<string, unknown> | undefined]);
+      switch (command) {
+        case "setup_status":
+          return { installed: true, has_issuer: true, holds_numbering: true, device_id: "d1" };
+        case "list_documents":
+          return [summary];
+        case "create_document":
+          return { id: "new-1" };
+        default:
+          throw { code: "unknown" };
+      }
+    });
+    return calls;
+  }
+
+  it("puts 'Nueva factura' first and lists the latest documents in words", async () => {
+    installed();
+    render(Facturas);
+    const heading = await screen.findByRole("heading", { name: es.facturas.title });
+    const buttons = heading.closest("section")?.querySelectorAll("button");
+    expect(buttons?.[0]?.textContent).toContain(es.facturas.newInvoice);
+    const open = await screen.findByRole("button", { name: "Factura 2026-001" });
+    const row = open.closest("tr");
+    expect(row?.textContent).toContain("10/03/2026");
+    expect(row?.textContent).toContain(formatEuros(25572));
+    expect(row?.textContent).toContain("Emitida · Pendiente de cobro");
+    const results = await axe.run(document.body, {
+      rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
+    });
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it("creates a draft and moves the focus to the new screen", async () => {
+    const calls = installed();
+    render(Facturas);
+    await fireEvent.click(await screen.findByRole("button", { name: es.facturas.newInvoice }));
+    await waitFor(() => expect(document.activeElement?.tagName).toBe("H2"));
+    expect(calls).toContainEqual(["create_document", { kind: "factura" }]);
+    await fireEvent.click(screen.getByRole("button", { name: es.facturas.back }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("heading", { name: es.facturas.title })),
+    );
   });
 });
