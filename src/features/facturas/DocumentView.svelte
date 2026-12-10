@@ -7,7 +7,9 @@
   import { errorMessage, fieldMessage } from "../../lib/api/errors";
   import {
     duplicateDocument,
+    exportDocx,
     exportPdf,
+    getInvoiceSettings,
     rectifyDocument,
     setArchived,
     setPayment,
@@ -99,6 +101,17 @@
     run(async () => {
       const path = await exportPdf(doc.id);
       announce(t.pdfSaved.replace("{ruta}", path), "ok");
+    });
+
+  const saveWord = () =>
+    run(async () => {
+      const [{ buildDocx }, settings] = await Promise.all([
+        import("../../lib/export/docx"),
+        getInvoiceSettings(),
+      ]);
+      const bytes = await buildDocx(doc, { footer: settings.footer_note });
+      const path = await exportDocx(doc.id, bytes);
+      announce(t.wordSaved.replace("{ruta}", path), "ok");
     });
 
   function quantity(line: Line): string {
@@ -197,6 +210,7 @@
   <h3 id="view-actions">{t.actions}</h3>
   <div class="actions">
     <Button variant="primary" {busy} onclick={savePdf}>{t.savePdf}</Button>
+    <Button {busy} onclick={saveWord}>{t.saveWord}</Button>
     {#if doc.kind === "factura"}
       <Button {busy} onclick={togglePaid}>
         {doc.payment_status === "pagada" ? t.markPending : t.markPaid}

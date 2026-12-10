@@ -111,6 +111,8 @@ export const es = {
       copied: "Se ha creado un borrador nuevo.",
       savePdf: "Guardar PDF",
       pdfSaved: "PDF guardado en {ruta}",
+      saveWord: "Guardar Word",
+      wordSaved: "Documento de Word guardado en {ruta}",
     },
     form: {
       client: "Cliente",

@@ -123,6 +123,10 @@ function backend(start: Document): Calls {
         return current;
       case "rectify_document":
         return { ...draft, id: "doc-2", kind: "rectificativa" };
+      case "get_invoice_settings":
+        return { payment_terms_days: null, footer_note: "" };
+      case "export_docx":
+        return "Documentos/opendocx/Factura 2026-001 - Reformas Ejemplo SL.docx";
       default:
         throw { code: "unknown" };
     }
@@ -178,5 +182,15 @@ describe("document screen", () => {
     await fireEvent.click(screen.getByRole("button", { name: f.view.rectifyCreate }));
     await waitFor(() => expect(opened).toEqual(["doc-2"]));
     expect(calls).toContainEqual(["rectify_document", { id: "doc-1", reason: "Precio mal puesto" }]);
+  });
+
+  it("saves the issued invoice as a Word file", async () => {
+    const calls = backend(issued);
+    render(DocumentScreen, { id: "doc-1", onclose: () => {}, onopen: () => {} });
+    await fireEvent.click(await screen.findByRole("button", { name: f.view.saveWord }));
+    await waitFor(() => expect(calls.map(([c]) => c)).toContain("export_docx"));
+    const args = calls.find(([c]) => c === "export_docx")?.[1] as { id: string; bytes: number[] };
+    expect(args.id).toBe("doc-1");
+    expect(args.bytes.slice(0, 4)).toEqual([0x50, 0x4b, 3, 4]);
   });
 });

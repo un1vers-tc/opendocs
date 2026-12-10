@@ -58,6 +58,7 @@ pub fn run() {
             commands::duplicate_document,
             commands::rectify_document,
             files::export_pdf,
+            files::export_docx,
         ])
         .run(tauri::generate_context!())
         .expect("error while running opendocx");

@@ -1,4 +1,4 @@
-//! Files written for the user: exported PDF (and later .docx). They go to the
+//! Files written for the user: exported PDF and .docx. They go to the
 //! output folder chosen in Ajustes, or to "Documentos/opendocx" by default.
 
 use crate::commands::{AppState, CommandError};
@@ -53,6 +53,34 @@ pub fn export_pdf(
         failed("export_failed")
     })?;
     let path = output_dir(&app, &state)?.join(opendocx_export::file_name(&doc, "pdf"));
+    std::fs::write(&path, bytes).map_err(|e| {
+        eprintln!("opendocx: cannot write {}: {e}", path.display());
+        failed("io")
+    })?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// Largest .docx accepted from the UI (a document with a logo is far smaller).
+const MAX_DOCX_BYTES: usize = 20 * 1024 * 1024;
+
+/// Saves a .docx built by the UI (src/lib/export/docx.ts) for document `id`
+/// in the output folder and returns the file path. The file name comes from
+/// the stored document, never from the UI.
+#[tauri::command]
+pub fn export_docx(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    bytes: Vec<u8>,
+) -> Result<String, CommandError> {
+    if bytes.len() > MAX_DOCX_BYTES || !bytes.starts_with(b"PK\x03\x04") {
+        return Err(failed("export_failed"));
+    }
+    let doc = {
+        let db = state.db.lock().map_err(|_| failed("internal"))?;
+        documents::get(db.conn(), &id)?
+    };
+    let path = output_dir(&app, &state)?.join(opendocx_export::file_name(&doc, "docx"));
     std::fs::write(&path, bytes).map_err(|e| {
         eprintln!("opendocx: cannot write {}: {e}", path.display());
         failed("io")
