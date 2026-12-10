@@ -1,0 +1,26 @@
+/** `.odoc` documents of the editor: open, save, recent list, backups (src-tauri/src/odoc.rs). */
+import { call } from "./client";
+
+export interface RecentDoc {
+  path: string;
+  title: string;
+  opened_ms: number;
+}
+
+/** A document read from disk: its path and its JSON text. */
+export interface OdocFile {
+  path: string;
+  content: string;
+}
+
+export const recentDocs = () => call<RecentDoc[]>("odoc_recent");
+export const forgetDoc = (path: string) => call<void>("odoc_forget", { path });
+/** Creates the file in the output folder (so autosave works at once). */
+export const createDoc = (content: string) => call<RecentDoc>("odoc_create", { content });
+/** Null when the user closes the file picker. */
+export const openDocDialog = () => call<OdocFile | null>("odoc_open");
+export const openRecentDoc = (path: string) => call<OdocFile>("odoc_open_recent", { path });
+export const saveDoc = (path: string, content: string) => call<void>("odoc_save", { path, content });
+/** Null when the user cancels the dialog. */
+export const saveDocAs = (content: string) => call<RecentDoc | null>("odoc_save_as", { content });
+export const backupDoc = (content: string) => call<void>("odoc_backup", { content });
