@@ -4,6 +4,7 @@
 //! immutability of issued invoices) can be tested with plain `cargo test`.
 
 pub mod audit;
+pub mod blobs;
 pub mod clients;
 pub mod dates;
 pub mod db;

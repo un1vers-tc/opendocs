@@ -5,6 +5,7 @@
   import type { Issuer } from "../../lib/api/types";
   import { es } from "../../lib/i18n/es";
   import Field from "../../lib/ui/Field.svelte";
+  import LogoPicker from "./LogoPicker.svelte";
 
   let {
     issuer = $bindable(),
@@ -82,6 +83,7 @@
     bind:value={issuer.iban}
     error={errors.iban}
   />
+  <LogoPicker bind:hash={issuer.logo_blob} />
 </fieldset>
 
 <style>

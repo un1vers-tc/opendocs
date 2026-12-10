@@ -14,7 +14,7 @@
     setArchived,
     setPayment,
   } from "../../lib/api/facturas";
-  import { openOutputFolder } from "../../lib/api/files";
+  import { openOutputFolder, readBlob } from "../../lib/api/files";
   import type { DocKind, Document, Line } from "../../lib/api/types";
   import { displayDate, todayIso } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
@@ -106,11 +106,13 @@
 
   const saveWord = () =>
     run(async () => {
-      const [{ buildDocx }, settings] = await Promise.all([
+      const logoHash = doc.issuer?.logo_blob;
+      const [{ buildDocx }, settings, logo] = await Promise.all([
         import("../../lib/export/docx"),
         getInvoiceSettings(),
+        logoHash ? readBlob(logoHash).catch(() => undefined) : undefined,
       ]);
-      const bytes = await buildDocx(doc, { footer: settings.footer_note });
+      const bytes = await buildDocx(doc, { footer: settings.footer_note, logo });
       const path = await exportDocx(doc.id, bytes);
       announce(t.wordSaved.replace("{ruta}", path), "ok");
     });

@@ -41,7 +41,12 @@ static FONTS: LazyLock<(Vec<Font>, LazyHash<FontBook>)> = LazyLock::new(|| {
 pub struct PdfExtras {
     /// Footer text from Ajustes (for example the registry data).
     pub footer: String,
+    /// The issuer's logo as PNG bytes (from the blob store), if any.
+    pub logo: Option<Vec<u8>>,
 }
+
+/// Name under which the template reads the logo (the only file it can read).
+const LOGO_FILE: &str = "logo.png";
 
 #[derive(Debug)]
 pub struct PdfError(pub String);
@@ -93,6 +98,7 @@ struct View {
     payment: Vec<String>,
     notes: String,
     footer: String,
+    logo: bool,
 }
 
 fn euros(cents: i64) -> String {
@@ -281,12 +287,14 @@ fn view(doc: &Document, extras: &PdfExtras) -> View {
         payment,
         notes: doc.notes.clone(),
         footer: extras.footer.clone(),
+        logo: extras.logo.is_some(),
     }
 }
 
 struct DocWorld {
     library: LazyHash<Library>,
     main: Source,
+    logo: Option<Bytes>,
 }
 
 impl World for DocWorld {
@@ -310,8 +318,17 @@ impl World for DocWorld {
         }
     }
 
-    fn file(&self, _id: FileId) -> FileResult<Bytes> {
-        Err(FileError::AccessDenied)
+    fn file(&self, id: FileId) -> FileResult<Bytes> {
+        let path = id.get();
+        match &self.logo {
+            Some(logo)
+                if *path.root() == VirtualRoot::Project
+                    && path.vpath().get_without_slash() == LOGO_FILE =>
+            {
+                Ok(logo.clone())
+            }
+            _ => Err(FileError::AccessDenied),
+        }
     }
 
     fn font(&self, index: usize) -> Option<Font> {
@@ -334,6 +351,7 @@ pub fn document_pdf(doc: &Document, extras: &PdfExtras) -> Result<Vec<u8>, PdfEr
     let world = DocWorld {
         library: LazyHash::new(Library::builder().with_inputs(inputs).build()),
         main: Source::new(id, TEMPLATE.to_owned()),
+        logo: extras.logo.clone().map(Bytes::new),
     };
     let compiled: PagedDocument = typst::compile(&world).output.map_err(|errors| {
         PdfError(

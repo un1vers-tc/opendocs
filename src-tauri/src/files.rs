@@ -2,7 +2,7 @@
 //! output folder chosen in Ajustes, or to "Documentos/opendocx" by default.
 
 use crate::commands::{open_db, AppState, CommandError};
-use opendocx_core::{documents, settings};
+use opendocx_core::{blobs, documents, settings};
 use opendocx_export::pdf::{document_pdf, PdfExtras};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -176,11 +176,26 @@ pub fn export_pdf(
 ) -> Result<String, CommandError> {
     let (doc, footer) = {
         let db = open_db(&state)?;
-        let doc = documents::get(db.conn(), &id)?;
+        let mut doc = documents::get(db.conn(), &id)?;
+        // Drafts have no frozen issuer yet: show the current details.
+        if doc.issuer.is_none() {
+            doc.issuer = settings::issuer(db.conn())?;
+        }
         let footer = settings::invoice(db.conn())?.footer_note;
         (doc, footer)
     };
-    let bytes = document_pdf(&doc, &PdfExtras { footer }).map_err(|e| {
+    let logo = doc
+        .issuer
+        .as_ref()
+        .and_then(|issuer| issuer.logo_blob.as_deref())
+        .and_then(|hash| match blobs::read(&state.blobs_dir, hash) {
+            Ok(bytes) => Some(bytes),
+            Err(e) => {
+                eprintln!("opendocx: logo {hash} not readable: {e}");
+                None
+            }
+        });
+    let bytes = document_pdf(&doc, &PdfExtras { footer, logo }).map_err(|e| {
         eprintln!("opendocx: {e}");
         failed("export_failed")
     })?;
@@ -218,6 +233,27 @@ pub fn export_docx(
         failed("io")
     })?;
     Ok(path.to_string_lossy().into_owned())
+}
+
+/// Stores the logo (a PNG already resized by the UI) and returns its hash,
+/// which the issuer form then saves in `logo_blob`.
+#[tauri::command]
+pub fn store_logo(state: State<'_, AppState>, bytes: Vec<u8>) -> Result<String, CommandError> {
+    let mut db = open_db(&state)?;
+    Ok(db.write(|tx| blobs::put_logo(tx, &state.blobs_dir, &bytes))?)
+}
+
+/// The bytes of a stored file (the logo), sent as raw binary.
+#[tauri::command]
+pub fn read_blob(
+    state: State<'_, AppState>,
+    hash: String,
+) -> Result<tauri::ipc::Response, CommandError> {
+    drop(open_db(&state)?);
+    Ok(tauri::ipc::Response::new(blobs::read(
+        &state.blobs_dir,
+        &hash,
+    )?))
 }
 
 #[cfg(test)]

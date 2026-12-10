@@ -13,6 +13,7 @@ import {
   Document as DocxDocument,
   Footer,
   HeadingLevel,
+  ImageRun,
   Packer,
   PageNumber,
   Paragraph,
@@ -30,11 +31,17 @@ import type { DocKind, Document, Unit } from "../api/types";
 import { displayDate } from "../dates";
 import { formatEuros } from "../money";
 import { formatMilli, formatPercent } from "../numbers";
+import { fitInside, pngSize } from "../image";
 
 export interface DocxExtras {
   /** Footer text from Ajustes (may be empty). */
   footer: string;
+  /** The issuer's logo as PNG bytes, if any. */
+  logo?: Uint8Array;
 }
+
+/** Logo box: about 2 cm high, like the PDF (pixels at 96 per inch). */
+const LOGO_MAX = { width: 300, height: 76 };
 
 // Spanish strings of the document content (same wording as the PDF).
 const KIND_TITLE: Record<DocKind, string> = {
@@ -46,6 +53,7 @@ const KIND_TITLE: Record<DocKind, string> = {
 const UNIT_LABEL: Record<Unit, string> = { m2: "m²", ml: "ml", h: "h", ud: "ud" };
 const TEXT = {
   draftTitle: "(borrador)",
+  logoAlt: "Logotipo de",
   number: "Número:",
   issueDate: "Fecha:",
   operationDate: "Fecha de la operación:",
@@ -236,6 +244,25 @@ export async function buildDocx(doc: Document, extras: DocxExtras): Promise<Uint
     body.push(labelled(TEXT.operationDate, displayDate(doc.operation_date)));
   }
   if (doc.due_date) body.push(labelled(TEXT.dueDate, displayDate(doc.due_date)));
+
+  const logoSize = extras.logo ? pngSize(extras.logo) : null;
+  if (extras.logo && logoSize) {
+    const size = fitInside(logoSize.width, logoSize.height, LOGO_MAX.width, LOGO_MAX.height);
+    const alt = clean(`${TEXT.logoAlt} ${issuerName}`.trim());
+    body.push(
+      new Paragraph({ children: [] }),
+      new Paragraph({
+        children: [
+          new ImageRun({
+            type: "png",
+            data: extras.logo,
+            transformation: size,
+            altText: { name: alt, description: alt, title: alt },
+          }),
+        ],
+      }),
+    );
+  }
 
   const issuerBlock = block(issuerLines, issuerName ? runs(issuerName, { bold: true, size: 26 }) : []);
   if (issuerBlock) body.push(new Paragraph({ children: [] }), issuerBlock);

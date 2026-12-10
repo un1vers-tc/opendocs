@@ -26,6 +26,10 @@
   columns: (1fr, 1fr),
   gutter: 1.5em,
   [
+    #if d.logo {
+      image("logo.png", height: 2cm, fit: "contain", alt: "Logotipo de " + d.issuer.name)
+      v(0.4em)
+    }
     #text(size: 13pt, weight: "bold")[#d.issuer.name] \
     #block-lines(d.issuer.lines)
   ],

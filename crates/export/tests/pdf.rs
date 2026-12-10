@@ -93,6 +93,7 @@ fn invoice_pdf_is_tagged_spanish_and_titled() {
         &doc,
         &PdfExtras {
             footer: "Inscrita en un registro inventado".into(),
+            logo: None,
         },
     )
     .unwrap();
@@ -149,4 +150,28 @@ fn corrective_invoice_and_draft_render() {
     let pdf = document_pdf(&draft, &PdfExtras::default()).unwrap();
     keep("borrador.pdf", &pdf);
     assert!(pdf.starts_with(b"%PDF-"));
+}
+
+/// A 4×2 purple PNG, invented for the test.
+const TINY_PNG: [u8; 73] = [
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x02, 0x08, 0x02, 0x00, 0x00, 0x00, 0xf0, 0xca, 0xea,
+    0x34, 0x00, 0x00, 0x00, 0x10, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xc8, 0xb6, 0x5f, 0x00,
+    0x47, 0x0c, 0xc8, 0x1c, 0x00, 0x84, 0x82, 0x0a, 0x51, 0x2e, 0x2a, 0xd7, 0x06, 0x00, 0x00, 0x00,
+    0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+];
+
+#[test]
+fn logo_is_drawn_with_alternative_text() {
+    let (_db, doc) = issued(DocKind::Factura, IvaMode::General);
+    let with_logo = PdfExtras {
+        footer: String::new(),
+        logo: Some(TINY_PNG.to_vec()),
+    };
+    let pdf = document_pdf(&doc, &with_logo).unwrap();
+    keep("factura-logo.pdf", &pdf);
+    assert!(contains(&pdf, "Subtype/Image"), "logo image");
+    assert!(contains(&pdf, "/Alt"), "alternative text");
+    let without = document_pdf(&doc, &PdfExtras::default()).unwrap();
+    assert!(!contains(&without, "Subtype/Image"));
 }

@@ -107,7 +107,16 @@ pub fn set_issuer(tx: &WriteTx<'_>, input: &Issuer) -> Result<Issuer> {
         phone: input.phone.trim().to_owned(),
         email,
         iban,
-        logo_blob: input.logo_blob.clone(),
+        logo_blob: match input.logo_blob.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(hash) if crate::blobs::exists(tx, hash)? => Some(hash.to_owned()),
+            Some(_) => {
+                return Err(Error::Invalid {
+                    field: "logo",
+                    code: "format",
+                })
+            }
+        },
     };
     set(tx, KEY_ISSUER, &issuer)?;
     Ok(issuer)

@@ -36,6 +36,7 @@ pub fn run() {
             app.manage(AppState {
                 db: Mutex::new(db),
                 locked: AtomicBool::new(locked),
+                blobs_dir: dir.join("blobs"),
             });
             Ok(())
         })
@@ -73,6 +74,8 @@ pub fn run() {
             files::choose_output_folder,
             files::reset_output_folder,
             files::open_output_folder,
+            files::store_logo,
+            files::read_blob,
             lock::lock_status,
             lock::unlock,
             lock::recover_pin,

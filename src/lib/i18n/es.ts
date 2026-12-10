@@ -253,6 +253,12 @@ export const es = {
       email: "Correo electrónico",
       iban: "IBAN (cuenta del banco)",
       ibanHint: "Para que te paguen por transferencia. Puedes dejarlo vacío.",
+      logo: "Logotipo (opcional)",
+      logoHint: "Una imagen PNG o JPG. opendocx la reduce a un tamaño pequeño.",
+      logoPreview: "Vista previa del logotipo",
+      removeLogo: "Quitar el logotipo",
+      logoAdded: "Logotipo añadido. Se guardará con tus datos.",
+      logoFailed: "No se ha podido leer la imagen. Prueba con otra en PNG o JPG.",
       irpfLegend: "Retención de IRPF habitual",
       irpfHint:
         "Se pondrá en cada factura nueva y podrás cambiarla en cada una. Si no lo sabes, pregunta a tu gestor.",
@@ -443,6 +449,7 @@ export const es = {
     },
     fields: {
       pin: "el PIN",
+      logo: "el logotipo",
       recovery_code: "el código de recuperación",
       auto_lock: "el bloqueo automático",
       legal_name: "el nombre o razón social",

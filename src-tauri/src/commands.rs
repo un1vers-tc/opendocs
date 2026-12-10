@@ -10,6 +10,7 @@ use opendocx_core::model::{
 };
 use opendocx_core::{clients, dates, numbering, settings};
 use serde::Serialize;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use tauri::State;
@@ -18,6 +19,8 @@ pub struct AppState {
     pub db: Mutex<Db>,
     /// The app is locked with the PIN: only the lock commands work.
     pub locked: AtomicBool,
+    /// `<app data>/blobs`: the logo and other stored files.
+    pub blobs_dir: PathBuf,
 }
 
 /// Error sent to the UI. `code` picks the Spanish message (src/lib/api/errors.ts);
@@ -350,6 +353,7 @@ mod tests {
         let state = AppState {
             db: Mutex::new(Db::open_in_memory().unwrap()),
             locked: AtomicBool::new(true),
+            blobs_dir: PathBuf::new(),
         };
         assert_eq!(open_db(&state).err().unwrap().code, "locked");
         state.locked.store(false, Ordering::SeqCst);

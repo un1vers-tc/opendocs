@@ -14,3 +14,9 @@ export const outputFolder = () => call<OutputFolder>("output_folder");
 export const chooseOutputFolder = () => call<OutputFolder | null>("choose_output_folder");
 export const resetOutputFolder = () => call<OutputFolder>("reset_output_folder");
 export const openOutputFolder = () => call<void>("open_output_folder");
+
+/** Stores the logo (PNG bytes) and returns its hash for `Issuer.logo_blob`. */
+export const storeLogo = (bytes: Uint8Array) => call<string>("store_logo", { bytes: Array.from(bytes) });
+/** Bytes of a stored file (the logo). */
+export const readBlob = async (hash: string) =>
+  new Uint8Array(await call<ArrayBuffer | number[]>("read_blob", { hash }));
