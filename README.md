@@ -28,6 +28,8 @@ opendocx no sustituye a tu gestor. Antes de usarlo para facturar, pregúntale:
 4. Si te vale rectificar las facturas «por diferencias» (una rectificativa con los importes en
    negativo).
 5. Cuánto tiempo debes conservar las facturas y qué hacer cuando pase ese plazo.
+6. Si siempre necesitas factura completa con nombre, NIF y dirección del cliente (opendocx los
+   pide para emitir) o si a veces te vale una factura simplificada.
 
 ## Estado
 

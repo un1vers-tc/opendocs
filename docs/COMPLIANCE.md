@@ -59,7 +59,17 @@ Legend: `[ ]` pending · `[x]` done and verified · `[~]` partial (note the gap)
 - [~] 2.5.8 Targets ≥ 24×24 px (44×44 px in "Facturas") — shell only
 - [ ] 3.3.1 / 3.3.3 Plain-language errors next to the field, with a fix suggestion
 - [~] 2.3.1 / 2.3.3 No flashing; respects reduced motion — shell only
-- [~] 3.1.1 `lang="es"` in app, exported HTML, PDF and .docx — app only; exports not built
-- [ ] Exported PDF: title, language, reading order (tagged where the library allows)
-- [ ] Exported .docx: real headings and table header rows
+- [~] 3.1.1 `lang="es"` in app, exported HTML, PDF and .docx — app, PDF (`/Lang es`) and .docx (`w:lang es-ES`); HTML export not built
+- [x] Exported PDF: title, language, reading order (tagged where the library allows) — Typst tagged PDF, `crates/export/tests/pdf.rs`
+- [x] Exported .docx: real headings and table header rows — `src/lib/export/docx.test.ts`
 - [~] `docs/ACCESIBILIDAD.md` statement; manual test notes for Orca, NVDA, TalkBack — statement exists (tense fix M4); screen-reader notes pending
+
+## 7. Questions for the gestor
+The safest design is in place for each point below, but the user's gestor decides. The same
+questions are in README.md («Preguntas para tu gestor»), in plain Spanish.
+1. Whether storing invoice records in opendocx makes it a "sistema informático de facturación" under RD 1007/2023 once that obligation starts for the self-employed, and what to use then.
+2. The recovery series opened when a lost device held the numbering (`B-2026-001`, `RB-2026-001`) and the per-device numbering of quotes and delivery notes.
+3. The IRPF rate, and when reverse charge (inversión del sujeto pasivo) or 10 % VAT applies; the exact wording of both legends (editable in Ajustes).
+4. Rectification "por diferencias" (a corrective invoice with negative amounts that references the original and the reason).
+5. How long to keep invoices and what to do after that period (there is no in-app purge).
+6. Whether full invoices with the client's name, NIF and address are always needed (opendocx requires them to issue), or simplified invoices would sometimes be allowed.
