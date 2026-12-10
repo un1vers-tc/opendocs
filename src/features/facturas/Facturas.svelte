@@ -11,6 +11,7 @@
   import type { DocKind } from "../../lib/api/types";
   import { es } from "../../lib/i18n/es";
   import { announce } from "../../lib/ui/toast.svelte";
+  import CatalogueList from "./CatalogueList.svelte";
   import ClientList from "./ClientList.svelte";
   import DocumentList from "./DocumentList.svelte";
   import FacturasHome, { type HomeTarget } from "./FacturasHome.svelte";
@@ -74,10 +75,10 @@
       <DocumentList onopen={open} />
     {:else if view.name === "clients"}
       <ClientList />
+    {:else if view.name === "catalogue"}
+      <CatalogueList />
     {:else}
-      <h2 tabindex="-1">
-        {view.name === "catalogue" ? f.catalogue : f.newInvoice}
-      </h2>
+      <h2 tabindex="-1">{f.newInvoice}</h2>
       <p>{f.comingSoon}</p>
     {/if}
   {/if}
