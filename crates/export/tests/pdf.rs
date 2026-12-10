@@ -3,7 +3,10 @@
 //! to keep the files and look at them.
 
 use opendocx_core::db::Db;
-use opendocx_core::model::{ClientInput, DocKind, DocumentInput, Issuer, IvaMode, LineInput, Unit};
+use opendocx_core::model::{
+    ClientInput, DocFont, DocKind, DocumentInput, DocumentStyle, Issuer, IvaMode, LineInput,
+    LogoPosition, Unit,
+};
 use opendocx_core::{clients, documents, settings};
 use opendocx_export::pdf::{document_pdf, PdfExtras};
 
@@ -94,6 +97,7 @@ fn invoice_pdf_is_tagged_spanish_and_titled() {
         &PdfExtras {
             footer: "Inscrita en un registro inventado".into(),
             logo: None,
+            ..PdfExtras::default()
         },
     )
     .unwrap();
@@ -165,8 +169,8 @@ const TINY_PNG: [u8; 73] = [
 fn logo_is_drawn_with_alternative_text() {
     let (_db, doc) = issued(DocKind::Factura, IvaMode::General);
     let with_logo = PdfExtras {
-        footer: String::new(),
         logo: Some(TINY_PNG.to_vec()),
+        ..PdfExtras::default()
     };
     let pdf = document_pdf(&doc, &with_logo).unwrap();
     keep("factura-logo.pdf", &pdf);
@@ -174,4 +178,33 @@ fn logo_is_drawn_with_alternative_text() {
     assert!(contains(&pdf, "/Alt"), "alternative text");
     let without = document_pdf(&doc, &PdfExtras::default()).unwrap();
     assert!(!contains(&without, "Subtype/Image"));
+}
+
+#[test]
+fn serif_style_with_right_logo_stays_tagged() {
+    let (_db, doc) = issued(DocKind::Factura, IvaMode::General);
+    let mut pdfs = Vec::new();
+    for (font, position, name) in [
+        (DocFont::Serif, LogoPosition::Right, "LiberationSerif"),
+        (DocFont::Sans, LogoPosition::Center, "LiberationSans"),
+    ] {
+        let extras = PdfExtras {
+            logo: Some(TINY_PNG.to_vec()),
+            style: DocumentStyle {
+                accent: "#1d4ed8".into(),
+                font,
+                logo_position: position,
+            },
+            ..PdfExtras::default()
+        };
+        let pdf = document_pdf(&doc, &extras).unwrap();
+        keep(&format!("factura-{name}.pdf"), &pdf);
+        assert!(contains(&pdf, "/StructTreeRoot"), "tagged PDF");
+        assert!(contains(&pdf, "/Lang"), "document language");
+        assert!(contains(&pdf, "Subtype/Image"), "logo image");
+        assert!(contains(&pdf, "/Alt"), "alternative text");
+        assert!(contains(&pdf, name), "font {name} embedded");
+        pdfs.push(pdf);
+    }
+    assert!(!contains(&pdfs[0], "LiberationSans"));
 }

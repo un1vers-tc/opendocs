@@ -174,7 +174,7 @@ pub fn export_pdf(
     state: State<'_, AppState>,
     id: String,
 ) -> Result<String, CommandError> {
-    let (doc, footer) = {
+    let (doc, footer, style) = {
         let db = open_db(&state)?;
         let mut doc = documents::get(db.conn(), &id)?;
         // Drafts have no frozen issuer yet: show the current details.
@@ -182,7 +182,7 @@ pub fn export_pdf(
             doc.issuer = settings::issuer(db.conn())?;
         }
         let footer = settings::invoice(db.conn())?.footer_note;
-        (doc, footer)
+        (doc, footer, settings::style(db.conn())?)
     };
     let logo = doc
         .issuer
@@ -195,7 +195,15 @@ pub fn export_pdf(
                 None
             }
         });
-    let bytes = document_pdf(&doc, &PdfExtras { footer, logo }).map_err(|e| {
+    let bytes = document_pdf(
+        &doc,
+        &PdfExtras {
+            footer,
+            logo,
+            style,
+        },
+    )
+    .map_err(|e| {
         eprintln!("opendocx: {e}");
         failed("export_failed")
     })?;

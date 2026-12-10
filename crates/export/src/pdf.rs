@@ -6,7 +6,9 @@
 //! every device and no system font (never Arial) is embedded.
 
 use opendocx_core::dates;
-use opendocx_core::model::{DocKind, DocStatus, Document, IvaMode, Unit};
+use opendocx_core::model::{
+    DocFont, DocKind, DocStatus, Document, DocumentStyle, IvaMode, LogoPosition, Unit,
+};
 use opendocx_core::money::format_cents;
 use serde::Serialize;
 use std::sync::LazyLock;
@@ -20,11 +22,15 @@ use typst_layout::PagedDocument;
 use typst_pdf::PdfOptions;
 
 const TEMPLATE: &str = include_str!("../typst/factura.typ");
-const FONT_FILES: [&[u8]; 4] = [
+const FONT_FILES: [&[u8]; 8] = [
     include_bytes!("../fonts/LiberationSans-Regular.ttf"),
     include_bytes!("../fonts/LiberationSans-Bold.ttf"),
     include_bytes!("../fonts/LiberationSans-Italic.ttf"),
     include_bytes!("../fonts/LiberationSans-BoldItalic.ttf"),
+    include_bytes!("../fonts/LiberationSerif-Regular.ttf"),
+    include_bytes!("../fonts/LiberationSerif-Bold.ttf"),
+    include_bytes!("../fonts/LiberationSerif-Italic.ttf"),
+    include_bytes!("../fonts/LiberationSerif-BoldItalic.ttf"),
 ];
 
 static FONTS: LazyLock<(Vec<Font>, LazyHash<FontBook>)> = LazyLock::new(|| {
@@ -43,6 +49,8 @@ pub struct PdfExtras {
     pub footer: String,
     /// The issuer's logo as PNG bytes (from the blob store), if any.
     pub logo: Option<Vec<u8>>,
+    /// Accent colour, font and logo position chosen in Ajustes.
+    pub style: DocumentStyle,
 }
 
 /// Name under which the template reads the logo (the only file it can read).
@@ -99,6 +107,9 @@ struct View {
     notes: String,
     footer: String,
     logo: bool,
+    accent: String,
+    font: &'static str,
+    logo_position: &'static str,
 }
 
 fn euros(cents: i64) -> String {
@@ -288,6 +299,16 @@ fn view(doc: &Document, extras: &PdfExtras) -> View {
         notes: doc.notes.clone(),
         footer: extras.footer.clone(),
         logo: extras.logo.is_some(),
+        accent: extras.style.accent.clone(),
+        font: match extras.style.font {
+            DocFont::Sans => "Liberation Sans",
+            DocFont::Serif => "Liberation Serif",
+        },
+        logo_position: match extras.style.logo_position {
+            LogoPosition::Left => "left",
+            LogoPosition::Right => "right",
+            LogoPosition::Center => "center",
+        },
     }
 }
 

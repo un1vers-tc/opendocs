@@ -419,6 +419,7 @@ export const es = {
       check: "Revisa {campo}: parece que hay un error al escribirlo.",
       date_format: "Revisa {campo}: escribe una fecha válida.",
       invalid_rate: "Revisa {campo}: debe estar entre 0 % y 100 %.",
+      low_contrast: "Ese color es demasiado claro y el texto se leería mal en papel. Elige uno más oscuro.",
       amount_out_of_range: "Revisa {campo}: el importe es demasiado grande.",
       future_date: "{campo} no puede ser posterior a hoy.",
       before_last_issue:
@@ -450,6 +451,7 @@ export const es = {
     fields: {
       pin: "el PIN",
       logo: "el logotipo",
+      accent: "el color",
       recovery_code: "el código de recuperación",
       auto_lock: "el bloqueo automático",
       legal_name: "el nombre o razón social",

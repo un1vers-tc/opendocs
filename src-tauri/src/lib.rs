@@ -49,6 +49,8 @@ pub fn run() {
             commands::get_tax_settings,
             commands::save_tax_settings,
             commands::get_invoice_settings,
+            commands::get_style,
+            commands::save_style,
             commands::save_invoice_settings,
             commands::list_clients,
             commands::save_client,

@@ -6,7 +6,8 @@ use opendocx_core::documents::{self, Problem};
 use opendocx_core::error::Error;
 use opendocx_core::model::{
     CatalogueInput, CatalogueItem, Client, ClientInput, DocKind, Document, DocumentFilter,
-    DocumentInput, DocumentSummary, InvoiceSettings, Issuer, PaymentStatus, TaxSettings,
+    DocumentInput, DocumentStyle, DocumentSummary, InvoiceSettings, Issuer, PaymentStatus,
+    TaxSettings,
 };
 use opendocx_core::{clients, dates, numbering, settings};
 use serde::Serialize;
@@ -174,6 +175,19 @@ pub fn save_invoice_settings(
     with_db(&state, |db| {
         db.write(|tx| settings::set_invoice(tx, &invoice))
     })
+}
+
+#[tauri::command]
+pub fn get_style(state: State<'_, AppState>) -> CommandResult<DocumentStyle> {
+    with_db(&state, |db| settings::style(db.conn()))
+}
+
+#[tauri::command]
+pub fn save_style(
+    state: State<'_, AppState>,
+    style: DocumentStyle,
+) -> CommandResult<DocumentStyle> {
+    with_db(&state, |db| db.write(|tx| settings::set_style(tx, &style)))
 }
 
 #[tauri::command]

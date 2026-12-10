@@ -4,7 +4,8 @@
 #let d = json(bytes(sys.inputs.data))
 
 #set document(title: d.title, author: d.issuer.name)
-#set text(font: "Liberation Sans", size: 10pt, lang: "es", region: "ES")
+#let accent = rgb(d.accent)
+#set text(font: d.font, size: 10pt, lang: "es", region: "ES")
 #set par(justify: false)
 #set page(
   paper: "a4",
@@ -20,20 +21,35 @@
   },
 )
 
+#show heading: set text(fill: accent)
+
 #let block-lines(lines) = lines.filter(l => l != "").join(linebreak())
+
+#let logo-image = if d.logo {
+  image("logo.png", height: 2cm, fit: "contain", alt: "Logotipo de " + d.issuer.name)
+}
+
+#if d.logo and d.logo_position == "center" {
+  align(center, logo-image)
+  v(0.4em)
+}
 
 #grid(
   columns: (1fr, 1fr),
   gutter: 1.5em,
   [
-    #if d.logo {
-      image("logo.png", height: 2cm, fit: "contain", alt: "Logotipo de " + d.issuer.name)
+    #if d.logo and d.logo_position == "left" {
+      logo-image
       v(0.4em)
     }
     #text(size: 13pt, weight: "bold")[#d.issuer.name] \
     #block-lines(d.issuer.lines)
   ],
   align(right)[
+    #if d.logo and d.logo_position == "right" {
+      logo-image
+      v(0.4em)
+    }
     #heading(level: 1, outlined: true)[#d.heading]
     #if d.number != "" [*Número:* #d.number \ ]
     #if d.issue_date != "" [*Fecha:* #d.issue_date \ ]
@@ -43,7 +59,7 @@
 )
 
 #v(1em)
-#block(width: 100%, inset: 0.8em, stroke: 0.5pt + luma(120), radius: 3pt)[
+#block(width: 100%, inset: 0.8em, stroke: 0.75pt + accent, radius: 3pt)[
   #heading(level: 2)[Cliente]
   #if d.client.name != "" [*#d.client.name* \ ]
   #block-lines(d.client.lines)
@@ -59,7 +75,7 @@
 #table(
   columns: (1fr, auto, auto, auto),
   align: (left, right, right, right),
-  stroke: (x, y) => if y == 0 { (bottom: 1pt) } else { (bottom: 0.4pt + luma(170)) },
+  stroke: (x, y) => if y == 0 { (bottom: 1.2pt + accent) } else { (bottom: 0.4pt + luma(170)) },
   inset: 6pt,
   table.header([*Descripción*], [*Cantidad*], [*Precio*], [*Importe*]),
   ..d.lines.map(l => (l.description, l.quantity, l.price, l.amount)).flatten(),
