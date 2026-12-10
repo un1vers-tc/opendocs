@@ -1,3 +1,48 @@
-# simple-workflow plugin artifacts (local-only; delete entries to share via git)
+# simple-workflow plugin artifacts (local-only)
 .simple-workflow/
 .simple-workflow
+
+# --- NEVER COMMIT: personal / business data ---
+/data/
+/datos/
+/backups/
+/facturas/
+/clientes/
+/private/
+*.opendocx-backup
+*.opendocx-data
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keystore
+*.jks
+keystore.properties
+# real templates / logos of the contractor (tests use invented fixtures only)
+/plantillas-privadas/
+/logos-privados/
+
+# --- build / tooling ---
+node_modules/
+dist/
+build/
+.svelte-kit/
+.vite/
+coverage/
+*.log
+src-tauri/target/
+src-tauri/gen/schemas/
+src-tauri/gen/android/app/build/
+src-tauri/gen/android/.gradle/
+src-tauri/gen/android/local.properties
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
