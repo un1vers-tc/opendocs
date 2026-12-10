@@ -7,6 +7,7 @@
   import { es } from "../../lib/i18n/es";
   import { announce } from "../../lib/ui/toast.svelte";
   import DocumentTable from "./DocumentTable.svelte";
+  import QuarterReport from "./QuarterReport.svelte";
   import { isOverdue } from "./labels";
 
   let { onopen }: { onopen: (id: string) => void } = $props();
@@ -84,6 +85,8 @@
 <p class="muted" role="status">{loaded ? count : ""}</p>
 
 <DocumentTable caption={f.allDocuments} hideCaption {rows} {onopen} empty={t.none} />
+
+<QuarterReport />
 
 <style>
   .filters {
