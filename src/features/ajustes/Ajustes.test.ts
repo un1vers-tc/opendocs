@@ -1,0 +1,151 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import axe from "axe-core";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { InvoiceSettings, Issuer, TaxSettings } from "../../lib/api/types";
+import { es } from "../../lib/i18n/es";
+import { getTextSize, setTextSize } from "../../lib/ui/textSize.svelte";
+import Ajustes from "./Ajustes.svelte";
+
+const t = es.ajustes;
+type Calls = [string, Record<string, unknown>][];
+
+/** Invented contractor (never real data). */
+const ISSUER: Issuer = {
+  legal_name: "Pladur Inventado SL",
+  nif: "B12345674",
+  address: "Calle Falsa 1",
+  postal_code: "28001",
+  city: "Madrid",
+  province: "Madrid",
+  phone: "",
+  email: "",
+  iban: "",
+  logo_blob: null,
+};
+
+function backend(issuer: Issuer | null = ISSUER): Calls {
+  const calls: Calls = [];
+  let tax: TaxSettings = {
+    iva_general_bp: 2100,
+    iva_reducido_bp: 1000,
+    irpf_options_bp: [0, 100, 700, 1500],
+    irpf_default_bp: 1500,
+    isp_legend: "Inversión del sujeto pasivo (art. 84.Uno.2.º f) Ley 37/1992)",
+    reducido_note: "",
+  };
+  let invoice: InvoiceSettings = { payment_terms_days: 30, footer_note: "" };
+  mockIPC((command, raw) => {
+    const args = (raw ?? {}) as Record<string, unknown>;
+    calls.push([command, args]);
+    switch (command) {
+      case "app_info":
+        return { version: "0.1.0", license: "GPL-3.0-or-later" };
+      case "get_issuer":
+        return issuer;
+      case "save_issuer":
+        return args.issuer;
+      case "get_tax_settings":
+        return tax;
+      case "save_tax_settings":
+        tax = args.tax as TaxSettings;
+        return tax;
+      case "get_invoice_settings":
+        return invoice;
+      case "save_invoice_settings":
+        invoice = args.invoice as InvoiceSettings;
+        return invoice;
+      default:
+        throw { code: "unknown" };
+    }
+  });
+  return calls;
+}
+
+const sent = (calls: Calls, command: string) => calls.find(([c]) => c === command)?.[1];
+
+describe("Ajustes", () => {
+  beforeEach(() => {
+    (globalThis as { isTauri?: boolean }).isTauri = true;
+  });
+  afterEach(() => {
+    clearMocks();
+    setTextSize("normal");
+    delete (globalThis as { isTauri?: boolean }).isTauri;
+  });
+
+  it("shows the mandatory notice and has no accessibility violations", async () => {
+    backend();
+    render(Ajustes);
+    await screen.findByDisplayValue("Pladur Inventado SL");
+    await screen.findByDisplayValue("21");
+    expect(screen.getByText(t.verifactuNotice)).toBeTruthy();
+    const results = await axe.run(document.body, {
+      rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
+    });
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it("checks the issuer before saving", async () => {
+    const calls = backend();
+    render(Ajustes);
+    const nif = await screen.findByLabelText(/^NIF/);
+    await fireEvent.input(nif, { target: { value: "B12345670" } });
+    await fireEvent.click(screen.getByRole("button", { name: t.saveData }));
+    await waitFor(() => expect(document.activeElement).toBe(nif));
+    expect(sent(calls, "save_issuer")).toBeUndefined();
+
+    await fireEvent.input(nif, { target: { value: "B12345674" } });
+    await fireEvent.click(screen.getByRole("button", { name: t.saveData }));
+    await waitFor(() => expect(sent(calls, "save_issuer")).toBeTruthy());
+  });
+
+  it("asks for the wizard when there are no issuer details yet", async () => {
+    backend(null);
+    render(Ajustes);
+    expect(await screen.findByText(t.noIssuer)).toBeTruthy();
+  });
+
+  it("saves tax options in basis points and keeps the default among them", async () => {
+    const calls = backend();
+    render(Ajustes);
+    const general = await screen.findByLabelText(/^IVA general/);
+    await fireEvent.input(general, { target: { value: "21,5" } });
+    // Unchecking the default 15 % moves the default to another offered rate.
+    await fireEvent.click(screen.getByRole("checkbox", { name: "15 %" }));
+    await fireEvent.input(screen.getByLabelText(/^Días para pagar/), { target: { value: "" } });
+    await fireEvent.click(screen.getByRole("button", { name: t.saveTaxes }));
+    await waitFor(() => expect(sent(calls, "save_invoice_settings")).toBeTruthy());
+    expect(sent(calls, "save_tax_settings")?.tax).toMatchObject({
+      iva_general_bp: 2150,
+      irpf_options_bp: [0, 100, 700],
+      irpf_default_bp: 0,
+    });
+    expect(sent(calls, "save_invoice_settings")?.invoice).toEqual({
+      payment_terms_days: null,
+      footer_note: "",
+    });
+  });
+
+  it("refuses wrong rates and days in plain language", async () => {
+    const calls = backend();
+    render(Ajustes);
+    const general = await screen.findByLabelText(/^IVA general/);
+    await fireEvent.input(general, { target: { value: "121" } });
+    await fireEvent.input(screen.getByLabelText(/^Días para pagar/), { target: { value: "400" } });
+    await fireEvent.click(screen.getByRole("button", { name: t.saveTaxes }));
+    await waitFor(() => expect(document.activeElement).toBe(general));
+    expect(screen.getByText(/debe estar entre 0 % y 100 %/)).toBeTruthy();
+    expect(screen.getByText(es.errors.specific["payment_terms_days.format"])).toBeTruthy();
+    expect(sent(calls, "save_tax_settings")).toBeUndefined();
+  });
+
+  it("changes the text size of the whole app", async () => {
+    backend();
+    render(Ajustes);
+    await fireEvent.click(screen.getByRole("radio", { name: t.textSizes.grande }));
+    expect(getTextSize()).toBe("grande");
+    expect(document.documentElement.dataset.textSize).toBe("grande");
+    expect(localStorage.getItem("opendocx.textSize")).toBe("grande");
+  });
+});

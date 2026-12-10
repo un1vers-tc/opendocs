@@ -631,32 +631,6 @@
     margin: 0;
     font-size: 1.25rem;
   }
-  .choices {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-  .choice {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: var(--target);
-    padding: var(--space-2) var(--space-3);
-    border: 2px solid var(--border);
-    border-radius: var(--radius);
-    cursor: pointer;
-    font-weight: 600;
-  }
-  .choice:has(input:checked) {
-    border-color: var(--primary);
-    border-width: 3px;
-    background: var(--surface-2);
-  }
-  .choice input {
-    width: 1.25rem;
-    height: 1.25rem;
-    accent-color: var(--primary);
-  }
   .totals dl {
     display: grid;
     grid-template-columns: auto auto;

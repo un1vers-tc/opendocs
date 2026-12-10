@@ -66,6 +66,15 @@ html {
   scroll-padding-bottom: 8rem;
 }
 
+/* Text size chosen in Ajustes (src/lib/ui/textSize.svelte.ts). */
+html[data-text-size="grande"] {
+  font-size: 125%;
+}
+
+html[data-text-size="muy-grande"] {
+  font-size: 150%;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -150,6 +159,44 @@ textarea {
   border-radius: var(--radius);
   padding: var(--space-3) var(--space-4);
   margin-bottom: var(--space-3);
+}
+
+/* Big radio buttons and checkboxes in a row: the whole box is the target, the
+   checked one has a thicker border and a background, not only a colour. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.choices > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  min-width: 6rem;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.choice:has(input:checked) {
+  border-color: var(--primary);
+  border-width: 3px;
+  background: var(--surface-2);
+}
+
+.choice input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--primary);
 }
 
 /* A button that looks like a link: opens a record from a table. */

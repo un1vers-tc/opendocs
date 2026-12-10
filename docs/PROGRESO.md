@@ -9,14 +9,14 @@
 ## Hecho
 - **Fase 0:** base Tauri v2 + Svelte 5 + Vite + TS, workspace Cargo `crates/{core,sync,export}`, shell (pestañas, tema morado claro/oscuro, avisos aria-live), CSP y permisos mínimos, licencias (`pnpm licenses:check`), CI (check, tests, fmt, clippy, licencias), README, PRIVACIDAD, ACCESIBILIDAD
 - **Revisión Fase 0** (`docs/REVIEW-phase0.md`: 0 BLOCKER, 0 HIGH): corregidos M1, M3–M8 y L1–L4, L6, L7, L9–L12, L14; M2 a medias (LICENSE y lista de terceros van en el instalador + copyright en «Acerca de»; textos completos = tarea 5.8b)
-- **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` · 1.4–1.5 numeración, emisión, rectificativas, inmutabilidad · 1.6 comandos Tauri + API tipada + errores en español · 1.7 kit de UI accesible · 1.8 asistente de primer uso · 1.9 inicio · 1.10 clientes · 1.11 catálogo · 1.12 formulario con totales en vivo y autoguardado · 1.13 emitir + vista de solo lectura · 1.14 lista con filtros
+- **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` · 1.4–1.5 numeración, emisión, rectificativas, inmutabilidad · 1.6 comandos Tauri + API tipada + errores en español · 1.7 kit de UI accesible · 1.8 asistente de primer uso · 1.9 inicio · 1.10 clientes · 1.11 catálogo · 1.12 formulario con totales en vivo y autoguardado · 1.13 emitir + vista de solo lectura · 1.14 lista con filtros · 1.17 PDF etiquetado (Typst + Liberation Sans, comando `export_pdf`) · 1.20 Ajustes (tus datos, impuestos/IRPF/ISP, plazo y pie, tamaño de texto 100/125/150 %, privacidad ampliada)
 
 ## En curso
-- Nada a medias. 1.17 hecha: `crates/export/src/pdf.rs` (Typst 0.15 con `World` propio, sin wrapper; Liberation Sans incluida + `fonts/OFL.txt`; datos por `sys.inputs`, nunca en el marcado), `typst/factura.typ` (campos RD 1619/2012, ISP/10 %, IBAN, vencimiento, rectificativa con referencia, marca BORRADOR, PDF etiquetado `lang: es`), `file_name()`, comando `export_pdf` (`src-tauri/src/files.rs`, carpeta Documentos/opendocx o `output_dir` local), botón «Guardar PDF». MSRV real = 1.92 (Typst), cierra L8
+- 1.18 .docx integrado: lo está haciendo el subagente `expert` (`src/lib/export/docx.ts` + prueba; añade `docx` a package.json); al terminar, revisar, `pnpm licenses:check` y commit
 
 ## Siguiente paso exacto
 1. 1.18 exportar .docx integrado (paquete `docx` npm, estilos de título, fila de cabecera de tabla, es-ES) + prueba Vitest que descomprime y comprueba → **subagente `expert`** (CLAUDE.md)
-2. 1.19 carpeta de salida (selector, detección de Google Drive, «Abrir carpeta»: necesita `tauri-plugin-dialog`/`opener`, comprobar licencias) → 1.20 Ajustes → 1.21 PIN (Argon2id) → 1.22
+2. 1.19 carpeta de salida (selector, detección de Google Drive, «Abrir carpeta»: necesita `tauri-plugin-dialog`/`opener`, comprobar licencias; botón «Guardar Word» junto a «Guardar PDF») → 1.21 PIN (Argon2id) → 1.22
 3. Fin de fase 1: revisión `architect` → `docs/REVIEW-phase1.md`
 
 ## Decisiones

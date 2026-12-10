@@ -2,6 +2,9 @@
   import { es } from "../../lib/i18n/es";
   import { getAppInfo, type AppInfo } from "../../lib/api/app";
   import ThemeToggle from "../../lib/ui/ThemeToggle.svelte";
+  import IssuerSettings from "./IssuerSettings.svelte";
+  import TaxSettingsForm from "./TaxSettingsForm.svelte";
+  import TextSizePicker from "./TextSizePicker.svelte";
 
   let info = $state<AppInfo | null>(null);
 
@@ -15,11 +18,16 @@
 <section>
   <h2>{es.ajustes.title}</h2>
 
+  <IssuerSettings />
+  <TaxSettingsForm />
+
   <div class="card">
     <h3>{es.ajustes.appearance}</h3>
     <p class="muted">{es.ajustes.appearanceHelp}</p>
     <ThemeToggle />
+    <TextSizePicker />
   </div>
+
 
   <div class="card">
     <h3>{es.ajustes.legal}</h3>
@@ -29,7 +37,11 @@
 
   <div class="card">
     <h3>{es.ajustes.privacy}</h3>
-    <p>{es.ajustes.privacyDetail}</p>
+    <ul>
+      {#each es.ajustes.privacyItems as item (item)}
+        <li>{item}</li>
+      {/each}
+    </ul>
   </div>
 
   <div class="card">

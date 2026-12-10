@@ -61,6 +61,7 @@
   {:else if multiline}
     <textarea
       {id}
+      name={rest.name}
       bind:value
       rows="3"
       aria-describedby={describedby}

@@ -7,12 +7,12 @@
   import { tick } from "svelte";
   import { completeSetup } from "../../lib/api/facturas";
   import { errorMessage, fieldMessage, toApiError } from "../../lib/api/errors";
-  import type { Issuer } from "../../lib/api/types";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
   import Field from "../../lib/ui/Field.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
-  import { validateIban, validateTaxId } from "../../lib/validate";
+  import IssuerFields from "./IssuerFields.svelte";
+  import { checkIssuer, emptyIssuer, ISSUER_ORDER } from "./issuer";
 
   let { ondone }: { ondone: () => void } = $props();
   const t = es.facturas.wizard;
@@ -20,29 +20,9 @@
   /** Usual IRPF rates in basis points (0 %, 1 %, 7 %, 15 %). */
   const IRPF_OPTIONS = [0, 100, 700, 1500] as const;
   /** Form order: the first field with an error gets the focus. */
-  const ORDER = [
-    "legal_name",
-    "nif",
-    "address",
-    "postal_code",
-    "city",
-    "email",
-    "iban",
-    "device_name",
-  ] as const;
+  const ORDER = [...ISSUER_ORDER, "device_name"] as const;
 
-  let issuer = $state<Issuer>({
-    legal_name: "",
-    nif: "",
-    address: "",
-    postal_code: "",
-    city: "",
-    province: "",
-    phone: "",
-    email: "",
-    iban: "",
-    logo_blob: null,
-  });
+  let issuer = $state(emptyIssuer());
   let irpf = $state(0);
   let deviceName = $state(t.deviceDefault);
   let errors = $state<Record<string, string>>({});
@@ -50,16 +30,7 @@
   let form: HTMLFormElement | undefined = $state();
 
   function check(): Record<string, string> {
-    const found: Record<string, string> = {};
-    for (const field of ["legal_name", "address", "postal_code", "city"] as const) {
-      if (!issuer[field].trim()) found[field] = fieldMessage(field, "required");
-    }
-    const nif = validateTaxId(issuer.nif);
-    if (!nif.ok) found.nif = fieldMessage("nif", nif.error === "empty" ? "required" : nif.error);
-    if (issuer.iban.trim()) {
-      const iban = validateIban(issuer.iban);
-      if (!iban.ok) found.iban = fieldMessage("iban", iban.error);
-    }
+    const found = checkIssuer(issuer);
     if (!deviceName.trim()) found.device_name = fieldMessage("device_name", "required");
     return found;
   }
@@ -102,80 +73,7 @@
   <p class="muted">{t.privacy}</p>
 
   <form bind:this={form} onsubmit={submit} novalidate>
-    <fieldset>
-      <legend>{t.yourData}</legend>
-      <Field
-        label={t.legalName}
-        name="legal_name"
-        autocomplete="organization"
-        required
-        bind:value={issuer.legal_name}
-        error={errors.legal_name}
-      />
-      <Field
-        label={t.nif}
-        name="nif"
-        hint={t.nifHint}
-        autocapitalize="characters"
-        spellcheck={false}
-        required
-        bind:value={issuer.nif}
-        error={errors.nif}
-      />
-      <Field
-        label={t.address}
-        name="address"
-        autocomplete="street-address"
-        required
-        bind:value={issuer.address}
-        error={errors.address}
-      />
-      <div class="row">
-        <Field
-          label={t.postalCode}
-          name="postal_code"
-          autocomplete="postal-code"
-          inputmode="numeric"
-          required
-          bind:value={issuer.postal_code}
-          error={errors.postal_code}
-        />
-        <Field
-          label={t.city}
-          name="city"
-          autocomplete="address-level2"
-          required
-          bind:value={issuer.city}
-          error={errors.city}
-        />
-      </div>
-      <Field
-        label={t.province}
-        name="province"
-        autocomplete="address-level1"
-        bind:value={issuer.province}
-      />
-      <div class="row">
-        <Field label={t.phone} name="phone" type="tel" autocomplete="tel" bind:value={issuer.phone} />
-        <Field
-          label={t.email}
-          name="email"
-          type="email"
-          autocomplete="email"
-          bind:value={issuer.email}
-          error={errors.email}
-        />
-      </div>
-      <Field
-        label={t.iban}
-        name="iban"
-        hint={t.ibanHint}
-        autocapitalize="characters"
-        spellcheck={false}
-        bind:value={issuer.iban}
-        error={errors.iban}
-      />
-    </fieldset>
+    <IssuerFields bind:issuer {errors} />
 
     <fieldset class="choices" aria-describedby="irpf-hint">
       <legend>{t.irpfLegend}</legend>
@@ -215,44 +113,5 @@
     font-weight: 700;
     font-size: 1.25rem;
     padding: 0 var(--space-2);
-  }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--space-3);
-  }
-  .row > :global(*) {
-    flex: 1 1 14rem;
-  }
-  .choices {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-  .choices p {
-    flex-basis: 100%;
-    margin: 0;
-  }
-  .choice {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: var(--target);
-    min-width: 6rem;
-    padding: var(--space-2) var(--space-3);
-    border: 2px solid var(--border);
-    border-radius: var(--radius);
-    cursor: pointer;
-    font-weight: 600;
-  }
-  .choice:has(input:checked) {
-    border-color: var(--primary);
-    border-width: 3px;
-    background: var(--surface-2);
-  }
-  .choice input {
-    width: 1.25rem;
-    height: 1.25rem;
-    accent-color: var(--primary);
   }
 </style>
