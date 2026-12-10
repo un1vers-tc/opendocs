@@ -54,18 +54,28 @@ impl From<Error> for CommandError {
     }
 }
 
+impl CommandError {
+    /// An error with only a code (see `es.errors.codes`).
+    pub fn code(code: &str) -> Self {
+        CommandError {
+            code: code.to_owned(),
+            field: None,
+            reason: None,
+            holder: None,
+        }
+    }
+}
+
 type CommandResult<T> = Result<T, CommandError>;
 
 fn with_db<T>(
     state: &State<'_, AppState>,
     f: impl FnOnce(&mut Db) -> opendocx_core::error::Result<T>,
 ) -> CommandResult<T> {
-    let mut db = state.db.lock().map_err(|_| CommandError {
-        code: "internal".into(),
-        field: None,
-        reason: None,
-        holder: None,
-    })?;
+    let mut db = state
+        .db
+        .lock()
+        .map_err(|_| CommandError::code("internal"))?;
     Ok(f(&mut db)?)
 }
 

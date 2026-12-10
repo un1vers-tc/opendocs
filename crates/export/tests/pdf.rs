@@ -1,0 +1,152 @@
+//! Renders invented invoices to PDF and checks the parts that matter for
+//! accessibility (language, title, tags). Set OPENDOCX_PDF_OUT to a folder
+//! to keep the files and look at them.
+
+use opendocx_core::db::Db;
+use opendocx_core::model::{ClientInput, DocKind, DocumentInput, Issuer, IvaMode, LineInput, Unit};
+use opendocx_core::{clients, documents, settings};
+use opendocx_export::pdf::{document_pdf, PdfExtras};
+
+fn issued(kind: DocKind, iva_mode: IvaMode) -> (Db, opendocx_core::model::Document) {
+    let mut db = Db::open_in_memory().unwrap();
+    let doc = db
+        .write(|tx| {
+            settings::initialize_installation(tx, "PC")?;
+            settings::set_issuer(
+                tx,
+                &Issuer {
+                    legal_name: "Pladur Inventado".into(),
+                    nif: "12345678Z".into(),
+                    address: "Calle Falsa 1".into(),
+                    postal_code: "28001".into(),
+                    city: "Madrid".into(),
+                    iban: "ES9121000418450200051332".into(),
+                    ..Issuer::default()
+                },
+            )?;
+            let client = clients::save_client(
+                tx,
+                None,
+                &ClientInput {
+                    name: "Reformas Ejemplo SL".into(),
+                    nif: "B12345674".into(),
+                    address: "Avenida Imaginaria 2".into(),
+                    postal_code: "28002".into(),
+                    city: "Madrid".into(),
+                    ..ClientInput::default()
+                },
+            )?;
+            let doc = documents::create(tx, kind)?;
+            documents::save(
+                tx,
+                &doc.id,
+                &DocumentInput {
+                    client_id: Some(client.id),
+                    issue_date: None,
+                    operation_date: None,
+                    due_date: Some("2026-04-10".into()),
+                    iva_mode,
+                    irpf_bp: 1500,
+                    lines: vec![
+                        LineInput {
+                            catalogue_item_id: None,
+                            description: "Tabique de pladur 15 mm con aislamiento (texto largo para comprobar que la línea se parte bien)".into(),
+                            quantity_milli: 12_500,
+                            unit: Unit::M2,
+                            unit_price_cents: 1550,
+                        },
+                        LineInput {
+                            catalogue_item_id: None,
+                            description: "Remates #[sin código] $x$ <script>".into(),
+                            quantity_milli: 1_000,
+                            unit: Unit::Ud,
+                            unit_price_cents: 4750,
+                        },
+                    ],
+                    notes: "Gracias por su confianza.".into(),
+                    rectification_reason: None,
+                    ready_to_issue: false,
+                },
+            )?;
+            documents::issue(tx, &doc.id, "2026-03-10")
+        })
+        .unwrap();
+    (db, doc)
+}
+
+fn keep(name: &str, bytes: &[u8]) {
+    if let Ok(dir) = std::env::var("OPENDOCX_PDF_OUT") {
+        std::fs::write(std::path::Path::new(&dir).join(name), bytes).unwrap();
+    }
+}
+
+fn contains(haystack: &[u8], needle: &str) -> bool {
+    haystack
+        .windows(needle.len())
+        .any(|w| w == needle.as_bytes())
+}
+
+#[test]
+fn invoice_pdf_is_tagged_spanish_and_titled() {
+    let (_db, doc) = issued(DocKind::Factura, IvaMode::General);
+    let pdf = document_pdf(
+        &doc,
+        &PdfExtras {
+            footer: "Inscrita en un registro inventado".into(),
+        },
+    )
+    .unwrap();
+    keep("factura.pdf", &pdf);
+    assert!(pdf.starts_with(b"%PDF-"));
+    assert!(contains(&pdf, "/StructTreeRoot"), "tagged PDF");
+    assert!(contains(&pdf, "/Lang"), "document language");
+    assert!(
+        contains(&pdf, "Factura 2026-001") || contains(&pdf, "/Title"),
+        "title"
+    );
+    assert_eq!(
+        opendocx_export::file_name(&doc, "pdf"),
+        "Factura 2026-001 - Reformas Ejemplo SL.pdf"
+    );
+    let mut odd = doc.clone();
+    odd.client.as_mut().unwrap().name = "A/B: \"Obras\" <Sur>?.".into();
+    odd.display_number = None;
+    assert_eq!(
+        opendocx_export::file_name(&odd, "pdf"),
+        "Factura borrador - AB Obras Sur.pdf"
+    );
+}
+
+#[test]
+fn every_kind_renders_including_user_text_that_looks_like_markup() {
+    for (kind, mode) in [
+        (DocKind::Factura, IvaMode::Isp),
+        (DocKind::Factura, IvaMode::Reducido),
+        (DocKind::Presupuesto, IvaMode::General),
+        (DocKind::Albaran, IvaMode::General),
+    ] {
+        let (_db, doc) = issued(kind, mode);
+        let pdf = document_pdf(&doc, &PdfExtras::default()).unwrap();
+        assert!(pdf.starts_with(b"%PDF-"));
+        keep(&format!("{}-{}.pdf", kind.as_str(), mode.as_str()), &pdf);
+    }
+}
+
+#[test]
+fn corrective_invoice_and_draft_render() {
+    let (mut db, original) = issued(DocKind::Factura, IvaMode::General);
+    let corrective = db
+        .write(|tx| {
+            let draft = documents::rectify(tx, &original.id, "Precio mal puesto")?;
+            documents::issue(tx, &draft.id, "2026-03-15")
+        })
+        .unwrap();
+    let pdf = document_pdf(&corrective, &PdfExtras::default()).unwrap();
+    keep("rectificativa.pdf", &pdf);
+    let draft = db
+        .write(|tx| documents::create(tx, DocKind::Factura))
+        .unwrap();
+    let pdf = document_pdf(&draft, &PdfExtras::default()).unwrap();
+    keep("borrador.pdf", &pdf);
+    assert!(pdf.starts_with(b"%PDF-"));
+}

@@ -109,6 +109,8 @@ export const es = {
       rectifyCreate: "Crear factura rectificativa",
       done: "Hecho.",
       copied: "Se ha creado un borrador nuevo.",
+      savePdf: "Guardar PDF",
+      pdfSaved: "PDF guardado en {ruta}",
     },
     form: {
       client: "Cliente",
@@ -306,6 +308,7 @@ export const es = {
       installation_missing: "Primero completa tus datos de empresa.",
       client_erased: "Los datos de este cliente se borraron y ya no se pueden cambiar.",
       internal: "Algo ha fallado. Cierra y abre opendocx.",
+      export_failed: "No se ha podido crear el archivo. Vuelve a intentarlo.",
       not_available: "Esto solo funciona en la aplicación instalada.",
       unknown: "Algo ha fallado. Vuelve a intentarlo.",
     },

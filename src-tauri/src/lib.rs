@@ -1,6 +1,7 @@
 //! Thin Tauri layer: every command delegates to the `opendocx-*` crates.
 
 mod commands;
+mod files;
 
 use commands::AppState;
 use opendocx_core::db::Db;
@@ -56,6 +57,7 @@ pub fn run() {
             commands::set_archived,
             commands::duplicate_document,
             commands::rectify_document,
+            files::export_pdf,
         ])
         .run(tauri::generate_context!())
         .expect("error while running opendocx");

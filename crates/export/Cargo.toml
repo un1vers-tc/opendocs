@@ -9,3 +9,8 @@ repository.workspace = true
 
 [dependencies]
 opendocx-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+typst = "0.15"
+typst-layout = "0.15"
+typst-pdf = "0.15"

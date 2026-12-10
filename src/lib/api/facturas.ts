@@ -58,3 +58,6 @@ export const duplicateDocument = (id: string, asKind: DocKind | null = null) =>
   call<Document>("duplicate_document", { id, asKind });
 export const rectifyDocument = (id: string, reason: string) =>
   call<Document>("rectify_document", { id, reason });
+
+/** Saves the document as PDF in the output folder; returns the file path. */
+export const exportPdf = (id: string) => call<string>("export_pdf", { id });

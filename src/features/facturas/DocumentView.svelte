@@ -7,6 +7,7 @@
   import { errorMessage, fieldMessage } from "../../lib/api/errors";
   import {
     duplicateDocument,
+    exportPdf,
     rectifyDocument,
     setArchived,
     setPayment,
@@ -92,6 +93,12 @@
       rectifyOpen = false;
       announce(t.copied, "ok");
       onopen(created.id);
+    });
+
+  const savePdf = () =>
+    run(async () => {
+      const path = await exportPdf(doc.id);
+      announce(t.pdfSaved.replace("{ruta}", path), "ok");
     });
 
   function quantity(line: Line): string {
@@ -189,14 +196,15 @@
 <section aria-labelledby="view-actions">
   <h3 id="view-actions">{t.actions}</h3>
   <div class="actions">
+    <Button variant="primary" {busy} onclick={savePdf}>{t.savePdf}</Button>
     {#if doc.kind === "factura"}
-      <Button variant="primary" {busy} onclick={togglePaid}>
+      <Button {busy} onclick={togglePaid}>
         {doc.payment_status === "pagada" ? t.markPending : t.markPaid}
       </Button>
       <Button {busy} onclick={() => copy(null)}>{t.duplicate}</Button>
       <Button {busy} onclick={() => ((rectifyOpen = true), (reasonError = null))}>{t.rectify}</Button>
     {:else if doc.kind !== "rectificativa"}
-      <Button variant="primary" {busy} onclick={() => copy("factura")}>{t.toInvoice}</Button>
+      <Button {busy} onclick={() => copy("factura")}>{t.toInvoice}</Button>
       <Button {busy} onclick={onedit}>{t.edit}</Button>
       <Button {busy} onclick={() => copy(null)}>{t.duplicate}</Button>
     {/if}

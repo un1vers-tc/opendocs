@@ -444,7 +444,7 @@ pub fn issue_problems(conn: &Connection, doc: &Document, today: &str) -> Result<
                 if original.kind == DocKind::Factura && original.status == DocStatus::Emitida => {}
             _ => add("rectifies", "required"),
         }
-        if doc.rectification_reason.as_deref().map_or(true, missing) {
+        if doc.rectification_reason.as_deref().is_none_or(missing) {
             add("rectification_reason", "required");
         }
     }

@@ -103,8 +103,9 @@ opendocx is licensed under GPL-3.0-or-later. Every dependency below has a licenc
 that can be combined with it; the check fails when one does not. This list covers
 build tools and development dependencies as well as what is shipped.
 
-Fonts: Arial is not bundled. Liberation Sans (SIL OFL-1.1) is used as the
-metric-compatible fallback when it is added to the app.
+Fonts: Arial is not bundled. Liberation Sans 2.x (SIL OFL-1.1, © 2012 Red Hat, Inc.,
+© 2010 Google Corporation) is embedded in the PDF exporter as the metric-compatible
+font; its licence text is in crates/export/fonts/OFL.txt.
 
 ## npm packages (${npm.length})
 
