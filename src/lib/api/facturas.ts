@@ -1,0 +1,59 @@
+/** Typed wrappers of the "Facturas y albaranes" commands (src-tauri/src/commands.rs). */
+import { call } from "./client";
+import type {
+  CatalogueInput,
+  CatalogueItem,
+  Client,
+  ClientInput,
+  DocKind,
+  Document,
+  DocumentFilter,
+  DocumentInput,
+  DocumentSummary,
+  InvoiceSettings,
+  Issuer,
+  PaymentStatus,
+  Problem,
+  SetupStatus,
+  TaxSettings,
+} from "./types";
+
+export const setupStatus = () => call<SetupStatus>("setup_status");
+export const completeSetup = (issuer: Issuer, deviceName: string) =>
+  call<Issuer>("complete_setup", { issuer, deviceName });
+
+export const getIssuer = () => call<Issuer | null>("get_issuer");
+export const saveIssuer = (issuer: Issuer) => call<Issuer>("save_issuer", { issuer });
+export const getTaxSettings = () => call<TaxSettings>("get_tax_settings");
+export const saveTaxSettings = (tax: TaxSettings) => call<TaxSettings>("save_tax_settings", { tax });
+export const getInvoiceSettings = () => call<InvoiceSettings>("get_invoice_settings");
+export const saveInvoiceSettings = (invoice: InvoiceSettings) =>
+  call<InvoiceSettings>("save_invoice_settings", { invoice });
+
+export const listClients = () => call<Client[]>("list_clients");
+export const saveClient = (id: string | null, input: ClientInput) =>
+  call<Client>("save_client", { id, input });
+export const deleteClient = (id: string) => call<void>("delete_client", { id });
+
+export const listCatalogue = () => call<CatalogueItem[]>("list_catalogue");
+export const saveCatalogueItem = (id: string | null, input: CatalogueInput) =>
+  call<CatalogueItem>("save_catalogue_item", { id, input });
+export const deleteCatalogueItem = (id: string) => call<void>("delete_catalogue_item", { id });
+
+export const listDocuments = (filter: DocumentFilter = {}) =>
+  call<DocumentSummary[]>("list_documents", { filter });
+export const getDocument = (id: string) => call<Document>("get_document", { id });
+export const createDocument = (kind: DocKind) => call<Document>("create_document", { kind });
+export const saveDocument = (id: string, input: DocumentInput) =>
+  call<Document>("save_document", { id, input });
+export const deleteDocument = (id: string) => call<void>("delete_document", { id });
+export const issueProblems = (id: string) => call<Problem[]>("issue_problems", { id });
+export const issueDocument = (id: string) => call<Document>("issue_document", { id });
+export const setPayment = (id: string, status: PaymentStatus, paidAt: string | null) =>
+  call<Document>("set_payment", { id, status, paidAt });
+export const setArchived = (id: string, archived: boolean) =>
+  call<Document>("set_archived", { id, archived });
+export const duplicateDocument = (id: string, asKind: DocKind | null = null) =>
+  call<Document>("duplicate_document", { id, asKind });
+export const rectifyDocument = (id: string, reason: string) =>
+  call<Document>("rectify_document", { id, reason });

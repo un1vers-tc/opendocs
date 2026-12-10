@@ -9,14 +9,14 @@
 ## Hecho
 - **Fase 0:** base Tauri v2 + Svelte 5 + Vite + TS, workspace Cargo `crates/{core,sync,export}`, shell (pestañas, tema morado claro/oscuro, avisos aria-live), CSP y permisos mínimos, licencias (`pnpm licenses:check`), CI (check, tests, fmt, clippy, licencias), README, PRIVACIDAD, ACCESIBILIDAD
 - **Revisión Fase 0** (`docs/REVIEW-phase0.md`: 0 BLOCKER, 0 HIGH): corregidos M1, M3–M8 y L1–L4, L6, L7, L9–L12, L14; M2 a medias (LICENSE y lista de terceros van en el instalador + copyright en «Acerca de»; textos completos = tarea 5.8b)
-- **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` (todas las tablas y triggers de inmutabilidad; migraciones a mano con `user_version`)
+- **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` · 1.4–1.5 numeración, emisión, rectificativas, pruebas de inmutabilidad
 
 ## En curso
-- Nada a medias. Núcleo de facturas completo: 1.4 `core::{model,settings,clients,numbering,documents,audit}` y 1.5 pruebas en `crates/core/tests/invoicing.rs` (correlativo, orden de fechas, cambio de año, no titular rechazado, índice único, triggers, rectificativa `R-`, ISP, serie de recuperación `B-`)
+- Nada a medias. 1.6 hecha: `src-tauri/src/commands.rs` (BD en el directorio de datos de la app, `Mutex<Db>`), `src/lib/api/{client,types,facturas,errors}.ts`, mensajes en `es.errors`; una prueba comprueba que cada código/campo de error del núcleo tiene texto en español
 
 ## Siguiente paso exacto
-1. 1.6 comandos Tauri en `src-tauri/src/` (estado con `Mutex<Db>` en el directorio de datos de la app; ajustes, clientes, catálogo, documentos, `issue_problems`) + `src/lib/api/*` + mensajes de error en español (`field`/`code` → texto llano en `es.ts`)
-2. 1.7 kit de UI (Field, Button, Dialog, Combobox, Table + prueba axe) → 1.8 asistente de primer uso → 1.9–1.16 pantallas y flujos
+1. 1.7 kit de UI en `src/lib/ui/` (Field, Button, Dialog, Combobox, Table + prueba axe)
+2. 1.8 asistente de primer uso (`setupStatus`/`completeSetup`) → 1.9–1.16 pantallas y flujos
 3. 1.17 PDF Typst, 1.18 .docx (subagente `expert`), 1.19–1.22
 
 ## Decisiones

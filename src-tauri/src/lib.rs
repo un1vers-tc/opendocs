@@ -1,6 +1,12 @@
 //! Thin Tauri layer: every command delegates to the `opendocx-*` crates.
 
+mod commands;
+
+use commands::AppState;
+use opendocx_core::db::Db;
 use opendocx_core::AppInfo;
+use std::sync::Mutex;
+use tauri::Manager;
 
 /// Name, version and licence of the running build (shown in Ajustes).
 #[tauri::command]
@@ -8,10 +14,48 @@ fn app_info() -> AppInfo {
     opendocx_core::app_info()
 }
 
+/// File name of the database inside the operating system's app-data folder
+/// (never inside the repository).
+const DATABASE_FILE: &str = "opendocx.sqlite3";
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![app_info])
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            let db = Db::open(&dir.join(DATABASE_FILE))?;
+            app.manage(AppState { db: Mutex::new(db) });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            commands::setup_status,
+            commands::complete_setup,
+            commands::get_issuer,
+            commands::save_issuer,
+            commands::get_tax_settings,
+            commands::save_tax_settings,
+            commands::get_invoice_settings,
+            commands::save_invoice_settings,
+            commands::list_clients,
+            commands::save_client,
+            commands::delete_client,
+            commands::list_catalogue,
+            commands::save_catalogue_item,
+            commands::delete_catalogue_item,
+            commands::list_documents,
+            commands::get_document,
+            commands::create_document,
+            commands::save_document,
+            commands::delete_document,
+            commands::issue_problems,
+            commands::issue_document,
+            commands::set_payment,
+            commands::set_archived,
+            commands::duplicate_document,
+            commands::rectify_document,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running opendocx");
 }
