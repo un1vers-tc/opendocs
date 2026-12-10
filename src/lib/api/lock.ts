@@ -19,9 +19,19 @@ export const AUTO_LOCK_OPTIONS = [0, 1, 5, 15, 30] as const;
 
 export const lockStatus = () => call<AppLock>("lock_status");
 export const unlock = (pin: string) => call<Unlock>("unlock", { pin });
-export const recoverPin = (code: string) => call<Unlock>("recover_pin", { code });
+export const recoverPin = (code: string) =>
+  call<Unlock>("recover_pin", { code });
 export const lockNow = () => call<boolean>("lock_now");
-/** Returns the recovery code, shown once. */
-export const setPin = (pin: string) => call<string>("set_pin", { pin });
-export const removePin = () => call<void>("remove_pin");
-export const setAutoLock = (minutes: number) => call<void>("set_auto_lock", { minutes });
+/** Result of setting, changing or removing the PIN. */
+export type PinChange =
+  | { result: "ok"; recovery_code: string }
+  | { result: "wrong"; tries_left: number }
+  | { result: "wait"; seconds: number };
+
+/** `current` is required once a PIN exists. On success returns the recovery code, shown once. */
+export const setPin = (current: string | null, pin: string) =>
+  call<PinChange>("set_pin", { current, pin });
+export const removePin = (current: string) =>
+  call<PinChange>("remove_pin", { current });
+export const setAutoLock = (minutes: number) =>
+  call<void>("set_auto_lock", { minutes });

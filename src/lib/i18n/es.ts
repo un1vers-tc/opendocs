@@ -342,6 +342,8 @@ export const es = {
       "Pide un PIN al abrir opendocx y tras un rato sin usarlo. Protege la aplicación, no el dispositivo: pon también un bloqueo de pantalla.",
     lockOff: "No hay PIN puesto.",
     lockOn: "El PIN está puesto.",
+    currentPin: "PIN actual",
+    currentPinHint: "Para cambiar o quitar el PIN, escribe primero el que usas ahora.",
     newPin: "PIN nuevo",
     newPinHint: "Entre 4 y 12 números.",
     repeatPin: "Repite el PIN",
@@ -455,6 +457,7 @@ export const es = {
     },
     fields: {
       pin: "el PIN",
+      current_pin: "el PIN actual",
       logo: "el logotipo",
       recovery_code: "el código de recuperación",
       auto_lock: "el bloqueo automático",

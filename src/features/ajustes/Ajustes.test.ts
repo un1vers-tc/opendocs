@@ -57,15 +57,24 @@ function backend(issuer: Issuer | null = ISSUER): Calls {
         invoice = args.invoice as InvoiceSettings;
         return invoice;
       case "output_folder":
-        return { path: "G:\\Mi unidad\\opendocx", chosen: false, google_drive: true };
+        return {
+          path: "G:\\Mi unidad\\opendocx",
+          chosen: false,
+          google_drive: true,
+        };
       case "choose_output_folder":
         return { path: "D:\\Trabajo", chosen: true, google_drive: false };
       case "open_output_folder":
         return null;
       case "set_pin":
-        return "ABCD-2345-EFGH";
-      case "set_auto_lock":
       case "remove_pin":
+        if (args.current && args.current !== "4826")
+          return { result: "wrong", tries_left: 4 };
+        return {
+          result: "ok",
+          recovery_code: command === "set_pin" ? "ABCD-2345-EFGH" : "",
+        };
+      case "set_auto_lock":
         return null;
       default:
         throw { code: "unknown" };
@@ -74,7 +83,8 @@ function backend(issuer: Issuer | null = ISSUER): Calls {
   return calls;
 }
 
-const sent = (calls: Calls, command: string) => calls.find(([c]) => c === command)?.[1];
+const sent = (calls: Calls, command: string) =>
+  calls.find(([c]) => c === command)?.[1];
 
 describe("Ajustes", () => {
   beforeEach(() => {
@@ -94,7 +104,10 @@ describe("Ajustes", () => {
     await screen.findByDisplayValue("21");
     expect(screen.getByText(t.verifactuNotice)).toBeTruthy();
     const results = await axe.run(document.body, {
-      rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
+      rules: {
+        "color-contrast": { enabled: false },
+        region: { enabled: false },
+      },
     });
     expect(results.violations.map((v) => v.id)).toEqual([]);
   });
@@ -126,9 +139,13 @@ describe("Ajustes", () => {
     await fireEvent.input(general, { target: { value: "21,5" } });
     // Unchecking the default 15 % moves the default to another offered rate.
     await fireEvent.click(screen.getByRole("checkbox", { name: "15 %" }));
-    await fireEvent.input(screen.getByLabelText(/^Días para pagar/), { target: { value: "" } });
+    await fireEvent.input(screen.getByLabelText(/^Días para pagar/), {
+      target: { value: "" },
+    });
     await fireEvent.click(screen.getByRole("button", { name: t.saveTaxes }));
-    await waitFor(() => expect(sent(calls, "save_invoice_settings")).toBeTruthy());
+    await waitFor(() =>
+      expect(sent(calls, "save_invoice_settings")).toBeTruthy(),
+    );
     expect(sent(calls, "save_tax_settings")?.tax).toMatchObject({
       iva_general_bp: 2150,
       irpf_options_bp: [0, 100, 700],
@@ -145,18 +162,24 @@ describe("Ajustes", () => {
     render(Ajustes);
     const general = await screen.findByLabelText(/^IVA general/);
     await fireEvent.input(general, { target: { value: "121" } });
-    await fireEvent.input(screen.getByLabelText(/^Días para pagar/), { target: { value: "400" } });
+    await fireEvent.input(screen.getByLabelText(/^Días para pagar/), {
+      target: { value: "400" },
+    });
     await fireEvent.click(screen.getByRole("button", { name: t.saveTaxes }));
     await waitFor(() => expect(document.activeElement).toBe(general));
     expect(screen.getByText(/debe estar entre 0 % y 100 %/)).toBeTruthy();
-    expect(screen.getByText(es.errors.specific["payment_terms_days.format"])).toBeTruthy();
+    expect(
+      screen.getByText(es.errors.specific["payment_terms_days.format"]),
+    ).toBeTruthy();
     expect(sent(calls, "save_tax_settings")).toBeUndefined();
   });
 
   it("changes the text size of the whole app", async () => {
     backend();
     render(Ajustes);
-    await fireEvent.click(screen.getByRole("radio", { name: t.textSizes.grande }));
+    await fireEvent.click(
+      screen.getByRole("radio", { name: t.textSizes.grande }),
+    );
     expect(getTextSize()).toBe("grande");
     expect(document.documentElement.dataset.textSize).toBe("grande");
     expect(localStorage.getItem("opendocx.textSize")).toBe("grande");
@@ -167,24 +190,75 @@ describe("Ajustes", () => {
     render(Ajustes);
     expect(screen.getByText(t.lockOff)).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: t.setPin }));
-    await fireEvent.input(screen.getByLabelText(/^PIN nuevo/), { target: { value: "4826" } });
-    await fireEvent.input(screen.getByLabelText(/^Repite el PIN/), { target: { value: "4827" } });
+    await fireEvent.input(screen.getByLabelText(/^PIN nuevo/), {
+      target: { value: "4826" },
+    });
+    await fireEvent.input(screen.getByLabelText(/^Repite el PIN/), {
+      target: { value: "4827" },
+    });
     await fireEvent.click(screen.getByRole("button", { name: t.setPin }));
     expect(screen.getByText(t.pinMismatch)).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByLabelText(/^Repite el PIN/));
+    expect(document.activeElement).toBe(
+      screen.getByLabelText(/^Repite el PIN/),
+    );
 
-    await fireEvent.input(screen.getByLabelText(/^Repite el PIN/), { target: { value: "4826" } });
+    await fireEvent.input(screen.getByLabelText(/^Repite el PIN/), {
+      target: { value: "4826" },
+    });
     await fireEvent.click(screen.getByRole("button", { name: t.setPin }));
     const dialog = await screen.findByRole("dialog", { name: t.recoveryTitle });
     expect(dialog.textContent).toContain("ABCD-2345-EFGH");
-    expect(sent(calls, "set_pin")).toEqual({ pin: "4826" });
+    expect(sent(calls, "set_pin")).toEqual({ current: null, pin: "4826" });
     await fireEvent.click(screen.getByRole("button", { name: t.recoveryDone }));
     expect(screen.queryByText("ABCD-2345-EFGH")).toBeNull();
 
     expect(screen.getByText(t.lockOn)).toBeTruthy();
-    await fireEvent.click(screen.getByRole("radio", { name: t.autoLockOptions[15] }));
-    await waitFor(() => expect(sent(calls, "set_auto_lock")).toEqual({ minutes: 15 }));
+    await fireEvent.click(
+      screen.getByRole("radio", { name: t.autoLockOptions[15] }),
+    );
+    await waitFor(() =>
+      expect(sent(calls, "set_auto_lock")).toEqual({ minutes: 15 }),
+    );
     expect(appLock.autoLockMin).toBe(15);
+  });
+
+  it("asks for the current PIN to change or remove it", async () => {
+    backend();
+    appLock.enabled = true;
+    render(Ajustes);
+    await fireEvent.click(screen.getByRole("button", { name: t.changePin }));
+    await fireEvent.input(screen.getByLabelText(/^PIN nuevo/), {
+      target: { value: "1111" },
+    });
+    await fireEvent.input(screen.getByLabelText(/^Repite el PIN/), {
+      target: { value: "1111" },
+    });
+    await fireEvent.click(screen.getByRole("button", { name: t.setPin }));
+    const current = document.querySelector<HTMLInputElement>(
+      '[name="current_pin"]',
+    )!;
+    expect(document.activeElement).toBe(current);
+
+    await fireEvent.input(current, { target: { value: "0000" } });
+    await fireEvent.click(screen.getByRole("button", { name: t.setPin }));
+    expect(
+      await screen.findByText(/PIN incorrecto\. Intentos que quedan: 4/),
+    ).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole("button", { name: es.ui.cancel }));
+    await fireEvent.click(screen.getByRole("button", { name: t.removePin }));
+    const dialog = await screen.findByRole("dialog", { name: t.removePin });
+    await fireEvent.input(
+      dialog.querySelector('[name="remove_current_pin"]')!,
+      {
+        target: { value: "4826" },
+      },
+    );
+    const confirm = [...dialog.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === t.removePin,
+    );
+    await fireEvent.click(confirm!);
+    await waitFor(() => expect(appLock.enabled).toBe(false));
   });
 
   it("shows the output folder and warns when it syncs with Google", async () => {
