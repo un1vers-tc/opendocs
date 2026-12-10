@@ -14,6 +14,7 @@
     setArchived,
     setPayment,
   } from "../../lib/api/facturas";
+  import { openOutputFolder } from "../../lib/api/files";
   import type { DocKind, Document, Line } from "../../lib/api/types";
   import { displayDate, todayIso } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
@@ -211,6 +212,7 @@
   <div class="actions">
     <Button variant="primary" {busy} onclick={savePdf}>{t.savePdf}</Button>
     <Button {busy} onclick={saveWord}>{t.saveWord}</Button>
+    <Button {busy} onclick={() => run(openOutputFolder)}>{t.openFolder}</Button>
     {#if doc.kind === "factura"}
       <Button {busy} onclick={togglePaid}>
         {doc.payment_status === "pagada" ? t.markPending : t.markPaid}

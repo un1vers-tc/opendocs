@@ -13,7 +13,9 @@ opendocx está hecho para que tus datos no salgan de tus dispositivos.
 | Tema claro u oscuro y otras preferencias | Solo en el dispositivo |
 
 Si eliges una carpeta que otro servicio sincroniza (Google Drive, OneDrive…), ese servicio
-recibe una copia de los archivos que guardes en ella.
+recibe una copia de los archivos que guardes en ella. En el ordenador, si tienes Google Drive
+instalado, opendocx propone su carpeta «Mi unidad/opendocx» y lo avisa en Ajustes; puedes
+cambiarla por otra (por defecto, Documentos/opendocx). Tu base de datos nunca va a esa carpeta.
 
 Carpeta de datos de la aplicación:
 

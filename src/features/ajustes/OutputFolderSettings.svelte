@@ -1,0 +1,86 @@
+<!--
+  Ajustes → "Carpeta de los documentos": where PDF and .docx files go. Says
+  plainly when the folder syncs with Google Drive (docs/PRIVACIDAD.md).
+-->
+<script lang="ts">
+  import { errorMessage } from "../../lib/api/errors";
+  import {
+    chooseOutputFolder,
+    openOutputFolder,
+    outputFolder,
+    resetOutputFolder,
+    type OutputFolder,
+  } from "../../lib/api/files";
+  import { es } from "../../lib/i18n/es";
+  import Button from "../../lib/ui/Button.svelte";
+  import { announce } from "../../lib/ui/toast.svelte";
+
+  const t = es.ajustes;
+
+  let folder = $state<OutputFolder | null>(null);
+  let busy = $state(false);
+
+  $effect(() => {
+    outputFolder()
+      .then((value) => (folder = value))
+      .catch(() => (folder = null));
+  });
+
+  async function run(action: () => Promise<OutputFolder | null | void>, done?: string): Promise<void> {
+    if (busy) return;
+    busy = true;
+    try {
+      const result = await action();
+      if (result) {
+        folder = result;
+        if (done) announce(done, "ok");
+      }
+    } catch (error) {
+      announce(errorMessage(error), "error");
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<div class="card">
+  <h3>{t.folderTitle}</h3>
+  <p class="muted">{t.folderHelp}</p>
+  {#if folder}
+    <p class="path">{folder.path}</p>
+    {#if !folder.chosen}<p>{t.folderProposed}</p>{/if}
+    {#if folder.google_drive}
+      <p class="note"><span aria-hidden="true">☁️</span> {t.folderDrive}</p>
+    {/if}
+    <div class="actions">
+      <Button {busy} onclick={() => run(chooseOutputFolder, t.folderSaved)}>{t.changeFolder}</Button>
+      <Button {busy} onclick={() => run(openOutputFolder)}>{t.openFolder}</Button>
+      {#if folder.chosen}
+        <Button {busy} onclick={() => run(resetOutputFolder, t.folderSaved)}>{t.resetFolder}</Button>
+      {/if}
+    </div>
+  {:else}
+    <p>{es.facturas.loading}</p>
+  {/if}
+</div>
+
+<style>
+  h3 {
+    font-size: 1.125rem;
+    margin-bottom: var(--space-2);
+  }
+  .path {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .note {
+    padding: var(--space-2) var(--space-3);
+    border-inline-start: 4px solid var(--primary);
+    background: var(--surface-2);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+</style>

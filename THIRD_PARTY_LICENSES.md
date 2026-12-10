@@ -127,7 +127,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | xmlchars | 2.2.0 | MIT |
 | zimmerframe | 1.1.5 | MIT |
 
-## Cargo crates (615)
+## Cargo crates (656)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -142,7 +142,16 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | argon2 | 0.6.0 | MIT OR Apache-2.0 |
 | arrayref | 0.3.9 | BSD-2-Clause |
 | arrayvec | 0.7.9 | MIT OR Apache-2.0 |
+| async-broadcast | 0.7.2 | MIT OR Apache-2.0 |
 | async-channel | 2.5.0 | Apache-2.0 OR MIT |
+| async-executor | 1.14.1 | Apache-2.0 OR MIT |
+| async-io | 2.6.0 | Apache-2.0 OR MIT |
+| async-lock | 3.5.0 | Apache-2.0 OR MIT |
+| async-process | 2.6.0 | Apache-2.0 OR MIT |
+| async-recursion | 1.2.0 | MIT OR Apache-2.0 |
+| async-signal | 0.2.15 | Apache-2.0 OR MIT |
+| async-task | 4.8.0 | Apache-2.0 OR MIT |
+| async-trait | 0.1.92 | MIT OR Apache-2.0 |
 | atk | 0.19.0 | MIT |
 | atk-sys | 0.19.0 | MIT |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT |
@@ -162,6 +171,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | blake2 | 0.11.0 | MIT OR Apache-2.0 |
 | block-buffer | 0.12.2 | MIT OR Apache-2.0 |
 | block2 | 0.6.2 | MIT |
+| blocking | 1.7.0 | Apache-2.0 OR MIT |
 | brotli | 9.1.5 | BSD-3-Clause AND MIT |
 | brotli-decompressor | 6.4.2 | BSD-3-Clause/MIT |
 | bs58 | 0.5.1 | MIT/Apache-2.0 |
@@ -245,10 +255,14 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | either | 1.19.0 | MIT OR Apache-2.0 |
 | embed_plist | 1.2.2 | MIT OR Apache-2.0 |
 | embed-resource | 3.0.12 | MIT |
+| endi | 1.1.1 | MIT |
 | enum-ordinalize | 4.4.2 | MIT |
 | enum-ordinalize-derive | 4.4.2 | MIT |
+| enumflags2 | 0.7.12 | MIT OR Apache-2.0 |
+| enumflags2_derive | 0.7.12 | MIT OR Apache-2.0 |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT |
 | erased-serde | 0.4.11 | MIT OR Apache-2.0 |
+| errno | 0.3.15 | MIT OR Apache-2.0 |
 | euclid | 0.22.14 | MIT OR Apache-2.0 |
 | event-listener | 5.4.2 | Apache-2.0 OR MIT |
 | event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT |
@@ -276,6 +290,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | futures-core | 0.3.34 | MIT OR Apache-2.0 |
 | futures-executor | 0.3.34 | MIT OR Apache-2.0 |
 | futures-io | 0.3.34 | MIT OR Apache-2.0 |
+| futures-lite | 2.7.0 | Apache-2.0 OR MIT |
 | futures-macro | 0.3.34 | MIT OR Apache-2.0 |
 | futures-sink | 0.3.34 | MIT OR Apache-2.0 |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 |
@@ -320,6 +335,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | hayro-syntax | 0.7.2 | Apache-2.0 OR MIT |
 | hayro-write | 0.7.0 | Apache-2.0 OR MIT |
 | heck | 0.5.0 | MIT OR Apache-2.0 |
+| hermit-abi | 0.5.3 | MIT OR Apache-2.0 |
 | hex | 0.4.3 | MIT OR Apache-2.0 |
 | html5ever | 0.40.1 | MIT OR Apache-2.0 |
 | http | 1.6.0 | MIT OR Apache-2.0 |
@@ -360,6 +376,8 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | infer | 0.19.0 | MIT |
 | infer | 0.22.0 | MIT |
 | ipnet | 2.12.3 | MIT OR Apache-2.0 |
+| is-docker | 0.2.0 | MIT |
+| is-wsl | 0.4.0 | MIT |
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
 | javascriptcore-rs | 2.1.0 | MIT |
 | javascriptcore-rs-sys | 2.1.0 | MIT |
@@ -396,6 +414,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | linebender_resource_handle | 0.1.1 | Apache-2.0 OR MIT |
 | link-section | 0.19.4 | Apache-2.0 OR MIT |
 | linked-hash-map | 0.5.6 | MIT/Apache-2.0 |
+| linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | lipsum | 0.9.1 | MIT |
 | litemap | 0.8.3 | Unicode-3.0 |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 |
@@ -436,11 +455,14 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | objc2-io-surface | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-ui-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
+| objc2-uniform-type-identifiers | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-user-notifications | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-web-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | object | 0.39.1 | Apache-2.0 OR MIT |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
+| open | 5.4.5 | MIT |
 | option-ext | 0.2.0 | MPL-2.0 |
+| ordered-stream | 0.2.0 | MIT OR Apache-2.0 |
 | palette | 0.7.7 | MIT OR Apache-2.0 |
 | palette_derive | 0.7.7 | MIT OR Apache-2.0 |
 | palette_math | 0.7.7 | MIT OR Apache-2.0 |
@@ -467,9 +489,11 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | pic-scale | 0.7.16 | BSD-3-Clause OR Apache-2.0 |
 | pico-args | 0.5.0 | MIT |
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
+| piper | 0.2.5 | MIT OR Apache-2.0 |
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 |
 | plist | 1.10.5 | MIT |
 | png | 0.18.1 | MIT OR Apache-2.0 |
+| polling | 3.12.0 | Apache-2.0 OR MIT |
 | polycool | 0.4.0 | MIT OR Apache-2.0 |
 | portable-atomic | 1.15.0 | Apache-2.0 OR MIT |
 | portable-atomic-util | 0.2.8 | Apache-2.0 OR MIT |
@@ -506,6 +530,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 |
 | reqwest | 0.13.5 | MIT OR Apache-2.0 |
 | resvg | 0.47.0 | Apache-2.0 OR MIT |
+| rfd | 0.18.0 | MIT |
 | rgb | 0.8.53 | MIT |
 | roman-numerals-rs | 3.1.0 | 0BSD OR CC0-1.0 |
 | roxmltree | 0.21.2 | MIT OR Apache-2.0 |
@@ -514,6 +539,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | rust_decimal | 1.43.0 | MIT |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 |
 | rustc-hash | 2.1.4 | Apache-2.0 OR MIT |
+| rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 |
 | rustybuzz | 0.20.1 | MIT |
 | ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 |
@@ -543,6 +569,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | servo_arc | 0.5.0 | MIT OR Apache-2.0 |
 | sha2 | 0.11.3 | MIT OR Apache-2.0 |
 | shlex | 2.0.1 | MIT OR Apache-2.0 |
+| signal-hook-registry | 1.4.9 | MIT OR Apache-2.0 |
 | simd-adler32 | 0.3.10 | MIT |
 | simplecss | 0.2.2 | Apache-2.0 OR MIT |
 | siphasher | 1.0.5 | MIT OR Apache-2.0 |
@@ -582,10 +609,15 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | tauri-build | 2.8.0 | Apache-2.0 OR MIT |
 | tauri-codegen | 2.8.0 | Apache-2.0 OR MIT |
 | tauri-macros | 2.8.0 | Apache-2.0 OR MIT |
+| tauri-plugin | 2.8.0 | Apache-2.0 OR MIT |
+| tauri-plugin-dialog | 2.9.0 | Apache-2.0 OR MIT |
+| tauri-plugin-fs | 2.8.0 | Apache-2.0 OR MIT |
+| tauri-plugin-opener | 2.7.3 | Apache-2.0 OR MIT |
 | tauri-runtime | 2.13.0 | Apache-2.0 OR MIT |
 | tauri-runtime-wry | 2.13.0 | Apache-2.0 OR MIT |
 | tauri-utils | 2.11.0 | Apache-2.0 OR MIT |
 | tauri-winres | 0.3.7 | MIT |
+| tempfile | 3.27.0 | MIT OR Apache-2.0 |
 | tendril | 0.5.1 | MIT OR Apache-2.0 |
 | thin-vec | 0.2.21 | MIT OR Apache-2.0 |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 |
@@ -615,6 +647,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | tower-layer | 0.3.3 | MIT |
 | tower-service | 0.3.3 | MIT |
 | tracing | 0.1.44 | MIT |
+| tracing-attributes | 0.1.31 | MIT |
 | tracing-core | 0.1.36 | MIT |
 | tray-icon | 0.27.0 | MIT OR Apache-2.0 |
 | try-lock | 0.2.5 | MIT |
@@ -636,6 +669,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | typst-syntax | 0.15.1 | Apache-2.0 |
 | typst-timing | 0.15.1 | Apache-2.0 |
 | typst-utils | 0.15.1 | Apache-2.0 |
+| uds_windows | 1.2.1 | MIT |
 | unic-langid | 0.9.6 | MIT OR Apache-2.0 |
 | unic-langid-impl | 0.9.6 | MIT OR Apache-2.0 |
 | unic-langid-macros | 0.9.6 | MIT OR Apache-2.0 |
@@ -735,6 +769,10 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | yaml-rust | 0.4.5 | MIT/Apache-2.0 |
 | yoke | 0.8.4 | Unicode-3.0 |
 | yoke-derive | 0.8.4 | Unicode-3.0 |
+| zbus | 5.19.0 | MIT |
+| zbus_macros | 5.19.0 | MIT |
+| zbus_names | 4.3.5 | MIT |
+| zcheapstr | 1.4.0 | MIT |
 | zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | zerocopy-derive | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | zerofrom | 0.1.8 | Unicode-3.0 |
@@ -746,3 +784,6 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | zmij | 1.0.23 | MIT |
 | zune-core | 0.5.4 | MIT OR Apache-2.0 OR Zlib |
 | zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib |
+| zvariant | 5.15.1 | MIT |
+| zvariant_derive | 5.15.1 | MIT |
+| zvariant_utils | 4.2.0 | MIT |

@@ -4,35 +4,167 @@
 use crate::commands::{open_db, AppState, CommandError};
 use opendocx_core::{documents, settings};
 use opendocx_export::pdf::{document_pdf, PdfExtras};
-use std::path::PathBuf;
+use serde::Serialize;
+use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager, State};
+use tauri_plugin_opener::OpenerExt;
 
 /// Local (per-device) setting with the output folder.
 pub const OUTPUT_DIR_KEY: &str = "output_dir";
+/// Folder names used by Google Drive for desktop and Backup and Sync.
+const DRIVE_NAMES: [&str; 4] = ["Mi unidad", "My Drive", "Google Drive", "GoogleDrive"];
 
 fn failed(code: &str) -> CommandError {
     CommandError::code(code)
 }
 
+/// Where Google Drive for desktop may keep "Mi unidad", most likely first.
+fn drive_candidates(home: Option<&Path>) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if cfg!(windows) {
+        for letter in 'D'..='Z' {
+            for name in &DRIVE_NAMES[..2] {
+                out.push(PathBuf::from(format!("{letter}:\\{name}")));
+            }
+        }
+    }
+    if let Some(home) = home {
+        for sub in [
+            "Google Drive/Mi unidad",
+            "Google Drive/My Drive",
+            "Google Drive",
+            "GoogleDrive",
+        ] {
+            out.push(home.join(sub));
+        }
+    }
+    out
+}
+
+/// True when the folder is inside a Google Drive folder (so Google keeps a copy).
+pub fn is_google_drive(path: &Path) -> bool {
+    path.components().any(|part| {
+        let part = part.as_os_str().to_string_lossy();
+        DRIVE_NAMES
+            .iter()
+            .any(|name| part.eq_ignore_ascii_case(name))
+    })
+}
+
+/// The proposed folder: "opendocx" inside Google Drive if it is on this
+/// computer (docs/SPEC.md "Saving"), else "Documentos/opendocx".
+fn proposed_dir(app: &AppHandle) -> Result<PathBuf, CommandError> {
+    let home = app.path().home_dir().ok();
+    if let Some(drive) = drive_candidates(home.as_deref())
+        .into_iter()
+        .find(|dir| dir.is_dir())
+    {
+        return Ok(drive.join("opendocx"));
+    }
+    Ok(app
+        .path()
+        .document_dir()
+        .map_err(|_| failed("io"))?
+        .join("opendocx"))
+}
+
+/// The output folder and whether the user chose it.
+fn current_dir(app: &AppHandle, state: &AppState) -> Result<(PathBuf, bool), CommandError> {
+    let chosen: Option<String> = settings::get_local(open_db(state)?.conn(), OUTPUT_DIR_KEY)?;
+    match chosen.filter(|d| !d.trim().is_empty()) {
+        Some(dir) => Ok((PathBuf::from(dir), true)),
+        None => Ok((proposed_dir(app)?, false)),
+    }
+}
+
 /// The folder where exported files are saved (created if missing).
-pub fn output_dir(app: &AppHandle, state: &State<'_, AppState>) -> Result<PathBuf, CommandError> {
-    let chosen: Option<String> = {
-        let db = open_db(state)?;
-        settings::get_local(db.conn(), OUTPUT_DIR_KEY)?
-    };
-    let dir = match chosen.filter(|d| !d.trim().is_empty()) {
-        Some(dir) => PathBuf::from(dir),
-        None => app
-            .path()
-            .document_dir()
-            .map_err(|_| failed("io"))?
-            .join("opendocx"),
-    };
+pub fn output_dir(app: &AppHandle, state: &AppState) -> Result<PathBuf, CommandError> {
+    let (dir, _) = current_dir(app, state)?;
     std::fs::create_dir_all(&dir).map_err(|e| {
         eprintln!("opendocx: cannot create {}: {e}", dir.display());
         failed("io")
     })?;
     Ok(dir)
+}
+
+/// What Ajustes shows about the output folder.
+#[derive(Debug, Serialize)]
+pub struct OutputFolder {
+    path: String,
+    /// The user chose it (otherwise it is the proposed one).
+    chosen: bool,
+    google_drive: bool,
+}
+
+fn describe(app: &AppHandle, state: &AppState) -> Result<OutputFolder, CommandError> {
+    let (dir, chosen) = current_dir(app, state)?;
+    Ok(OutputFolder {
+        google_drive: is_google_drive(&dir),
+        path: dir.to_string_lossy().into_owned(),
+        chosen,
+    })
+}
+
+#[tauri::command]
+pub fn output_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<OutputFolder, CommandError> {
+    describe(&app, &state)
+}
+
+/// Opens the system folder picker; `None` if the user closes it.
+#[tauri::command(async)]
+pub fn choose_output_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Option<OutputFolder>, CommandError> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_dialog::DialogExt;
+        let (start, _) = current_dir(&app, &state)?;
+        let mut dialog = app.dialog().file().set_title("Carpeta de los documentos");
+        if let Some(existing) = start.ancestors().find(|dir| dir.is_dir()) {
+            dialog = dialog.set_directory(existing);
+        }
+        let Some(picked) = dialog.blocking_pick_folder() else {
+            return Ok(None);
+        };
+        let dir = picked.into_path().map_err(|_| failed("io"))?;
+        settings::set_local(
+            open_db(&state)?.conn(),
+            OUTPUT_DIR_KEY,
+            &dir.to_string_lossy().into_owned(),
+        )?;
+        Ok(Some(describe(&app, &state)?))
+    }
+    #[cfg(mobile)]
+    {
+        let _ = (app, state);
+        Err(failed("not_supported"))
+    }
+}
+
+/// Goes back to the proposed folder.
+#[tauri::command]
+pub fn reset_output_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<OutputFolder, CommandError> {
+    settings::set_local(open_db(&state)?.conn(), OUTPUT_DIR_KEY, &String::new())?;
+    describe(&app, &state)
+}
+
+/// Shows the output folder in the system file manager.
+#[tauri::command]
+pub fn open_output_folder(app: AppHandle, state: State<'_, AppState>) -> Result<(), CommandError> {
+    let dir = output_dir(&app, &state)?;
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| {
+            eprintln!("opendocx: cannot open {}: {e}", dir.display());
+            failed("io")
+        })
 }
 
 /// Saves the document as PDF in the output folder and returns the file path.
@@ -86,4 +218,29 @@ pub fn export_docx(
         failed("io")
     })?;
     Ok(path.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_google_drive_folders() {
+        let home = std::env::temp_dir().join(format!("opendocx-drive-{}", std::process::id()));
+        let drive = home.join("Google Drive").join("Mi unidad");
+        std::fs::create_dir_all(&drive).unwrap();
+        let found = drive_candidates(Some(&home))
+            .into_iter()
+            .find(|d| d.is_dir());
+        assert_eq!(found.as_deref(), Some(drive.as_path()));
+        std::fs::remove_dir_all(&home).unwrap();
+
+        assert!(is_google_drive(Path::new(
+            "/home/ana/Google Drive/opendocx"
+        )));
+        assert!(is_google_drive(
+            &PathBuf::from("G:").join("Mi unidad").join("opendocx")
+        ));
+        assert!(!is_google_drive(Path::new("/home/ana/Documentos/opendocx")));
+    }
 }

@@ -24,6 +24,9 @@ const DATABASE_FILE: &str = "opendocx.sqlite3";
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Used only from Rust commands; the web view gets no permission for them.
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -66,6 +69,10 @@ pub fn run() {
             commands::rectify_document,
             files::export_pdf,
             files::export_docx,
+            files::output_folder,
+            files::choose_output_folder,
+            files::reset_output_folder,
+            files::open_output_folder,
             lock::lock_status,
             lock::unlock,
             lock::recover_pin,

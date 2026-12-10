@@ -56,6 +56,12 @@ function backend(issuer: Issuer | null = ISSUER): Calls {
       case "save_invoice_settings":
         invoice = args.invoice as InvoiceSettings;
         return invoice;
+      case "output_folder":
+        return { path: "G:\\Mi unidad\\opendocx", chosen: false, google_drive: true };
+      case "choose_output_folder":
+        return { path: "D:\\Trabajo", chosen: true, google_drive: false };
+      case "open_output_folder":
+        return null;
       case "set_pin":
         return "ABCD-2345-EFGH";
       case "set_auto_lock":
@@ -179,5 +185,19 @@ describe("Ajustes", () => {
     await fireEvent.click(screen.getByRole("radio", { name: t.autoLockOptions[15] }));
     await waitFor(() => expect(sent(calls, "set_auto_lock")).toEqual({ minutes: 15 }));
     expect(appLock.autoLockMin).toBe(15);
+  });
+
+  it("shows the output folder and warns when it syncs with Google", async () => {
+    const calls = backend();
+    render(Ajustes);
+    expect(await screen.findByText("G:\\Mi unidad\\opendocx")).toBeTruthy();
+    expect(screen.getByText(t.folderDrive)).toBeTruthy();
+    expect(screen.getByText(t.folderProposed)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: t.changeFolder }));
+    expect(await screen.findByText("D:\\Trabajo")).toBeTruthy();
+    expect(screen.queryByText(t.folderDrive)).toBeNull();
+    expect(screen.getByRole("button", { name: t.resetFolder })).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: t.openFolder }));
+    await waitFor(() => expect(sent(calls, "open_output_folder")).toBeTruthy());
   });
 });

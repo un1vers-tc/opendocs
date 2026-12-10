@@ -114,6 +114,7 @@ export const es = {
       pdfSaved: "PDF guardado en {ruta}",
       saveWord: "Guardar Word",
       wordSaved: "Documento de Word guardado en {ruta}",
+      openFolder: "Abrir carpeta",
     },
     form: {
       client: "Cliente",
@@ -354,6 +355,15 @@ export const es = {
     autoLockOptions: { 0: "Nunca", 1: "1 minuto", 5: "5 minutos", 15: "15 minutos", 30: "30 minutos" },
     autoLockSaved: "Bloqueo automático guardado.",
     lockNow: "Bloquear ahora",
+    folderTitle: "Carpeta de los documentos",
+    folderHelp: "Aquí se guardan los PDF y los documentos de Word que creas.",
+    folderProposed: "Es la carpeta propuesta por opendocx.",
+    folderDrive:
+      "Esta carpeta se sincroniza con Google: Google guarda una copia de todo lo que pongas en ella.",
+    changeFolder: "Cambiar carpeta",
+    openFolder: "Abrir carpeta",
+    resetFolder: "Usar la carpeta propuesta",
+    folderSaved: "Carpeta guardada.",
     about: "Acerca de",
     version: "Versión",
     license: "Licencia",
@@ -391,6 +401,7 @@ export const es = {
       locked: "opendocx está bloqueado. Escribe tu PIN para seguir.",
       lock_failed: "No se ha podido comprobar el PIN. Vuelve a intentarlo.",
       pin_not_set: "No hay ningún PIN puesto.",
+      not_supported: "Esto no se puede hacer en este dispositivo.",
     },
     /** `{campo}` is replaced by the field name below. */
     reasons: {
