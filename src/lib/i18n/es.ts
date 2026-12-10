@@ -16,6 +16,8 @@ export const es = {
   },
   theme: {
     toggle: "Tema oscuro",
+    on: "Sí",
+    off: "No",
     nowDark: "Tema oscuro activado",
     nowLight: "Tema claro activado",
   },
