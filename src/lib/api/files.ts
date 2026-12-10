@@ -23,3 +23,7 @@ export const storeLogo = (bytes: Uint8Array) => call<string>("store_logo", { byt
 /** Bytes of a stored file (the logo). */
 export const readBlob = async (hash: string) =>
   new Uint8Array(await call<ArrayBuffer | number[]>("read_blob", { hash }));
+
+/** Saves the quarterly report of issued invoices (.xlsx) and returns its path. */
+export const exportQuarter = (year: number, quarter: number) =>
+  call<string>("export_quarter", { year, quarter });

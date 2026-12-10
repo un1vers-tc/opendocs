@@ -252,6 +252,21 @@ export const es = {
       overdueBadge: "Vencida",
       none: "Ningún documento coincide con los filtros.",
     },
+    report: {
+      title: "Informe trimestral",
+      help: "Un Excel con las facturas y facturas rectificativas emitidas en el trimestre, con sus totales, para tu gestor.",
+      year: "Año",
+      quarter: "Trimestre",
+      quarters: {
+        1: "T1 (enero a marzo)",
+        2: "T2 (abril a junio)",
+        3: "T3 (julio a septiembre)",
+        4: "T4 (octubre a diciembre)",
+      },
+      save: "Guardar Excel",
+      saved: "Excel guardado en {ruta}",
+      openFolder: "Abrir carpeta",
+    },
     wizard: {
       title: "Te damos la bienvenida a opendocx",
       intro:
