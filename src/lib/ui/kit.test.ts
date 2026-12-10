@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import axe from "axe-core";
 import { describe, expect, it } from "vitest";
-import { normalize } from "./Combobox.svelte";
+import { matchesQuery, normalize } from "../text";
 import KitDemo from "./test/KitDemo.svelte";
 
 async function violations(): Promise<string[]> {
@@ -97,5 +97,7 @@ describe("UI kit", () => {
 
   it("normalizes text for search", () => {
     expect(normalize("  Peña GARCÍA ")).toBe("pena garcia");
+    expect(matchesQuery("Reformas García SL", "garcia refor")).toBe(true);
+    expect(matchesQuery("Reformas García SL", "garcia pladur")).toBe(false);
   });
 });

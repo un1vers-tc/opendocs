@@ -10,14 +10,11 @@
     /** Second line, e.g. the NIF of a client. */
     detail?: string;
   }
-
-  export function normalize(text: string): string {
-    return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
-  }
 </script>
 
 <script lang="ts">
   import { es } from "../i18n/es";
+  import { matchesQuery } from "../text";
 
   interface Props {
     label: string;
@@ -47,9 +44,8 @@
   let active = $state(-1);
 
   const matches = $derived.by(() => {
-    const q = normalize(query);
-    if (!q) return options;
-    return options.filter((o) => normalize(`${o.label} ${o.detail ?? ""}`).includes(q));
+    if (!query.trim()) return options;
+    return options.filter((o) => matchesQuery(`${o.label} ${o.detail ?? ""}`, query));
   });
   const status = $derived(
     matches.length === 0

@@ -9,14 +9,14 @@
 ## Hecho
 - **Fase 0:** base Tauri v2 + Svelte 5 + Vite + TS, workspace Cargo `crates/{core,sync,export}`, shell (pestañas, tema morado claro/oscuro, avisos aria-live), CSP y permisos mínimos, licencias (`pnpm licenses:check`), CI (check, tests, fmt, clippy, licencias), README, PRIVACIDAD, ACCESIBILIDAD
 - **Revisión Fase 0** (`docs/REVIEW-phase0.md`: 0 BLOCKER, 0 HIGH): corregidos M1, M3–M8 y L1–L4, L6, L7, L9–L12, L14; M2 a medias (LICENSE y lista de terceros van en el instalador + copyright en «Acerca de»; textos completos = tarea 5.8b)
-- **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` · 1.4–1.5 numeración, emisión, rectificativas, inmutabilidad · 1.6 comandos Tauri + API tipada + errores en español · 1.7 kit de UI accesible · 1.8 asistente de primer uso
+- **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` · 1.4–1.5 numeración, emisión, rectificativas, inmutabilidad · 1.6 comandos Tauri + API tipada + errores en español · 1.7 kit de UI accesible · 1.8 asistente de primer uso · 1.9 inicio de Facturas
 
 ## En curso
-- Nada a medias. 1.9 hecha: `FacturasHome.svelte` («Nueva factura» primero, acciones, últimos documentos), `Facturas.svelte` navega por vistas y mueve el foco al h2; `DocumentTable`, `DocumentList`, `labels.ts`, `src/lib/dates.ts`. Clientes, catálogo y formulario son aún avisos «llegará»
+- Nada a medias. 1.10 hecha: `ClientList.svelte` (buscar sin tildes, alta/edición en Dialog, borrar con confirmación) + `ClientForm.svelte`; `src/lib/text.ts` (`normalize`, `matchesQuery`); clase `.link-button` en theme.css
 
 ## Siguiente paso exacto
-1. 1.10 `ClientList.svelte` + `ClientForm.svelte` (alta/edición/borrado con Dialog; NIF validado) en `features/facturas/`, enlazado en `Facturas.svelte` (vista `clients`)
-2. 1.11 catálogo (`CatalogueList`) → 1.12 `DocumentForm.svelte` (vista `document`): cliente con Combobox, líneas, IVA, IRPF, fechas, totales en vivo con `src/lib/money.ts`, autoguardado
+1. 1.11 `CatalogueList.svelte` (trabajos con unidad m²/ml/h/ud y precio; alta/edición en Dialog; precio escrito como «15,50» → céntimos) enlazado en la vista `catalogue`
+2. 1.12 `DocumentForm.svelte` (vista `document`): cliente con Combobox, líneas (catálogo, cantidad, unidad, precio), IVA, IRPF, fechas, totales en vivo con `src/lib/money.ts`, autoguardado
 3. 1.13–1.16 flujos, 1.17 PDF Typst, 1.18 .docx (subagente `expert`), 1.19–1.22
 
 ## Decisiones

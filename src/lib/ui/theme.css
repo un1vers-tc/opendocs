@@ -152,6 +152,20 @@ textarea {
   margin-bottom: var(--space-3);
 }
 
+/* A button that looks like a link: opens a record from a table. */
+.link-button {
+  min-height: var(--target);
+  padding: var(--space-1) 0;
+  border: none;
+  background: none;
+  color: var(--primary-text);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
 .muted {
   color: var(--text-muted);
 }

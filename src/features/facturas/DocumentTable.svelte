@@ -30,7 +30,7 @@
 <Table {caption} {hideCaption} {columns} {rows} {empty}>
   {#snippet cell(doc, column)}
     {#if column.key === "number"}
-      <button type="button" class="open" onclick={() => onopen(doc.id)}>
+      <button type="button" class="link-button" onclick={() => onopen(doc.id)}>
         {documentName(doc)}
       </button>
     {:else if column.key === "date"}
@@ -45,17 +45,3 @@
   {/snippet}
 </Table>
 
-<style>
-  .open {
-    min-height: var(--target);
-    padding: var(--space-1) 0;
-    border: none;
-    background: none;
-    color: var(--primary-text);
-    font-weight: 600;
-    text-align: left;
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
-    cursor: pointer;
-  }
-</style>

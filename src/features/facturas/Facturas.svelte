@@ -11,6 +11,7 @@
   import type { DocKind } from "../../lib/api/types";
   import { es } from "../../lib/i18n/es";
   import { announce } from "../../lib/ui/toast.svelte";
+  import ClientList from "./ClientList.svelte";
   import DocumentList from "./DocumentList.svelte";
   import FacturasHome, { type HomeTarget } from "./FacturasHome.svelte";
   import SetupWizard from "./SetupWizard.svelte";
@@ -71,9 +72,11 @@
     </nav>
     {#if view.name === "documents"}
       <DocumentList onopen={open} />
+    {:else if view.name === "clients"}
+      <ClientList />
     {:else}
       <h2 tabindex="-1">
-        {view.name === "clients" ? f.clients : view.name === "catalogue" ? f.catalogue : f.newInvoice}
+        {view.name === "catalogue" ? f.catalogue : f.newInvoice}
       </h2>
       <p>{f.comingSoon}</p>
     {/if}
