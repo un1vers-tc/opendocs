@@ -427,6 +427,8 @@ export const es = {
       wrong_year: "{campo} debe ser del mismo año que el número del documento.",
       description_required: "Hay una línea sin descripción.",
       quantity_required: "Hay una línea con cantidad 0.",
+      before_original: "{campo} no puede ser anterior a la de la factura que se corrige.",
+      negative_total: "El total no puede ser negativo.",
       already_issued: "Este documento ya está emitido.",
       number_format: "Revisa {campo}: escribe solo números, por ejemplo 15,50.",
       too_many_decimals: "Revisa {campo}: tiene demasiados decimales.",
@@ -444,6 +446,10 @@ export const es = {
       "issuer.required": "Faltan tus datos de empresa. Rellénalos en Ajustes.",
       "rectifies.required": "Falta la factura que se corrige.",
       "rectification_reason.required": "Escribe el motivo de la corrección.",
+      "issue_date.before_original":
+        "La rectificativa no puede tener fecha anterior a la factura que corrige.",
+      "lines.negative_total":
+        "Una factura no puede tener total negativo. Para devolver o anular, usa «Corregir o anular» en la factura original.",
       "irpf_options.required": "Elige al menos una retención de IRPF.",
       "payment_terms_days.format": "Escribe un número de días entre 0 y 365.",
     },

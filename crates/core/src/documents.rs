@@ -418,6 +418,11 @@ pub fn issue_problems(conn: &Connection, doc: &Document, today: &str) -> Result<
     if doc.lines.iter().any(|line| line.quantity_milli == 0) {
         add("lines", "quantity_required");
     }
+    // A negative invoice is a correction without the art. 15 reference:
+    // that has to go through a rectificativa.
+    if doc.kind == DocKind::Factura && doc.total_cents < 0 {
+        add("lines", "negative_total");
+    }
 
     let issue_date = doc.issue_date.as_deref().unwrap_or(today);
     if issue_date > today {
@@ -441,7 +446,16 @@ pub fn issue_problems(conn: &Connection, doc: &Document, today: &str) -> Result<
         let original = doc.rectifies_id.as_deref().map(|id| get(conn, id));
         match original {
             Some(Ok(original))
-                if original.kind == DocKind::Factura && original.status == DocStatus::Emitida => {}
+                if original.kind == DocKind::Factura && original.status == DocStatus::Emitida =>
+            {
+                if original
+                    .issue_date
+                    .as_deref()
+                    .is_some_and(|original_date| issue_date < original_date)
+                {
+                    add("issue_date", "before_original");
+                }
+            }
             _ => add("rectifies", "required"),
         }
         if doc.rectification_reason.as_deref().is_none_or(missing) {

@@ -65,6 +65,9 @@ impl Db {
 
     fn init(mut conn: Connection, existing_file: Option<&Path>) -> Result<Self> {
         conn.pragma_update(None, "foreign_keys", "ON")?;
+        // Without this, INSERT OR REPLACE deletes conflicting rows without
+        // firing the DELETE triggers that keep issued documents immutable.
+        conn.pragma_update(None, "recursive_triggers", "ON")?;
         conn.busy_timeout(Duration::from_secs(5))?;
 
         let version: u32 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;

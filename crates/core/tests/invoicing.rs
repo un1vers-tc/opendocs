@@ -253,6 +253,25 @@ fn mandatory_fields_are_required_to_issue() {
 }
 
 #[test]
+fn an_invoice_cannot_have_a_negative_total() {
+    let (mut db, client) = setup();
+    let mut refund = input(&client);
+    refund.lines.push(line("Devolución", 1_000, -100_000));
+    let doc = draft(&mut db, DocKind::Factura, &refund);
+    assert!(doc.total_cents < 0);
+    assert_eq!(
+        invalid(issue(&mut db, &doc.id, TODAY)),
+        ("lines", "negative_total")
+    );
+
+    // A discount line is fine while the total stays positive.
+    let mut discount = input(&client);
+    discount.lines.push(line("Descuento", 1_000, -1_000));
+    let doc = draft(&mut db, DocKind::Factura, &discount);
+    assert!(issue(&mut db, &doc.id, TODAY).is_ok());
+}
+
+#[test]
 fn issued_invoices_cannot_be_edited_or_deleted() {
     let (mut db, client) = setup();
     let invoice = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
@@ -351,6 +370,28 @@ fn numbers_and_counters_are_guarded_by_the_database() {
         .unwrap();
     assert_eq!(entries, 1);
     assert!(db.conn().execute("DELETE FROM audit_log", []).is_err());
+
+    // INSERT OR REPLACE cannot get around the triggers either.
+    let replace_same = db.conn().execute(
+        "INSERT OR REPLACE INTO documents SELECT * FROM documents WHERE id = ?1",
+        [&invoice.id],
+    );
+    assert!(replace_same.is_err());
+    let replace_number = db.conn().execute_batch(&format!(
+        "CREATE TEMP TABLE copy AS SELECT * FROM documents WHERE id = '{}';
+         UPDATE copy SET id = 'other-id';
+         INSERT OR REPLACE INTO documents SELECT * FROM copy;",
+        invoice.id
+    ));
+    assert!(replace_number.is_err());
+    assert!(db
+        .conn()
+        .execute(
+            "INSERT OR REPLACE INTO audit_log SELECT * FROM audit_log LIMIT 1",
+            []
+        )
+        .is_err());
+    assert_eq!(documents::get(db.conn(), &invoice.id).unwrap(), invoice);
     assert!(db
         .conn()
         .execute("UPDATE audit_log SET action = 'x'", [])
@@ -433,6 +474,12 @@ fn corrective_invoices_have_their_own_series_and_name_the_original() {
     assert_eq!(draft.kind, DocKind::Rectificativa);
     assert_eq!(draft.total_cents, -original.total_cents);
     assert_eq!(draft.client, original.client);
+
+    // It cannot be dated before the invoice it corrects.
+    assert_eq!(
+        invalid(issue(&mut db, &draft.id, "2026-03-09")),
+        ("issue_date", "before_original")
+    );
 
     let corrective = issue(&mut db, &draft.id, "2026-03-15").unwrap();
     assert_eq!(number(&corrective), "R-2026-001");
