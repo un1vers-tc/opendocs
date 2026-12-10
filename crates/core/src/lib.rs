@@ -3,10 +3,14 @@
 //! This crate has no Tauri dependency so that the rules (money, numbering,
 //! immutability of issued invoices) can be tested with plain `cargo test`.
 
+pub mod clients;
+pub mod dates;
 pub mod db;
 pub mod error;
 pub mod hlc;
+pub mod model;
 pub mod money;
+pub mod settings;
 pub mod validate;
 
 use serde::Serialize;

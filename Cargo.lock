@@ -2182,9 +2182,11 @@ dependencies = [
 name = "opendocx-core"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2",
  "uuid",
 ]
 
