@@ -8,6 +8,16 @@ export const es = {
     close: "Cerrar aviso",
     notifications: "Avisos",
   },
+  /** Shared UI kit (src/lib/ui). */
+  ui: {
+    required: "obligatorio",
+    errorPrefix: "Error:",
+    closeDialog: "Cerrar",
+    noResults: "No hay resultados",
+    oneResult: "1 resultado",
+    results: "{n} resultados",
+    emptyTable: "No hay nada todavía.",
+  },
   tabs: {
     label: "Secciones de opendocx",
     facturas: "Facturas y albaranes",

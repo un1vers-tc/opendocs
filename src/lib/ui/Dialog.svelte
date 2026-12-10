@@ -1,0 +1,78 @@
+<!--
+  Modal dialog on the native <dialog> element: the browser traps focus and
+  closes it with Escape. Focus goes back to the element that opened it.
+-->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import { es } from "../i18n/es";
+
+  interface Props {
+    open: boolean;
+    title: string;
+    children: Snippet;
+    /** Buttons at the bottom (the close button is always there). */
+    actions?: Snippet;
+    onclose?: () => void;
+  }
+
+  let { open = $bindable(false), title, children, actions, onclose }: Props = $props();
+
+  const uid = $props.id();
+  let dialog: HTMLDialogElement | undefined = $state();
+  let opener: HTMLElement | null = null;
+
+  $effect(() => {
+    if (!dialog) return;
+    if (open && !dialog.open) {
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.setAttribute("open", "");
+    } else if (!open && dialog.open) {
+      if (typeof dialog.close === "function") dialog.close();
+      else dialog.removeAttribute("open");
+      finish();
+    }
+  });
+
+  function finish(): void {
+    opener?.focus();
+    opener = null;
+    onclose?.();
+  }
+
+  function cancel(event: Event): void {
+    event.preventDefault();
+    open = false;
+  }
+</script>
+
+<dialog bind:this={dialog} aria-labelledby="{uid}-title" oncancel={cancel}>
+  <h2 id="{uid}-title">{title}</h2>
+  <div class="body">{@render children()}</div>
+  <div class="actions">
+    {@render actions?.()}
+    <button type="button" class="btn" onclick={() => (open = false)}>{es.ui.closeDialog}</button>
+  </div>
+</dialog>
+
+<style>
+  dialog {
+    max-width: min(40rem, calc(100vw - 2rem));
+    width: 100%;
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    padding: var(--space-4);
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    justify-content: flex-end;
+    margin-top: var(--space-4);
+  }
+</style>
