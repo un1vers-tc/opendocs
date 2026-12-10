@@ -3,8 +3,8 @@
 **Fase actual:** 1 (facturas en el PC) · Fase 0 terminada y revisada · **Fable calls: 1/5** (1 = plan, Fase 0)
 
 ## Roles
-- `fable-advisor` escribió `docs/PLAN.md` (llamada 1/5); `architect` (opus, xhigh) lo comprobó y revisa cada fase
-- Fable solo vuelve a llamarse ante líneas `DOUBT:` (máx. 1 por fase, 5 en total)
+- Roles originales (petición del usuario): `architect` (opus, xhigh) es dueño de `docs/PLAN.md` y revisa cada fase; `expert` (opus) para lo difícil
+- `fable-advisor` solo como último recurso ante líneas `DOUBT:` (máx. 1 por fase, 5 en total; la 1 se gastó en el plan)
 
 ## Hecho
 - **Fase 0:** base Tauri v2 + Svelte 5 + Vite + TS, workspace Cargo `crates/{core,sync,export}`, shell (pestañas, tema morado claro/oscuro, avisos aria-live), CSP y permisos mínimos, licencias (`pnpm licenses:check`), CI (check, tests, fmt, clippy, licencias), README, PRIVACIDAD, ACCESIBILIDAD
