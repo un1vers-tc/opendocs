@@ -14,13 +14,14 @@
 - Verificado: `pnpm check`, `pnpm test`, `pnpm build`, `cargo test --workspace`, `pnpm tauri build --debug --no-bundle` (la app arranca bajo xvfb); teclado y 200 % comprobados con navegador sin cabeza
 
 - (Fase 1, adelantado) 1.1 `core::money` + `tests/fixtures/money.json` + `src/lib/money.ts`: mismos vectores en cargo test y Vitest
+- (Fase 1, adelantado) 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN mod 97) con `tests/fixtures/validate.json`
 
 ## En curso
 - Revisión de la Fase 0 por el `architect` → `docs/REVIEW-phase0.md`
 
 ## Siguiente paso exacto
 1. Corregir lo grave de `docs/REVIEW-phase0.md`, marcar COMPLIANCE.md, commit, línea `✔ Fase 0 terminada`
-2. Fase 1 según PLAN §8: 1.2 `core::validate` (NIF/NIE/CIF, IBAN mod 97) + espejo TS; 1.3 `core::db` (rusqlite, migración v1, helper de escritura); 1.4 numeración…
+2. Fase 1 según PLAN §8: 1.3 `core::db` (rusqlite, migración v1, helper de escritura); 1.4 numeración…
 
 ## Decisiones
 - Diseño completo en `docs/PLAN.md` (talonario único para series fiscales, sync Noise sobre TCP, copia cifrada con age, PDF con Typst)

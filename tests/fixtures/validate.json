@@ -1,0 +1,37 @@
+{
+  "_comment": "Shared validation vectors (invented identifiers and the public example IBANs). Run by cargo test (crates/core) and Vitest (src/lib/validate.test.ts).",
+  "tax_ids": [
+    { "input": "12345678Z", "valid": true, "kind": "dni", "normalized": "12345678Z" },
+    { "input": "00000000t", "valid": true, "kind": "dni", "normalized": "00000000T" },
+    { "input": " 12.345.678-z ", "valid": true, "kind": "dni", "normalized": "12345678Z" },
+    { "input": "X1234567L", "valid": true, "kind": "nie", "normalized": "X1234567L" },
+    { "input": "y1234567x", "valid": true, "kind": "nie", "normalized": "Y1234567X" },
+    { "input": "Z1234567R", "valid": true, "kind": "nie", "normalized": "Z1234567R" },
+    { "input": "A12345674", "valid": true, "kind": "cif", "normalized": "A12345674" },
+    { "input": "B-12345674", "valid": true, "kind": "cif", "normalized": "B12345674" },
+    { "input": "P1234567D", "valid": true, "kind": "cif", "normalized": "P1234567D" },
+    { "input": "G1234567D", "valid": true, "kind": "cif", "normalized": "G1234567D" },
+    { "input": "G12345674", "valid": true, "kind": "cif", "normalized": "G12345674" },
+    { "input": "K1234567D", "valid": true, "kind": "dni", "normalized": "K1234567D" },
+    { "input": "12345678A", "valid": false, "error": "check" },
+    { "input": "X1234567A", "valid": false, "error": "check" },
+    { "input": "A12345675", "valid": false, "error": "check" },
+    { "input": "B1234567D", "valid": false, "error": "check" },
+    { "input": "P12345674", "valid": false, "error": "check" },
+    { "input": "1234567Z", "valid": false, "error": "format" },
+    { "input": "I1234567D", "valid": false, "error": "format" },
+    { "input": "ABCDEFGHI", "valid": false, "error": "format" },
+    { "input": "   ", "valid": false, "error": "empty" }
+  ],
+  "ibans": [
+    { "input": "ES9121000418450200051332", "valid": true, "normalized": "ES9121000418450200051332", "display": "ES91 2100 0418 4502 0005 1332" },
+    { "input": "es79 2100 0813 6101 2345 6789", "valid": true, "normalized": "ES7921000813610123456789", "display": "ES79 2100 0813 6101 2345 6789" },
+    { "input": "GB82 WEST 1234 5698 7654 32", "valid": true, "normalized": "GB82WEST12345698765432", "display": "GB82 WEST 1234 5698 7654 32" },
+    { "input": "ES9121000418450200051333", "valid": false, "error": "check" },
+    { "input": "ES912100041845020005133", "valid": false, "error": "length" },
+    { "input": "ES91210004184502000513322", "valid": false, "error": "length" },
+    { "input": "9121000418450200051332ES", "valid": false, "error": "format" },
+    { "input": "ES91-2100?0418", "valid": false, "error": "format" },
+    { "input": "", "valid": false, "error": "empty" }
+  ]
+}

@@ -4,6 +4,7 @@
 //! immutability of issued invoices) can be tested with plain `cargo test`.
 
 pub mod money;
+pub mod validate;
 
 use serde::Serialize;
 
