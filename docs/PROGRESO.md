@@ -1,33 +1,32 @@
 # PROGRESO — opendocx
 
-**Fase actual:** 0 (base) · **Fable calls: 0/5**
+**Fase actual:** 0 (base), en revisión final · **Fable calls: 1/5** (1 = plan; Fase 0)
 
-## Hecho
-- 0.0 Subagentes (`.claude/agents/`), `docs/SPEC.md` (prompt completo), LICENSE GPL-3.0, `.gitignore`, `docs/COMPLIANCE.md`
-- 0.0 `docs/PLAN.md` escrito por el architect (sin DOUBT)
-- 0.1 `CLAUDE.md`, `docs/PROGRESO.md`
+## Roles (cambio del usuario)
+- `fable-advisor` escribió `docs/PLAN.md` (llamada 1/5); `architect` (opus, xhigh) lo comprobó ("PLAN checked", sin DOUBT)
+- Fable solo vuelve a llamarse ante líneas `DOUBT:` (máx. 1 por fase, 5 en total)
 
-- 0.2 Base Tauri v2 + Svelte 5 + Vite + TS; 0.3 workspace Cargo `crates/{core,sync,export}` con tests de humo (pasan); `cargo build -p opendocx` compila
-- Librerías de sistema de Tauri instaladas en este contenedor (apt)
+## Hecho (Fase 0)
+- 0.0–0.3 subagentes, SPEC, LICENSE, .gitignore, COMPLIANCE, CLAUDE.md, base Tauri v2 + Svelte 5 + Vite + TS, workspace Cargo `crates/{core,sync,export}` con tests de humo
+- 0.7 shell: pestañas accesibles, tema morado claro/oscuro, skip-link, avisos aria-live, Ajustes con aviso Verifactu y privacidad
+- 0.4 tests: `contrast.test.ts` (4.5:1 / 3:1 en ambos temas) y `Tabs.test.ts` (42 tests pasan)
+- 0.5 `scripts/licenses.mjs` + `THIRD_PARTY_LICENSES.md` (109 npm, 405 crates, OK) · 0.6 `ci.yml` · 0.8 CSP + capacidades mínimas · 0.9 README, PRIVACIDAD, ACCESIBILIDAD
+- Verificado: `pnpm check`, `pnpm test`, `pnpm build`, `cargo test --workspace`, `pnpm tauri build --debug --no-bundle` (la app arranca bajo xvfb); teclado y 200 % comprobados con navegador sin cabeza
 
-## En curso (interrumpido por el usuario)
-- 0.7 Shell: escritos `src/lib/ui/{theme.css,theme.svelte.ts,toast.svelte.ts,Toaster.svelte}` y `src/lib/i18n/es.ts`
+## En curso
+- Revisión de la Fase 0 por el `architect` → `docs/REVIEW-phase0.md`
 
 ## Siguiente paso exacto
-1. Quitar el `<script>` en línea de `index.html` (el tema se inicia en `src/main.ts` con `initTheme()`)
-2. Escribir `src/main.ts`, `src/vite-env.d.ts`, `src/app/App.svelte`, `src/lib/ui/{Tabs,ThemeToggle}.svelte`, `src/lib/api/app.ts`, `src/features/{facturas/FacturasHome,editor/EditorHome,ajustes/Ajustes}.svelte`
-3. Tests: `src/lib/ui/contrast.test.ts` (lee theme.css, exige 4.5:1 / 3:1) y `Tabs.test.ts` (flechas, Inicio/Fin); `pnpm check && pnpm test && pnpm build`
-4. 0.5 `scripts/licenses.mjs` (pnpm licenses + cargo metadata → THIRD_PARTY_LICENSES.md, falla si licencia no permitida) · 0.6 `.github/workflows/ci.yml` · stubs `docs/PRIVACIDAD.md`, `docs/ACCESIBILIDAD.md`, `README.md`
-5. Revisión del architect (subagente `architect`, ya registrado) → `docs/REVIEW-phase0.md`
+1. Corregir lo grave de `docs/REVIEW-phase0.md`, marcar COMPLIANCE.md, commit, línea `✔ Fase 0 terminada`
+2. Fase 1 según PLAN §8: 1.1 `core::money` + `tests/fixtures/money.json` + `src/lib/money.ts`; 1.2 `core::validate` (NIF/NIE/CIF, IBAN); 1.3 `core::db` (rusqlite, migración v1)…
 
 ## Decisiones
-- Stack y diseño: ver `docs/PLAN.md` (SQLite/rusqlite, céntimos enteros, PDF con Typst, sync Noise sobre TCP, numeración con "lease" por serie)
-- Svelte 5 + Vite plano (no SvelteKit): más simple
-- El repo vive en `/home/user` (raíz del repo git)
-
-- **Firma (petición del usuario):** las versiones deben poder instalarse encima de la anterior → APK firmado siempre con el mismo keystore propio (fuera del repo; `keystore.properties` ignorado; secretos en CI), `versionCode` creciente, mismo identificador `es.opendocx.app` en Windows/Linux. Se implementa en Fase 3 (Android) y Fase 5 (release.yml); añadir al PLAN en la revisión del architect
+- Diseño completo en `docs/PLAN.md` (talonario único para series fiscales, sync Noise sobre TCP, copia cifrada con age, PDF con Typst)
+- **Firma (petición del usuario):** cada versión se instala encima de la anterior → APK siempre con el mismo keystore del usuario (fuera del repo), `versionCode` creciente, identificador fijo `es.opendocx.app`; tareas 3.15, 3.16, 5.8 del plan
+- El proyecto está en la raíz del repo git; `target/` del workspace Cargo también en la raíz
 
 ## Problemas abiertos
-- Sin acceso a GitHub en esta sesión (token de `gh` inválido, sin remoto): el repo público `un1vers-tc/opendocx` no está creado; los commits son locales
-- Sin SDK de Android ni Windows aquí: esos builds se documentan + CI y los verifica el usuario
-- Los hooks del plugin simple-workflow bloquean en Bash las descargas directas, los borrados recursivos y la lectura de la identidad de git
+- Sin acceso a GitHub en esta sesión (token de `gh` inválido, sin remoto): el repo público `un1vers-tc/opendocx` no está creado; commits solo locales
+- Sin SDK de Android ni Windows aquí: esos builds van por CI y los verifica el usuario; el keystore de firma lo crea el usuario en su máquina
+- Iconos de la app: todavía los de la plantilla de Tauri (cambiar en 5.7)
+- Los hooks del plugin simple-workflow bloquean en Bash las descargas directas, los borrados recursivos y la lectura de la identidad de git; en Write, rutas absolutas del directorio personal
