@@ -1,0 +1,46 @@
+# Declaración de accesibilidad de opendocx
+
+opendocx quiere poder usarse por cualquier persona. El objetivo es cumplir las
+**Pautas de Accesibilidad para el Contenido Web (WCAG) 2.2, nivel AA**, que son la referencia de
+la norma europea EN 301 549, del Acta Europea de Accesibilidad y de la Sección 508 de EE. UU.
+
+Esta declaración describe un objetivo y el estado de las comprobaciones. No es una certificación.
+
+## Qué hacemos
+
+- **Teclado:** todo se puede usar sin ratón. El foco siempre se ve y sigue un orden lógico. Hay un
+  enlace «Saltar al contenido» al principio.
+- **Lectores de pantalla:** HTML semántico, etiquetas en todos los campos y avisos anunciados
+  (por ejemplo, «Factura guardada»).
+- **Contraste:** al menos 4,5:1 en el texto y 3:1 en los controles, en tema claro y oscuro. Una
+  prueba automática lo comprueba en cada cambio.
+- **Color:** nunca es la única forma de dar una información (por ejemplo, «pagada» o «pendiente»
+  llevan también texto e icono).
+- **Tamaño del texto:** se puede ampliar al 200 % sin perder contenido. En Android se respeta el
+  tamaño de letra del sistema.
+- **Botones grandes:** como mínimo 24 × 24 px; en «Facturas y albaranes», 44 × 44 px.
+- **Errores:** mensajes claros junto al campo, con instrucciones para corregirlos.
+- **Movimiento:** se respeta la opción «reducir movimiento» y no hay destellos.
+- **Documentos exportados:** los PDF llevan título, idioma y orden de lectura; los .docx usan
+  títulos reales y cabeceras de tabla.
+
+## Estado de las comprobaciones
+
+| Comprobación | Estado |
+|---|---|
+| Pruebas automáticas de contraste (claro y oscuro) | Hecha en cada cambio |
+| Navegación por teclado de las pestañas principales | Hecha (prueba automática) |
+| Ampliación al 200 % en pantalla de móvil | Hecha en la estructura base |
+| Orca (Linux) | Pendiente |
+| NVDA (Windows) | Pendiente |
+| TalkBack (Android) | Pendiente |
+
+## Limitaciones conocidas
+
+- La aplicación está en desarrollo: las pantallas de facturas, el editor y la hoja de cálculo
+  todavía no existen y se revisarán cuando se construyan.
+
+## Avisar de un problema
+
+Si algo no te resulta accesible, abre una incidencia en el repositorio del proyecto describiendo
+qué pantalla es, qué intentabas hacer y qué tecnología de apoyo usas.
