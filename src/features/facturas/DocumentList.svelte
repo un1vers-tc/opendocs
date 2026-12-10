@@ -1,25 +1,132 @@
-<!-- Every document, newest first. Filters, archive and payments come in task 1.14. -->
+<!-- Every document, with filters by kind, state and payment, and a warning for unpaid overdue invoices. -->
 <script lang="ts">
-  import { onMount } from "svelte";
   import { errorMessage } from "../../lib/api/errors";
   import { listDocuments } from "../../lib/api/facturas";
-  import type { DocumentSummary } from "../../lib/api/types";
+  import type { DocKind, DocStatus, DocumentSummary, PaymentStatus } from "../../lib/api/types";
+  import { todayIso } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
   import { announce } from "../../lib/ui/toast.svelte";
   import DocumentTable from "./DocumentTable.svelte";
+  import { isOverdue } from "./labels";
 
   let { onopen }: { onopen: (id: string) => void } = $props();
   const f = es.facturas;
-  let rows = $state<DocumentSummary[]>([]);
+  const t = f.filters;
+  const KINDS: DocKind[] = ["factura", "rectificativa", "presupuesto", "albaran"];
 
-  onMount(async () => {
-    try {
-      rows = await listDocuments();
-    } catch (error) {
-      announce(errorMessage(error), "error");
-    }
+  let kind = $state<DocKind | "">("");
+  let status = $state<DocStatus | "">("");
+  let payment = $state<PaymentStatus | "">("");
+  let includeArchived = $state(false);
+  let rows = $state<DocumentSummary[]>([]);
+  let loaded = $state(false);
+
+  $effect(() => {
+    const filter = {
+      kind: kind || null,
+      status: status || null,
+      payment: payment || null,
+      include_archived: includeArchived,
+    };
+    listDocuments(filter)
+      .then((list) => {
+        rows = list;
+        loaded = true;
+      })
+      .catch((error: unknown) => announce(errorMessage(error), "error"));
   });
+
+  const today = todayIso();
+  const overdue = $derived(rows.filter((doc) => isOverdue(doc, today)).length);
+  const count = $derived(rows.length === 1 ? t.one : t.count.replace("{n}", String(rows.length)));
 </script>
 
 <h2 tabindex="-1">{f.allDocuments}</h2>
-<DocumentTable caption={f.allDocuments} hideCaption {rows} {onopen} empty={f.noDocuments} />
+
+<fieldset class="filters">
+  <legend>{t.title}</legend>
+  <label>
+    {t.kind}
+    <select class="control" bind:value={kind}>
+      <option value="">{t.allKinds}</option>
+      {#each KINDS as k (k)}<option value={k}>{t.kindsPlural[k]}</option>{/each}
+    </select>
+  </label>
+  <label>
+    {t.status}
+    <select class="control" bind:value={status}>
+      <option value="">{t.allStatus}</option>
+      <option value="borrador">{t.drafts}</option>
+      <option value="emitida">{t.issued}</option>
+    </select>
+  </label>
+  <label>
+    {t.payment}
+    <select class="control" bind:value={payment}>
+      <option value="">{t.allPayments}</option>
+      <option value="pendiente">{t.pending}</option>
+      <option value="pagada">{t.paid}</option>
+    </select>
+  </label>
+  <label class="check">
+    <input type="checkbox" bind:checked={includeArchived} />
+    {t.archived}
+  </label>
+</fieldset>
+
+{#if overdue > 0}
+  <p class="overdue">
+    <span aria-hidden="true">⚠</span>
+    {overdue === 1 ? t.overdueOne : t.overdue.replace("{n}", String(overdue))}
+  </p>
+{/if}
+
+<p class="muted" role="status">{loaded ? count : ""}</p>
+
+<DocumentTable caption={f.allDocuments} hideCaption {rows} {onopen} empty={t.none} />
+
+<style>
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: var(--space-3) var(--space-4);
+    margin: 0 0 var(--space-3);
+  }
+  legend {
+    font-weight: 700;
+    padding: 0 var(--space-2);
+  }
+  .filters label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-weight: 600;
+  }
+  .control {
+    min-height: var(--target);
+    padding: var(--space-2) var(--space-3);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+  }
+  .filters .check {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target);
+    cursor: pointer;
+  }
+  .check input {
+    width: 1.25rem;
+    height: 1.25rem;
+    accent-color: var(--primary);
+  }
+  .overdue {
+    font-weight: 700;
+    color: var(--warn);
+  }
+</style>

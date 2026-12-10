@@ -9,14 +9,14 @@
 ## Hecho
 - **Fase 0:** base Tauri v2 + Svelte 5 + Vite + TS, workspace Cargo `crates/{core,sync,export}`, shell (pestañas, tema morado claro/oscuro, avisos aria-live), CSP y permisos mínimos, licencias (`pnpm licenses:check`), CI (check, tests, fmt, clippy, licencias), README, PRIVACIDAD, ACCESIBILIDAD
 - **Revisión Fase 0** (`docs/REVIEW-phase0.md`: 0 BLOCKER, 0 HIGH): corregidos M1, M3–M8 y L1–L4, L6, L7, L9–L12, L14; M2 a medias (LICENSE y lista de terceros van en el instalador + copyright en «Acerca de»; textos completos = tarea 5.8b)
-- **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` · 1.4–1.5 numeración, emisión, rectificativas, inmutabilidad · 1.6 comandos Tauri + API tipada + errores en español · 1.7 kit de UI accesible · 1.8 asistente de primer uso · 1.9 inicio · 1.10 clientes · 1.11 catálogo · 1.12 formulario con totales en vivo y autoguardado
+- **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` · 1.4–1.5 numeración, emisión, rectificativas, inmutabilidad · 1.6 comandos Tauri + API tipada + errores en español · 1.7 kit de UI accesible · 1.8 asistente de primer uso · 1.9 inicio · 1.10 clientes · 1.11 catálogo · 1.12 formulario con totales en vivo y autoguardado · 1.13 emitir + vista de solo lectura
 
 ## En curso
-- Nada a medias. 1.13 hecha: «Emitir factura» en `DocumentForm` (guarda antes, comprueba lo que falta, Dialog de confirmación), `DocumentScreen.svelte` (formulario ↔ vista) y `DocumentView.svelte` de solo lectura con acciones: cobrada/pendiente, archivar, duplicar, convertir presupuesto/albarán en factura, editar presupuesto terminado, «Corregir o anular» → borrador de rectificativa con motivo (cubre gran parte de 1.15 y 1.16)
+- Nada a medias. 1.14 hecha: `DocumentList.svelte` con filtros (tipo, estado, cobro, archivados) y aviso de facturas vencidas; estado «Vencida» en `labels.ts`. 1.13 completada: la confirmación muestra el número (`documents::preview_number`, comando `preview_number`). 1.15 y 1.16 cubiertas en `DocumentView` (una sola acción «Corregir o anular», ver Decisiones)
 
 ## Siguiente paso exacto
-1. 1.14 `DocumentList.svelte`: filtros (tipo, estado, cobro, ver archivados) con `listDocuments(filter)`; aviso de cobros vencidos
-2. Revisar 1.15/1.16 frente a PLAN §8 (¿falta algo?) → 1.17 PDF con Typst en `crates/export` (subagente `expert` si se complica) → 1.18 .docx (subagente `expert`) → 1.19 carpeta de salida → 1.20 Ajustes (emisor, impuestos) → 1.21 PIN → 1.22
+1. 1.17 PDF con Typst en `crates/export` (fuentes libres incluidas, `factura.typ` alimentado con JSON, todos los campos del RD 1619/2012, leyendas ISP/10 %, IBAN, vencimiento, `lang: es`, PDF etiquetado) + comando `export_pdf` y botón «Guardar PDF» en `DocumentView`. Comprobar antes licencia y tamaño del crate `typst`; si se complica, subagente `expert`
+2. 1.18 .docx (subagente `expert`) → 1.19 carpeta de salida → 1.20 Ajustes → 1.21 PIN → 1.22
 3. Fin de fase 1: revisión `architect` → `docs/REVIEW-phase1.md`
 
 ## Decisiones
@@ -24,6 +24,8 @@
 - **Firma (petición del usuario):** cada versión se instala encima de la anterior → APK siempre con el mismo keystore del usuario (fuera del repo), `versionCode` creciente, identificador fijo `es.opendocx.app`; tareas 3.15, 3.16, 5.8
 - Para emitir una factura se exige nombre, NIF y dirección del cliente (lectura más segura del RD 1619/2012)
 - El proyecto está en la raíz del repo git; `target/` del workspace Cargo también
+
+- Rectificativa: una acción «Corregir o anular» crea un borrador con las líneas en negativo (rectificación por diferencias); para corregir solo una parte se editan las líneas antes de emitir
 
 ## Problemas abiertos
 - Sin acceso a GitHub en esta sesión (token de `gh` inválido, sin remoto): el repo público `un1vers-tc/opendocx` no está creado; commits solo locales

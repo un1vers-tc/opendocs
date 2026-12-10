@@ -13,6 +13,7 @@
     getTaxSettings,
     issueDocument,
     issueProblems,
+    previewNumber,
     listCatalogue,
     listClients,
     saveDocument,
@@ -89,6 +90,7 @@
   let confirming = $state(false);
   let issueOpen = $state(false);
   let issuing = $state(false);
+  let nextNumber = $state<string | null>(null);
   let missingTitle: HTMLElement | undefined = $state();
   let linesBox: HTMLElement | undefined = $state();
   let nextKey = 0;
@@ -320,6 +322,7 @@
         missingTitle?.focus();
         return;
       }
+      nextNumber = await previewNumber(id);
       issueOpen = true;
     } catch (error) {
       announce(errorMessage(error), "error");
@@ -551,6 +554,7 @@
   </p>
 
   <Dialog bind:open={issueOpen} title={f.issue.confirmTitle}>
+    {#if nextNumber}<p><strong>{f.issue.willGet.replace("{n}", nextNumber)}</strong></p>{/if}
     <p>{doc.kind === "factura" || doc.kind === "rectificativa" ? f.issue.confirmFiscal : f.issue.confirmOther}</p>
     <p><strong>{f.form.total}: {formatEuros(doc.total_cents)}</strong></p>
     {#snippet actions()}

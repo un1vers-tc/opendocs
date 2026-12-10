@@ -526,6 +526,34 @@ fn content_hash(doc: &Document) -> Result<String> {
         .collect())
 }
 
+/// The number `doc` would get if it were issued now, for the confirmation
+/// message. `None` when this device cannot number it (invoice numbering held
+/// by another device, or no installation).
+pub fn preview_number(conn: &Connection, doc: &Document, today: &str) -> Result<Option<String>> {
+    let series = if doc.kind.is_fiscal() {
+        match numbering::lease(conn)? {
+            Some(lease) if lease.holder_device == device_id(conn)? => {
+                numbering::series_code(doc.kind, &lease.series_suffix, "")
+            }
+            _ => return Ok(None),
+        }
+    } else {
+        let tag = settings::device_tag(conn, &device_id(conn)?)?;
+        numbering::series_code(doc.kind, "", &tag)
+    };
+    let year = dates::year(doc.issue_date.as_deref().unwrap_or(today));
+    let number = numbering::peek_number(conn, &series, year)?;
+    Ok(Some(numbering::display_number(&series, year, number)))
+}
+
+fn device_id(conn: &Connection) -> Result<String> {
+    Ok(conn.query_row(
+        "SELECT value FROM local_meta WHERE key = 'device_id'",
+        [],
+        |row| row.get(0),
+    )?)
+}
+
 /// Issues an invoice or corrective invoice, or finalises a quote or delivery
 /// note: gives it the next number and freezes issuer and client data.
 /// `today` is the current local date (`YYYY-MM-DD`).

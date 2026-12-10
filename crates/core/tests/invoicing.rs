@@ -104,6 +104,12 @@ fn invalid(result: Result<Document>) -> (&'static str, &'static str) {
 #[test]
 fn invoices_are_correlative_and_frozen_with_their_totals() {
     let (mut db, client) = setup();
+    let preview = draft(&mut db, DocKind::Factura, &input(&client));
+    assert_eq!(
+        documents::preview_number(db.conn(), &preview, TODAY).unwrap(),
+        Some("2026-001".to_owned())
+    );
+    db.write(|tx| documents::delete(tx, &preview.id)).unwrap();
     let first = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
     let second = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
     let third = issued(&mut db, DocKind::Factura, &input(&client), "2026-03-11");
@@ -361,6 +367,10 @@ fn only_the_holder_of_the_numbering_issues_invoices() {
     .unwrap();
 
     let doc = draft(&mut db, DocKind::Factura, &input(&client));
+    assert_eq!(
+        documents::preview_number(db.conn(), &doc, TODAY).unwrap(),
+        None
+    );
     match issue(&mut db, &doc.id, TODAY) {
         Err(Error::LeaseNotHeld { holder }) => assert_eq!(holder, "otro-dispositivo"),
         other => panic!("expected LeaseNotHeld, got {other:?}"),

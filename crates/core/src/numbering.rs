@@ -64,6 +64,18 @@ pub fn last_issue_date(conn: &Connection, series_code: &str, year: i32) -> Resul
         .flatten())
 }
 
+/// Number the next document of a series and year would get (nothing is taken).
+pub fn peek_number(conn: &Connection, series_code: &str, year: i32) -> Result<i64> {
+    let last: Option<i64> = conn
+        .query_row(
+            "SELECT last_number FROM series_counters WHERE id = ?1",
+            [counter_id(series_code, year)],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(last.unwrap_or(0) + 1)
+}
+
 fn counter_id(series_code: &str, year: i32) -> String {
     format!("{series_code}:{year}")
 }

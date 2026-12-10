@@ -50,6 +50,7 @@ pub fn run() {
             commands::save_document,
             commands::delete_document,
             commands::issue_problems,
+            commands::preview_number,
             commands::issue_document,
             commands::set_payment,
             commands::set_archived,

@@ -111,6 +111,8 @@ function backend(start: Document): Calls {
         };
       case "issue_problems":
         return [];
+      case "preview_number":
+        return "2026-001";
       case "save_document":
         return current;
       case "issue_document":
@@ -143,6 +145,7 @@ describe("document screen", () => {
     await fireEvent.click(await screen.findByRole("button", { name: f.issue.factura }));
     const dialog = await screen.findByRole("dialog", { name: f.issue.confirmTitle });
     expect(dialog.textContent).toContain(f.issue.confirmFiscal);
+    expect(dialog.textContent).toContain("Recibirá el número 2026-001.");
     expect(calls.map(([c]) => c)).not.toContain("issue_document");
 
     await fireEvent.click(screen.getByRole("button", { name: f.issue.confirm }));

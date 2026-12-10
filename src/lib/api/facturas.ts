@@ -48,6 +48,7 @@ export const saveDocument = (id: string, input: DocumentInput) =>
   call<Document>("save_document", { id, input });
 export const deleteDocument = (id: string) => call<void>("delete_document", { id });
 export const issueProblems = (id: string) => call<Problem[]>("issue_problems", { id });
+export const previewNumber = (id: string) => call<string | null>("preview_number", { id });
 export const issueDocument = (id: string) => call<Document>("issue_document", { id });
 export const setPayment = (id: string, status: PaymentStatus, paidAt: string | null) =>
   call<Document>("set_payment", { id, status, paidAt });

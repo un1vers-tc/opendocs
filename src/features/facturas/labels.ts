@@ -1,4 +1,5 @@
 import type { DocumentSummary } from "../../lib/api/types";
+import { todayIso } from "../../lib/dates";
 import { es } from "../../lib/i18n/es";
 
 const f = es.facturas;
@@ -11,8 +12,19 @@ export function documentName(doc: Pick<DocumentSummary, "kind" | "display_number
     : f.draftNumber.replace("{tipo}", kind);
 }
 
+/** An issued invoice not paid after its due date. `today` is `YYYY-MM-DD`. */
+export function isOverdue(doc: DocumentSummary, today: string): boolean {
+  return (
+    doc.kind === "factura" &&
+    doc.status === "emitida" &&
+    doc.payment_status === "pendiente" &&
+    !!doc.due_date &&
+    doc.due_date < today
+  );
+}
+
 /** State in words (never shown by colour alone). */
-export function documentState(doc: DocumentSummary): string {
+export function documentState(doc: DocumentSummary, today = todayIso()): string {
   const parts: string[] = [];
   if (doc.status === "borrador") {
     parts.push(f.states.borrador);
@@ -20,6 +32,7 @@ export function documentState(doc: DocumentSummary): string {
     parts.push(f.states.emitida);
     if (doc.kind === "factura") {
       parts.push(doc.payment_status === "pagada" ? f.states.pagada : f.states.pendiente);
+      if (isOverdue(doc, today)) parts.push(f.states.vencida);
     }
     if (doc.rectified_by) parts.push(f.states.rectificada.replace("{n}", doc.rectified_by));
   } else {
