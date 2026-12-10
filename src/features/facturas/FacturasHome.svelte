@@ -3,8 +3,8 @@
   import { announce } from "../../lib/ui/toast.svelte";
 </script>
 
-<section class="facturas">
-  <h2>{es.facturas.title}</h2>
+<section>
+  <h2 tabindex="-1">{es.facturas.title}</h2>
   <p>
     <button
       type="button"
@@ -17,10 +17,3 @@
   </p>
   <p class="muted">{es.facturas.intro}</p>
 </section>
-
-<style>
-  /* Larger text for a user who is not comfortable with computers. */
-  .facturas {
-    font-size: 1.125rem;
-  }
-</style>

@@ -24,8 +24,9 @@ describe("App shell", () => {
     }
   });
 
-  it("shows 'Nueva factura' first in the invoices section", () => {
+  it("shows 'Nueva factura' first in the invoices section", async () => {
     render(App);
+    await screen.findByRole("button", { name: new RegExp(es.facturas.newInvoice) });
     const panel = screen.getByRole("tabpanel", { name: es.tabs.facturas });
     expect(panel.querySelector("button")?.textContent).toContain(es.facturas.newInvoice);
   });

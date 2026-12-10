@@ -94,16 +94,21 @@ pub fn setup_status(state: State<'_, AppState>) -> CommandResult<SetupStatus> {
     })
 }
 
-/// First-run wizard: saves the issuer and creates the installation in one step.
+/// First-run wizard: saves the issuer and the default IRPF and creates the
+/// installation, all in one transaction.
 #[tauri::command]
 pub fn complete_setup(
     state: State<'_, AppState>,
     issuer: Issuer,
+    irpf_default_bp: u32,
     device_name: String,
 ) -> CommandResult<Issuer> {
     with_db(&state, |db| {
         db.write(|tx| {
             let saved = settings::set_issuer(tx, &issuer)?;
+            let mut tax = settings::tax(tx)?;
+            tax.irpf_default_bp = irpf_default_bp;
+            settings::set_tax(tx, &tax)?;
             settings::initialize_installation(tx, &device_name)?;
             Ok(saved)
         })

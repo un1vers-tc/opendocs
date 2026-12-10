@@ -3,7 +3,7 @@
   import Tabs from "../lib/ui/Tabs.svelte";
   import ThemeToggle from "../lib/ui/ThemeToggle.svelte";
   import Toaster from "../lib/ui/Toaster.svelte";
-  import FacturasHome from "../features/facturas/FacturasHome.svelte";
+  import Facturas from "../features/facturas/Facturas.svelte";
   import EditorHome from "../features/editor/EditorHome.svelte";
   import Ajustes from "../features/ajustes/Ajustes.svelte";
 
@@ -36,7 +36,7 @@
     >
       {#if selected === tab.id}
         {#if tab.id === "facturas"}
-          <FacturasHome />
+          <Facturas />
         {:else if tab.id === "editor"}
           <EditorHome />
         {:else}

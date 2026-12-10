@@ -19,8 +19,8 @@ import type {
 } from "./types";
 
 export const setupStatus = () => call<SetupStatus>("setup_status");
-export const completeSetup = (issuer: Issuer, deviceName: string) =>
-  call<Issuer>("complete_setup", { issuer, deviceName });
+export const completeSetup = (issuer: Issuer, irpfDefaultBp: number, deviceName: string) =>
+  call<Issuer>("complete_setup", { issuer, irpfDefaultBp, deviceName });
 
 export const getIssuer = () => call<Issuer | null>("get_issuer");
 export const saveIssuer = (issuer: Issuer) => call<Issuer>("save_issuer", { issuer });
