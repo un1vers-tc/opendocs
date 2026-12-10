@@ -4,7 +4,7 @@
   an invoice, or corrects an invoice with a corrective invoice.
 -->
 <script lang="ts">
-  import { errorMessage, fieldMessage } from "../../lib/api/errors";
+  import { errorMessage, fieldMessage, toApiError } from "../../lib/api/errors";
   import {
     duplicateDocument,
     exportDocx,
@@ -25,7 +25,7 @@
   import Field from "../../lib/ui/Field.svelte";
   import Table, { type Column } from "../../lib/ui/Table.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
-  import { documentName } from "./labels";
+  import { documentName, isOverdue } from "./labels";
 
   interface Props {
     doc: Document;
@@ -53,6 +53,10 @@
   let rectifyOpen = $state(false);
   let reason = $state("");
   let reasonError = $state<string | null>(null);
+  let payOpen = $state(false);
+  let payDate = $state("");
+  let payError = $state<string | null>(null);
+  const overdue = $derived(isOverdue(doc, todayIso()));
 
   async function run(action: () => Promise<void>): Promise<void> {
     if (busy) return;
@@ -66,10 +70,37 @@
     }
   }
 
-  const togglePaid = () =>
+  function askPayment(): void {
+    payDate = todayIso();
+    payError = null;
+    payOpen = true;
+  }
+
+  const markPaid = () =>
     run(async () => {
-      const paid = doc.payment_status !== "pagada";
-      onchange(await setPayment(doc.id, paid ? "pagada" : "pendiente", paid ? todayIso() : null));
+      if (!payDate) {
+        payError = fieldMessage("paid_at", "required");
+        return;
+      }
+      if (doc.issue_date && payDate < doc.issue_date) {
+        payError = fieldMessage("paid_at", "before_issue_date");
+        return;
+      }
+      try {
+        onchange(await setPayment(doc.id, "pagada", payDate));
+      } catch (error) {
+        const e = toApiError(error);
+        if (e.code !== "invalid" || e.field !== "paid_at" || !e.reason) throw error;
+        payError = fieldMessage("paid_at", e.reason);
+        return;
+      }
+      payOpen = false;
+      announce(t.done, "ok");
+    });
+
+  const markPending = () =>
+    run(async () => {
+      onchange(await setPayment(doc.id, "pendiente", null));
       announce(t.done, "ok");
     });
 
@@ -124,6 +155,9 @@
 
 <h2 tabindex="-1">{documentName(doc)}</h2>
 {#if fiscal}<p class="locked">{t.locked}</p>{/if}
+{#if overdue}
+  <p class="overdue-note"><span aria-hidden="true">⚠</span> <strong>{es.facturas.filters.overdueBadge}.</strong> {t.overdueNote}</p>
+{/if}
 {#if doc.payment_status === "pagada" && doc.paid_at}
   <p>{t.paidOn.replace("{d}", displayDate(doc.paid_at))}</p>
 {/if}
@@ -216,9 +250,11 @@
     <Button {busy} onclick={saveWord}>{t.saveWord}</Button>
     <Button {busy} onclick={() => run(openOutputFolder)}>{t.openFolder}</Button>
     {#if doc.kind === "factura"}
-      <Button {busy} onclick={togglePaid}>
-        {doc.payment_status === "pagada" ? t.markPending : t.markPaid}
-      </Button>
+      {#if doc.payment_status === "pagada"}
+        <Button {busy} onclick={markPending}>{t.markPending}</Button>
+      {:else}
+        <Button {busy} onclick={askPayment}>{t.markPaid}</Button>
+      {/if}
       <Button {busy} onclick={() => copy(null)}>{t.duplicate}</Button>
       <Button {busy} onclick={() => ((rectifyOpen = true), (reasonError = null))}>{t.rectify}</Button>
     {:else if doc.kind !== "rectificativa"}
@@ -229,6 +265,21 @@
     <Button {busy} onclick={toggleArchived}>{doc.archived ? t.unarchive : t.archive}</Button>
   </div>
 </section>
+
+<Dialog bind:open={payOpen} title={t.payTitle}>
+  <Field
+    label={t.payDate}
+    hint={t.payHint}
+    type="date"
+    min={doc.issue_date ?? undefined}
+    required
+    bind:value={payDate}
+    error={payError}
+  />
+  {#snippet actions()}
+    <Button variant="primary" {busy} onclick={markPaid}>{t.payConfirm}</Button>
+  {/snippet}
+</Dialog>
 
 <Dialog bind:open={rectifyOpen} title={t.rectify}>
   <p>{t.rectifyHelp}</p>
@@ -247,6 +298,10 @@
 <style>
   section {
     margin-bottom: var(--space-4);
+  }
+  .overdue-note {
+    font-size: 1.125rem;
+    color: var(--warn);
   }
   .locked {
     font-weight: 600;

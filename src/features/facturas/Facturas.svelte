@@ -22,7 +22,8 @@
     | { name: "loading" }
     | { name: "setup" }
     | { name: "home" }
-    | { name: HomeTarget }
+    | { name: "clients" | "catalogue" }
+    | { name: "documents"; overdueOnly?: boolean }
     | { name: "document"; id: string };
 
   const f = es.facturas;
@@ -64,7 +65,12 @@
   {:else if view.name === "setup"}
     <SetupWizard ondone={home} />
   {:else if view.name === "home"}
-    <FacturasHome oncreate={create} onopen={open} onnavigate={(name) => go({ name })} />
+    <FacturasHome
+      oncreate={create}
+      onopen={open}
+      onnavigate={(name) => go({ name })}
+      onoverdue={() => go({ name: "documents", overdueOnly: true })}
+    />
   {:else}
     <nav aria-label={f.title}>
       <button type="button" class="btn back" onclick={home}>
@@ -73,7 +79,9 @@
       </button>
     </nav>
     {#if view.name === "documents"}
-      <DocumentList onopen={open} />
+      {#key view.overdueOnly}
+        <DocumentList onopen={open} overdueOnly={view.overdueOnly} />
+      {/key}
     {:else if view.name === "clients"}
       <ClientList />
     {:else if view.name === "catalogue"}

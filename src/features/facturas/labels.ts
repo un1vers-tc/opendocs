@@ -13,7 +13,10 @@ export function documentName(doc: Pick<DocumentSummary, "kind" | "display_number
 }
 
 /** An issued invoice not paid after its due date. `today` is `YYYY-MM-DD`. */
-export function isOverdue(doc: DocumentSummary, today: string): boolean {
+export function isOverdue(
+  doc: Pick<DocumentSummary, "kind" | "status" | "payment_status" | "due_date">,
+  today: string,
+): boolean {
   return (
     doc.kind === "factura" &&
     doc.status === "emitida" &&
