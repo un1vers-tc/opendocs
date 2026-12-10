@@ -77,17 +77,28 @@ pub fn lock_now(state: State<'_, AppState>) -> CommandResult<bool> {
     Ok(enabled)
 }
 
-/// Sets or changes the PIN (only while unlocked). Returns the recovery code.
+/// Sets or changes the PIN (only while unlocked). Changing it needs the
+/// current PIN; on success the result carries the new recovery code.
 #[tauri::command(async)]
-pub fn set_pin(state: State<'_, AppState>, pin: String) -> CommandResult<String> {
+pub fn set_pin(
+    state: State<'_, AppState>,
+    current: Option<String>,
+    pin: String,
+) -> CommandResult<lock::PinChange> {
     let db = open_db(&state)?;
-    Ok(lock::set_pin(db.conn(), &pin)?)
+    Ok(lock::set_pin(
+        db.conn(),
+        current.as_deref(),
+        &pin,
+        now_ms(),
+    )?)
 }
 
-#[tauri::command]
-pub fn remove_pin(state: State<'_, AppState>) -> CommandResult<()> {
+/// Removes the PIN after checking the current one.
+#[tauri::command(async)]
+pub fn remove_pin(state: State<'_, AppState>, current: String) -> CommandResult<lock::PinChange> {
     let db = open_db(&state)?;
-    Ok(lock::remove_pin(db.conn())?)
+    Ok(lock::remove_pin(db.conn(), &current, now_ms())?)
 }
 
 #[tauri::command]

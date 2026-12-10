@@ -144,9 +144,76 @@ fn recovery_code() -> Result<String> {
         .join("-"))
 }
 
-/// Sets or changes the PIN. Returns a new recovery code, shown once.
-pub fn set_pin(conn: &Connection, pin: &str) -> Result<String> {
+/// Result of setting, changing or removing the PIN.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "result", rename_all = "snake_case")]
+pub enum PinChange {
+    /// Done. `recovery_code` is the new code (shown once), empty on removal.
+    Ok {
+        recovery_code: String,
+    },
+    Wrong {
+        tries_left: u32,
+    },
+    Wait {
+        seconds: u32,
+    },
+}
+
+impl PinChange {
+    fn refused(check: Unlock) -> Option<Self> {
+        match check {
+            Unlock::Ok => None,
+            Unlock::Wrong { tries_left } => Some(Self::Wrong { tries_left }),
+            Unlock::Wait { seconds } => Some(Self::Wait { seconds }),
+        }
+    }
+}
+
+/// When a PIN exists, the current one must be given (same throttled tries
+/// as unlocking), so nobody at an unlocked app can take it over.
+fn check_current(conn: &Connection, current: Option<&str>, now_ms: i64) -> Result<Unlock> {
+    if load(conn)?.is_none() {
+        return Ok(Unlock::Ok);
+    }
+    let current = current
+        .map(str::trim)
+        .filter(|pin| !pin.is_empty())
+        .ok_or(Error::Invalid {
+            field: "current_pin",
+            code: "required",
+        })?;
+    attempt(conn, current, false, now_ms)
+}
+
+/// Sets or changes the PIN. On success returns a new recovery code, shown once.
+pub fn set_pin(
+    conn: &Connection,
+    current: Option<&str>,
+    pin: &str,
+    now_ms: i64,
+) -> Result<PinChange> {
     let pin = normalize_pin(pin)?;
+    if let Some(refused) = PinChange::refused(check_current(conn, current, now_ms)?) {
+        return Ok(refused);
+    }
+    Ok(PinChange::Ok {
+        recovery_code: store_pin(conn, pin)?,
+    })
+}
+
+/// Removes the PIN after checking the current one.
+pub fn remove_pin(conn: &Connection, current: &str, now_ms: i64) -> Result<PinChange> {
+    if let Some(refused) = PinChange::refused(check_current(conn, Some(current), now_ms)?) {
+        return Ok(refused);
+    }
+    store(conn, None)?;
+    Ok(PinChange::Ok {
+        recovery_code: String::new(),
+    })
+}
+
+fn store_pin(conn: &Connection, pin: &str) -> Result<String> {
     let code = recovery_code()?;
     let auto_lock_min = load(conn)?.map_or(DEFAULT_AUTO_LOCK_MIN, |d| d.auto_lock_min);
     let data = LockData {
@@ -158,10 +225,6 @@ pub fn set_pin(conn: &Connection, pin: &str) -> Result<String> {
     };
     store(conn, Some(&data))?;
     Ok(code)
-}
-
-pub fn remove_pin(conn: &Connection) -> Result<()> {
-    store(conn, None)
 }
 
 pub fn set_auto_lock(conn: &Connection, minutes: u32) -> Result<()> {
@@ -221,7 +284,7 @@ pub fn recover(conn: &Connection, code: &str, now_ms: i64) -> Result<Unlock> {
     let code = normalize_code(code)?;
     let result = attempt(conn, &code, true, now_ms)?;
     if result == Unlock::Ok {
-        remove_pin(conn)?;
+        store(conn, None)?;
     }
     Ok(result)
 }
@@ -235,12 +298,20 @@ mod tests {
         Db::open_in_memory().expect("in-memory db")
     }
 
+    /// Sets a PIN and returns the recovery code.
+    fn set(conn: &Connection, current: Option<&str>, pin: &str) -> String {
+        match set_pin(conn, current, pin, 0).unwrap() {
+            PinChange::Ok { recovery_code } => recovery_code,
+            other => panic!("expected the PIN to be set, got {other:?}"),
+        }
+    }
+
     #[test]
     fn pin_unlocks_and_wrong_tries_wait() {
         let db = db();
         let conn = db.conn();
         assert!(!status(conn, 0).unwrap().enabled);
-        let code = set_pin(conn, " 4826 ").unwrap();
+        let code = set(conn, None, " 4826 ");
         assert_eq!(code.len(), 14);
         assert!(status(conn, 0).unwrap().enabled);
         assert_eq!(unlock(conn, "4826", 0).unwrap(), Unlock::Ok);
@@ -276,7 +347,7 @@ mod tests {
     fn recovery_code_removes_the_pin() {
         let db = db();
         let conn = db.conn();
-        let code = set_pin(conn, "4826").unwrap();
+        let code = set(conn, None, "4826");
         assert!(matches!(
             recover(conn, "2222-2222-2222", 0).unwrap(),
             Unlock::Wrong { .. }
@@ -292,7 +363,7 @@ mod tests {
         let conn = db.conn();
         for bad in ["123", "1234567890123", "12a4", ""] {
             assert!(matches!(
-                set_pin(conn, bad),
+                set_pin(conn, None, bad, 0),
                 Err(Error::Invalid { field: "pin", .. })
             ));
         }
@@ -300,7 +371,7 @@ mod tests {
             unlock(conn, "1234", 0),
             Err(Error::Rule("pin_not_set"))
         ));
-        set_pin(conn, "1234").unwrap();
+        set(conn, None, "1234");
         assert!(matches!(
             recover(conn, "IIII-0000-OOOO", 0),
             Err(Error::Invalid {
@@ -310,9 +381,44 @@ mod tests {
         ));
         assert!(set_auto_lock(conn, 7).is_err());
         set_auto_lock(conn, 15).unwrap();
-        set_pin(conn, "5678").unwrap();
+        set(conn, Some("1234"), "5678");
         assert_eq!(status(conn, 0).unwrap().auto_lock_min, 15);
-        remove_pin(conn).unwrap();
+        remove_pin(conn, "5678", 0).unwrap();
+        assert!(!status(conn, 0).unwrap().enabled);
+    }
+
+    #[test]
+    fn changing_or_removing_the_pin_needs_the_current_one() {
+        let db = db();
+        let conn = db.conn();
+        set(conn, None, "4826");
+        assert!(matches!(
+            set_pin(conn, None, "1111", 0),
+            Err(Error::Invalid {
+                field: "current_pin",
+                code: "required"
+            })
+        ));
+        assert_eq!(
+            set_pin(conn, Some("0000"), "1111", 0).unwrap(),
+            PinChange::Wrong { tries_left: 4 }
+        );
+        assert_eq!(
+            remove_pin(conn, "0000", 0).unwrap(),
+            PinChange::Wrong { tries_left: 3 }
+        );
+        // A bad new PIN is refused before the current one is tried.
+        assert!(matches!(
+            set_pin(conn, Some("0000"), "12", 0),
+            Err(Error::Invalid { field: "pin", .. })
+        ));
+        assert_eq!(unlock(conn, "4826", 0).unwrap(), Unlock::Ok);
+        set(conn, Some("4826"), "1111");
+        assert_eq!(unlock(conn, "1111", 0).unwrap(), Unlock::Ok);
+        assert!(matches!(
+            remove_pin(conn, "1111", 0).unwrap(),
+            PinChange::Ok { .. }
+        ));
         assert!(!status(conn, 0).unwrap().enabled);
     }
 }
