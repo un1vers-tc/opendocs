@@ -7,13 +7,18 @@
 - 0.0 `docs/PLAN.md` escrito por el architect (sin DOUBT)
 - 0.1 `CLAUDE.md`, `docs/PROGRESO.md`
 
-## En curso
-- 0.2 Base Tauri v2 + Svelte 5 + Vite + TS (sin SvelteKit)
+- 0.2 Base Tauri v2 + Svelte 5 + Vite + TS; 0.3 workspace Cargo `crates/{core,sync,export}` con tests de humo (pasan); `cargo build -p opendocx` compila
+- Librerías de sistema de Tauri instaladas en este contenedor (apt)
+
+## En curso (interrumpido por el usuario)
+- 0.7 Shell: escritos `src/lib/ui/{theme.css,theme.svelte.ts,toast.svelte.ts,Toaster.svelte}` y `src/lib/i18n/es.ts`
 
 ## Siguiente paso exacto
-1. Crear package.json, vite.config.ts, tsconfig.json, svelte.config.js, index.html, src/main.ts, src/app/App.svelte y `src-tauri/`; `pnpm install`
-2. 0.3 workspace Cargo `crates/{core,sync,export}` · 0.4 tests de humo · 0.5 licencias · 0.6 ci.yml · 0.7 shell (3 pestañas, tema morado, claro/oscuro, skip-link, aria-live)
-3. Build de verificación + revisión del architect → `docs/REVIEW-phase0.md`
+1. Quitar el `<script>` en línea de `index.html` (el tema se inicia en `src/main.ts` con `initTheme()`)
+2. Escribir `src/main.ts`, `src/vite-env.d.ts`, `src/app/App.svelte`, `src/lib/ui/{Tabs,ThemeToggle}.svelte`, `src/lib/api/app.ts`, `src/features/{facturas/FacturasHome,editor/EditorHome,ajustes/Ajustes}.svelte`
+3. Tests: `src/lib/ui/contrast.test.ts` (lee theme.css, exige 4.5:1 / 3:1) y `Tabs.test.ts` (flechas, Inicio/Fin); `pnpm check && pnpm test && pnpm build`
+4. 0.5 `scripts/licenses.mjs` (pnpm licenses + cargo metadata → THIRD_PARTY_LICENSES.md, falla si licencia no permitida) · 0.6 `.github/workflows/ci.yml` · stubs `docs/PRIVACIDAD.md`, `docs/ACCESIBILIDAD.md`, `README.md`
+5. Revisión del architect (subagente `architect`, ya registrado) → `docs/REVIEW-phase0.md`
 
 ## Decisiones
 - Stack y diseño: ver `docs/PLAN.md` (SQLite/rusqlite, céntimos enteros, PDF con Typst, sync Noise sobre TCP, numeración con "lease" por serie)

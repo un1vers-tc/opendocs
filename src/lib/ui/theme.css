@@ -1,0 +1,195 @@
+/*
+ * opendocx design tokens. Purple is the main colour.
+ * Every pair used for text meets WCAG 1.4.3 (4.5:1) and every UI boundary
+ * meets 1.4.11 (3:1) in both themes; src/lib/ui/contrast.test.ts enforces it.
+ */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #f5f2fa;
+  --surface-2: #ebe5f5;
+  --text: #1d1a24;
+  --text-muted: #5b556b;
+  --border: #867f96;
+  --primary: #6d28d9;
+  --on-primary: #ffffff;
+  --primary-text: #5b21b6;
+  --focus: #4c1d95;
+  --ok: #166534;
+  --warn: #92400e;
+  --danger: #b91c1c;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #15121c;
+  --surface: #211c2d;
+  --surface-2: #2c2540;
+  --text: #f2eff8;
+  --text-muted: #b9b2ca;
+  --border: #8d86a0;
+  --primary: #c4b5fd;
+  --on-primary: #1e1033;
+  --primary-text: #c4b5fd;
+  --focus: #e9d5ff;
+  --ok: #86efac;
+  --warn: #fcd34d;
+  --danger: #fca5a5;
+}
+
+:root {
+  --radius: 0.5rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  /* Minimum pointer target (WCAG 2.5.8 asks 24px; we use 44px). */
+  --target: 2.75rem;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Liberation Sans", Arial,
+    sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  /* 100% keeps the user's / system font size (Android font scale, 200% zoom). */
+  font-size: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  margin: 0 0 var(--space-3);
+  text-wrap: balance;
+}
+
+p {
+  margin: 0 0 var(--space-3);
+  max-width: 70ch;
+}
+
+a {
+  color: var(--primary-text);
+  text-underline-offset: 0.15em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  min-width: var(--target);
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--surface-2);
+}
+
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.btn-primary:hover {
+  background: var(--primary);
+  filter: brightness(1.1);
+}
+
+.btn-big {
+  min-height: 4rem;
+  padding: var(--space-3) var(--space-4);
+  font-size: 1.375rem;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-2);
+  top: var(--space-2);
+  z-index: 100;
+  padding: var(--space-2) var(--space-3);
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: var(--radius);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
