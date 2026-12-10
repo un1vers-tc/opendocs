@@ -2,7 +2,7 @@
 //! output folder chosen in Ajustes, or to "Documentos/opendocx" by default.
 
 use crate::commands::{open_db, AppState, CommandError};
-use opendocx_core::{blobs, documents, settings};
+use opendocx_core::{blobs, documents, privacy, settings};
 use opendocx_export::pdf::{document_pdf, PdfExtras};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -233,6 +233,25 @@ pub fn export_docx(
         failed("io")
     })?;
     Ok(path.to_string_lossy().into_owned())
+}
+
+/// Saves all the data as JSON plus the logo in a new folder inside the output
+/// folder ("Exportar todos mis datos") and returns the folder path. Nothing is
+/// encrypted: the UI warns about it first.
+#[tauri::command]
+pub fn export_all_data(app: AppHandle, state: State<'_, AppState>) -> Result<String, CommandError> {
+    let base = output_dir(&app, &state)?;
+    let name = format!("opendocx-datos-{}", opendocx_core::dates::today_local());
+    let mut target = base.join(&name);
+    for n in 2..100 {
+        if !target.exists() {
+            break;
+        }
+        target = base.join(format!("{name}-{n}"));
+    }
+    let db = open_db(&state)?;
+    privacy::export_all(db.conn(), &state.blobs_dir, &target)?;
+    Ok(target.to_string_lossy().into_owned())
 }
 
 /// Stores the logo (a PNG already resized by the UI) and returns its hash,

@@ -8,7 +8,7 @@ use opendocx_core::model::{
     CatalogueInput, CatalogueItem, Client, ClientInput, DocKind, Document, DocumentFilter,
     DocumentInput, DocumentSummary, InvoiceSettings, Issuer, PaymentStatus, TaxSettings,
 };
-use opendocx_core::{clients, dates, numbering, settings};
+use opendocx_core::{clients, dates, numbering, privacy, settings};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -195,6 +195,15 @@ pub fn save_client(
 #[tauri::command]
 pub fn delete_client(state: State<'_, AppState>, id: String) -> CommandResult<()> {
     with_db(&state, |db| db.write(|tx| clients::delete_client(tx, &id)))
+}
+
+/// GDPR erasure of a client's personal data; issued invoices keep theirs.
+#[tauri::command]
+pub fn erase_client(
+    state: State<'_, AppState>,
+    id: String,
+) -> CommandResult<privacy::ErasureReport> {
+    with_db(&state, |db| db.write(|tx| privacy::erase_client(tx, &id)))
 }
 
 #[tauri::command]
