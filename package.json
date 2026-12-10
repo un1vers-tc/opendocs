@@ -20,7 +20,9 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
-    "docx": "^9.16.2"
+    "docx": "^9.16.2",
+    "docxtemplater": "^3.71.2",
+    "pizzip": "^3.3.0"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
