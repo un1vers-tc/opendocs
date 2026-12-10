@@ -3,6 +3,7 @@
 mod commands;
 mod files;
 mod lock;
+mod sheets;
 
 use commands::AppState;
 use opendocx_core::db::Db;
@@ -76,6 +77,8 @@ pub fn run() {
             files::open_output_folder,
             files::store_logo,
             files::read_blob,
+            sheets::open_sheet,
+            sheets::save_sheet,
             lock::lock_status,
             lock::unlock,
             lock::recover_pin,
