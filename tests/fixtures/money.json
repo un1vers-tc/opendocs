@@ -1,0 +1,39 @@
+{
+  "_comment": "Shared money vectors, computed by hand. Run by cargo test (crates/core) and Vitest (src/lib/money.test.ts). Amounts in cents, quantities in thousandths, rates in basis points.",
+  "lines": [
+    { "name": "one unit", "quantity_milli": 1000, "unit_price_cents": 1000, "amount_cents": 1000 },
+    { "name": "12,5 m2 at 18,50", "quantity_milli": 12500, "unit_price_cents": 1850, "amount_cents": 23125 },
+    { "name": "exact thousandths", "quantity_milli": 333, "unit_price_cents": 1000, "amount_cents": 333 },
+    { "name": "half a cent rounds up", "quantity_milli": 1, "unit_price_cents": 500, "amount_cents": 1 },
+    { "name": "just under half rounds down", "quantity_milli": 1, "unit_price_cents": 499, "amount_cents": 0 },
+    { "name": "negative half rounds away from zero", "quantity_milli": -1, "unit_price_cents": 500, "amount_cents": -1 },
+    { "name": "2,5 h at 22,33 (5582,5)", "quantity_milli": 2500, "unit_price_cents": 2233, "amount_cents": 5583 },
+    { "name": "negative 2,5 h at 22,33", "quantity_milli": -2500, "unit_price_cents": 2233, "amount_cents": -5583 },
+    { "name": "0,45 cents rounds to zero", "quantity_milli": 3, "unit_price_cents": 150, "amount_cents": 0 },
+    { "name": "1,005 x 1,00 (float trap)", "quantity_milli": 1005, "unit_price_cents": 100, "amount_cents": 101 },
+    { "name": "large values stay exact", "quantity_milli": 1000000000, "unit_price_cents": 10000000, "amount_cents": 10000000000000 },
+    { "name": "zero quantity", "quantity_milli": 0, "unit_price_cents": 1234, "amount_cents": 0 }
+  ],
+  "totals": [
+    { "name": "IVA 21 + IRPF 15", "lines": [23125, 1000], "iva_bp": 2100, "irpf_bp": 1500, "base_cents": 24125, "iva_cents": 5066, "irpf_cents": 3619, "total_cents": 25572 },
+    { "name": "IVA 21 only", "lines": [10000], "iva_bp": 2100, "irpf_bp": 0, "base_cents": 10000, "iva_cents": 2100, "irpf_cents": 0, "total_cents": 12100 },
+    { "name": "IVA 10 + IRPF 7", "lines": [33333], "iva_bp": 1000, "irpf_bp": 700, "base_cents": 33333, "iva_cents": 3333, "irpf_cents": 2333, "total_cents": 34333 },
+    { "name": "reverse charge + IRPF 1", "lines": [150000, 50], "iva_bp": 0, "irpf_bp": 100, "base_cents": 150050, "iva_cents": 0, "irpf_cents": 1501, "total_cents": 148549 },
+    { "name": "IVA half cent rounds up", "lines": [50], "iva_bp": 2100, "irpf_bp": 0, "base_cents": 50, "iva_cents": 11, "irpf_cents": 0, "total_cents": 61 },
+    { "name": "corrective invoice (negative)", "lines": [-23125, -1000], "iva_bp": 2100, "irpf_bp": 1500, "base_cents": -24125, "iva_cents": -5066, "irpf_cents": -3619, "total_cents": -25572 },
+    { "name": "negative half cent", "lines": [-50], "iva_bp": 2100, "irpf_bp": 0, "base_cents": -50, "iva_cents": -11, "irpf_cents": 0, "total_cents": -61 },
+    { "name": "no lines", "lines": [], "iva_bp": 2100, "irpf_bp": 1500, "base_cents": 0, "iva_cents": 0, "irpf_cents": 0, "total_cents": 0 },
+    { "name": "one cent", "lines": [1], "iva_bp": 2100, "irpf_bp": 1500, "base_cents": 1, "iva_cents": 0, "irpf_cents": 0, "total_cents": 1 },
+    { "name": "over a million", "lines": [123456789], "iva_bp": 2100, "irpf_bp": 1500, "base_cents": 123456789, "iva_cents": 25925926, "irpf_cents": 18518518, "total_cents": 130864197 }
+  ],
+  "format": [
+    { "cents": 0, "text": "0,00" },
+    { "cents": 99, "text": "0,99" },
+    { "cents": -5, "text": "-0,05" },
+    { "cents": 1000, "text": "10,00" },
+    { "cents": 123456, "text": "1.234,56" },
+    { "cents": -123456, "text": "-1.234,56" },
+    { "cents": 100000000, "text": "1.000.000,00" },
+    { "cents": 123456789, "text": "1.234.567,89" }
+  ]
+}

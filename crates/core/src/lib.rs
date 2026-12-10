@@ -3,6 +3,8 @@
 //! This crate has no Tauri dependency so that the rules (money, numbering,
 //! immutability of issued invoices) can be tested with plain `cargo test`.
 
+pub mod money;
+
 use serde::Serialize;
 
 /// Notice that must be shown in Ajustes and in the README (docs/COMPLIANCE.md §2).
