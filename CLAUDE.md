@@ -20,10 +20,10 @@ Targets: Android APK, Windows .exe (NSIS), Linux .deb/AppImage (Ubuntu LTS, Debi
 - Resume command: `Read CLAUDE.md and docs/PROGRESO.md and continue`.
 
 ## Subagents (`.claude/agents/`)
-- `architect` (opus, effort xhigh): owns `docs/PLAN.md` (updates it when the design changes); at the end of each phase reviews that phase's diff → `docs/REVIEW-phaseN.md` (severity-ordered, legal + WCAG), ≤ 5 lines back. Give it only the needed files.
+- `architect` (opus): writes/updates `docs/PLAN.md`; at the end of each phase reviews that phase's diff → `docs/REVIEW-phaseN.md` (severity-ordered, legal + WCAG), ≤ 5 lines back. Give it only the needed files.
 - `fable-advisor` (fable, effort high): last resort ONLY — when a report has a `DOUBT:` line about an expensive architecture/data-model decision, sync/backup security, unclear legal/accessibility point, or a bug the expert failed twice. Never for planning or routine work. One precise question + minimal excerpts → `docs/FABLE-N.md`, ≤ 5 lines back. Max 1 per phase, 5 total (1 already used for the plan); check/update the counter in PROGRESO.md. If limit reached or no credits: architect decides, note it in PROGRESO.md, do not retry.
 - `expert` (opus): docx/dotx import-export, sync + encryption, Tauri Android/Windows setup, xlsx export, bugs not fixed after 2 attempts.
-- Main session does everything else (screens, forms, styles, simple tests, docs).
+- Roles are those of docs/SPEC.md §2 (keep Fable usage low). Main session (`/model sonnet`) does everything else (screens, forms, styles, simple tests, docs).
 
 ## Compliance rules (full list: docs/COMPLIANCE.md, verified by architect each phase)
 - RD 1619/2012: all mandatory invoice fields; correlative numbering per series; `2026-001`, corrective `R-2026-001` referencing original + reason; issued invoices never deleted/edited (only rectified or archived); numbers never duplicated across devices (lease design, PLAN §5).

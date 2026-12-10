@@ -3,7 +3,7 @@
 **Fase actual:** 1 (facturas en el PC) · Fase 0 terminada y revisada · **Fable calls: 1/5** (1 = plan, Fase 0)
 
 ## Roles
-- Roles originales (petición del usuario): `architect` (opus, xhigh) es dueño de `docs/PLAN.md` y revisa cada fase; `expert` (opus) para lo difícil
+- Roles de las primeras instrucciones (`docs/SPEC.md` §2, petición del usuario): `architect` (opus) plan + revisión de cada fase; `expert` (opus) para lo difícil; sesión principal con `/model sonnet`
 - `fable-advisor` solo como último recurso ante líneas `DOUBT:` (máx. 1 por fase, 5 en total; la 1 se gastó en el plan)
 
 ## Hecho
