@@ -9,15 +9,15 @@
 ## Hecho
 - **Fase 0:** base Tauri v2 + Svelte 5 + Vite + TS, workspace Cargo `crates/{core,sync,export}`, shell (pestañas, tema morado claro/oscuro, avisos aria-live), CSP y permisos mínimos, licencias (`pnpm licenses:check`), CI (check, tests, fmt, clippy, licencias), README, PRIVACIDAD, ACCESIBILIDAD
 - **Revisión Fase 0** (`docs/REVIEW-phase0.md`: 0 BLOCKER, 0 HIGH): corregidos M1, M3–M8 y L1–L4, L6, L7, L9–L12, L14; M2 a medias (LICENSE y lista de terceros van en el instalador + copyright en «Acerca de»; textos completos = tarea 5.8b)
-- **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` · 1.4–1.5 numeración, emisión, rectificativas, inmutabilidad · 1.6 comandos Tauri + API tipada + errores en español · 1.7 kit de UI accesible · 1.8 asistente de primer uso · 1.9 inicio · 1.10 clientes · 1.11 catálogo
+- **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` · 1.4–1.5 numeración, emisión, rectificativas, inmutabilidad · 1.6 comandos Tauri + API tipada + errores en español · 1.7 kit de UI accesible · 1.8 asistente de primer uso · 1.9 inicio · 1.10 clientes · 1.11 catálogo · 1.12 formulario con totales en vivo y autoguardado
 
 ## En curso
-- Nada a medias. 1.12 hecha: `DocumentForm.svelte` (cliente con Combobox + «Nuevo cliente», líneas con catálogo, IVA general/reducido/ISP, IRPF, fechas, notas, motivo en rectificativas; totales en vivo; autoguardado ~0,8 s y al salir; lista «Para emitirlo falta»; borrar borrador)
+- Nada a medias. 1.13 hecha: «Emitir factura» en `DocumentForm` (guarda antes, comprueba lo que falta, Dialog de confirmación), `DocumentScreen.svelte` (formulario ↔ vista) y `DocumentView.svelte` de solo lectura con acciones: cobrada/pendiente, archivar, duplicar, convertir presupuesto/albarán en factura, editar presupuesto terminado, «Corregir o anular» → borrador de rectificativa con motivo (cubre gran parte de 1.15 y 1.16)
 
 ## Siguiente paso exacto
-1. 1.13 emitir: botón «Emitir factura» en `DocumentForm` (activo solo sin problemas y con talonario), Dialog de confirmación («después no se podrá cambiar»), `issueDocument`, y `DocumentView.svelte` de solo lectura para emitidas (número, datos congelados, totales, texto legal)
-2. 1.14 lista con filtros/archivo/cobro → 1.15 presupuesto/albarán (finalizar, convertir en factura, duplicar) → 1.16 rectificativa («Anular factura», «Corregir importes»)
-3. 1.17 PDF Typst, 1.18 .docx (subagente `expert`), 1.19–1.22
+1. 1.14 `DocumentList.svelte`: filtros (tipo, estado, cobro, ver archivados) con `listDocuments(filter)`; aviso de cobros vencidos
+2. Revisar 1.15/1.16 frente a PLAN §8 (¿falta algo?) → 1.17 PDF con Typst en `crates/export` (subagente `expert` si se complica) → 1.18 .docx (subagente `expert`) → 1.19 carpeta de salida → 1.20 Ajustes (emisor, impuestos) → 1.21 PIN → 1.22
+3. Fin de fase 1: revisión `architect` → `docs/REVIEW-phase1.md`
 
 ## Decisiones
 - Diseño completo en `docs/PLAN.md` (talonario único para series fiscales, sync Noise sobre TCP, copia cifrada con age, PDF con Typst)

@@ -1,0 +1,263 @@
+<!--
+  An issued document, read only: the data frozen when it was issued. From
+  here the user marks it as paid, archives it, copies it, turns a quote into
+  an invoice, or corrects an invoice with a corrective invoice.
+-->
+<script lang="ts">
+  import { errorMessage, fieldMessage } from "../../lib/api/errors";
+  import {
+    duplicateDocument,
+    rectifyDocument,
+    setArchived,
+    setPayment,
+  } from "../../lib/api/facturas";
+  import type { DocKind, Document, Line } from "../../lib/api/types";
+  import { displayDate, todayIso } from "../../lib/dates";
+  import { es } from "../../lib/i18n/es";
+  import { formatEuros } from "../../lib/money";
+  import { formatMilli, formatPercent } from "../../lib/numbers";
+  import Button from "../../lib/ui/Button.svelte";
+  import Dialog from "../../lib/ui/Dialog.svelte";
+  import Field from "../../lib/ui/Field.svelte";
+  import Table, { type Column } from "../../lib/ui/Table.svelte";
+  import { announce } from "../../lib/ui/toast.svelte";
+  import { documentName } from "./labels";
+
+  interface Props {
+    doc: Document;
+    /** The document changed (payment, archive). */
+    onchange: (doc: Document) => void;
+    /** Another document was created and should be opened. */
+    onopen: (id: string) => void;
+    /** Quotes and delivery notes can still be edited. */
+    onedit: () => void;
+  }
+
+  let { doc, onchange, onopen, onedit }: Props = $props();
+  const f = es.facturas;
+  const t = f.view;
+  const fiscal = $derived(doc.kind === "factura" || doc.kind === "rectificativa");
+  const columns: Column[] = [
+    { key: "description", label: f.form.description },
+    { key: "quantity", label: f.form.quantity, numeric: true },
+    { key: "price", label: f.form.price, numeric: true },
+    { key: "amount", label: f.form.amount, numeric: true },
+  ];
+  const rows = $derived(doc.lines.map((line) => ({ ...line, id: String(line.position) })));
+
+  let busy = $state(false);
+  let rectifyOpen = $state(false);
+  let reason = $state("");
+  let reasonError = $state<string | null>(null);
+
+  async function run(action: () => Promise<void>): Promise<void> {
+    if (busy) return;
+    busy = true;
+    try {
+      await action();
+    } catch (error) {
+      announce(errorMessage(error), "error");
+    } finally {
+      busy = false;
+    }
+  }
+
+  const togglePaid = () =>
+    run(async () => {
+      const paid = doc.payment_status !== "pagada";
+      onchange(await setPayment(doc.id, paid ? "pagada" : "pendiente", paid ? todayIso() : null));
+      announce(t.done, "ok");
+    });
+
+  const toggleArchived = () =>
+    run(async () => {
+      onchange(await setArchived(doc.id, !doc.archived));
+      announce(t.done, "ok");
+    });
+
+  const copy = (asKind: DocKind | null) =>
+    run(async () => {
+      const created = await duplicateDocument(doc.id, asKind);
+      announce(t.copied, "ok");
+      onopen(created.id);
+    });
+
+  const rectify = () =>
+    run(async () => {
+      if (!reason.trim()) {
+        reasonError = fieldMessage("rectification_reason", "required");
+        return;
+      }
+      const created = await rectifyDocument(doc.id, reason);
+      rectifyOpen = false;
+      announce(t.copied, "ok");
+      onopen(created.id);
+    });
+
+  function quantity(line: Line): string {
+    return `${formatMilli(line.quantity_milli)} ${f.units[line.unit]}`;
+  }
+</script>
+
+<h2 tabindex="-1">{documentName(doc)}</h2>
+{#if fiscal}<p class="locked">{t.locked}</p>{/if}
+{#if doc.payment_status === "pagada" && doc.paid_at}
+  <p>{t.paidOn.replace("{d}", displayDate(doc.paid_at))}</p>
+{/if}
+
+<div class="parties">
+  <section aria-labelledby="view-issuer">
+    <h3 id="view-issuer">{t.issuer}</h3>
+    {#if doc.issuer}
+      <p>
+        <strong>{doc.issuer.legal_name}</strong><br />
+        NIF {doc.issuer.nif}<br />
+        {doc.issuer.address}<br />
+        {doc.issuer.postal_code}
+        {doc.issuer.city}
+      </p>
+    {/if}
+  </section>
+  <section aria-labelledby="view-client">
+    <h3 id="view-client">{t.client}</h3>
+    {#if doc.client}
+      <p>
+        <strong>{doc.client.name}</strong><br />
+        {#if doc.client.nif}NIF {doc.client.nif}<br />{/if}
+        {doc.client.address}<br />
+        {doc.client.postal_code}
+        {doc.client.city}
+      </p>
+    {/if}
+  </section>
+</div>
+
+<section aria-labelledby="view-dates">
+  <h3 id="view-dates">{t.dates}</h3>
+  <dl class="pairs">
+    <dt>{t.issueDate}</dt>
+    <dd>{displayDate(doc.issue_date)}</dd>
+    {#if doc.operation_date}
+      <dt>{t.operationDate}</dt>
+      <dd>{displayDate(doc.operation_date)}</dd>
+    {/if}
+    {#if doc.due_date}
+      <dt>{t.dueDate}</dt>
+      <dd>{displayDate(doc.due_date)}</dd>
+    {/if}
+  </dl>
+</section>
+
+<section>
+  <h3>{t.lines}</h3>
+  <Table caption={t.lines} hideCaption {columns} {rows}>
+    {#snippet cell(line, column)}
+      {#if column.key === "description"}
+        {line.description}
+      {:else if column.key === "quantity"}
+        {quantity(line)}
+      {:else if column.key === "price"}
+        {formatEuros(line.unit_price_cents)}
+      {:else}
+        {formatEuros(line.amount_cents)}
+      {/if}
+    {/snippet}
+  </Table>
+  <dl class="pairs totals">
+    <dt>{f.form.base}</dt>
+    <dd>{formatEuros(doc.base_cents)}</dd>
+    <dt>{f.form.ivaAmount.replace("{p}", formatPercent(doc.iva_bp))}</dt>
+    <dd>{formatEuros(doc.iva_cents)}</dd>
+    {#if doc.irpf_bp > 0}
+      <dt>{f.form.irpfAmount.replace("{p}", formatPercent(doc.irpf_bp))}</dt>
+      <dd>−{formatEuros(doc.irpf_cents)}</dd>
+    {/if}
+    <dt class="total">{f.form.total}</dt>
+    <dd class="total">{formatEuros(doc.total_cents)}</dd>
+  </dl>
+</section>
+
+{#if doc.legal_text || doc.notes}
+  <section aria-labelledby="view-legal">
+    <h3 id="view-legal">{t.legal}</h3>
+    {#each [doc.legal_text, doc.notes].filter(Boolean).join("\n").split("\n") as text, i (i)}
+      <p>{text}</p>
+    {/each}
+  </section>
+{/if}
+
+<section aria-labelledby="view-actions">
+  <h3 id="view-actions">{t.actions}</h3>
+  <div class="actions">
+    {#if doc.kind === "factura"}
+      <Button variant="primary" {busy} onclick={togglePaid}>
+        {doc.payment_status === "pagada" ? t.markPending : t.markPaid}
+      </Button>
+      <Button {busy} onclick={() => copy(null)}>{t.duplicate}</Button>
+      <Button {busy} onclick={() => ((rectifyOpen = true), (reasonError = null))}>{t.rectify}</Button>
+    {:else if doc.kind !== "rectificativa"}
+      <Button variant="primary" {busy} onclick={() => copy("factura")}>{t.toInvoice}</Button>
+      <Button {busy} onclick={onedit}>{t.edit}</Button>
+      <Button {busy} onclick={() => copy(null)}>{t.duplicate}</Button>
+    {/if}
+    <Button {busy} onclick={toggleArchived}>{doc.archived ? t.unarchive : t.archive}</Button>
+  </div>
+</section>
+
+<Dialog bind:open={rectifyOpen} title={t.rectify}>
+  <p>{t.rectifyHelp}</p>
+  <Field
+    label={f.form.reason}
+    multiline
+    required
+    bind:value={reason}
+    error={reasonError}
+  />
+  {#snippet actions()}
+    <Button variant="primary" {busy} onclick={rectify}>{t.rectifyCreate}</Button>
+  {/snippet}
+</Dialog>
+
+<style>
+  section {
+    margin-bottom: var(--space-4);
+  }
+  .locked {
+    font-weight: 600;
+  }
+  .parties {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+  }
+  .pairs {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
+  }
+  .pairs dt {
+    font-weight: 600;
+  }
+  .pairs dd {
+    margin: 0;
+  }
+  .totals {
+    margin-top: var(--space-3);
+    font-size: 1.25rem;
+  }
+  .totals dd {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .totals .total {
+    font-weight: 700;
+    font-size: 1.5rem;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+</style>

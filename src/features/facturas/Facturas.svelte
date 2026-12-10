@@ -13,8 +13,8 @@
   import { announce } from "../../lib/ui/toast.svelte";
   import CatalogueList from "./CatalogueList.svelte";
   import ClientList from "./ClientList.svelte";
-  import DocumentForm from "./DocumentForm.svelte";
   import DocumentList from "./DocumentList.svelte";
+  import DocumentScreen from "./DocumentScreen.svelte";
   import FacturasHome, { type HomeTarget } from "./FacturasHome.svelte";
   import SetupWizard from "./SetupWizard.svelte";
 
@@ -80,7 +80,7 @@
       <CatalogueList />
     {:else if view.name === "document"}
       {#key view.id}
-        <DocumentForm id={view.id} onclose={home} />
+        <DocumentScreen id={view.id} onclose={home} onopen={open} />
       {/key}
     {/if}
   {/if}

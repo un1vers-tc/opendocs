@@ -11,6 +11,7 @@
     deleteDocument,
     getDocument,
     getTaxSettings,
+    issueDocument,
     issueProblems,
     listCatalogue,
     listClients,
@@ -40,11 +41,13 @@
   interface Props {
     id: string;
     onclose: () => void;
+    /** The document was issued (or finalised). */
+    onissued?: (doc: Document) => void;
     /** Pause before saving, in milliseconds (0 in tests). */
     saveDelay?: number;
   }
 
-  let { id, onclose, saveDelay = 800 }: Props = $props();
+  let { id, onclose, onissued, saveDelay = 800 }: Props = $props();
   const f = es.facturas;
   const t = f.form;
   const UNITS: Unit[] = ["m2", "ml", "h", "ud"];
@@ -84,6 +87,9 @@
   let newClientOpen = $state(false);
   let clientBusy = $state(false);
   let confirming = $state(false);
+  let issueOpen = $state(false);
+  let issuing = $state(false);
+  let missingTitle: HTMLElement | undefined = $state();
   let linesBox: HTMLElement | undefined = $state();
   let nextKey = 0;
 
@@ -289,6 +295,55 @@
     clientQuery = client.name;
   }
 
+  /** Saves now whatever is pending. False if the form has wrong numbers or saving failed. */
+  async function flush(): Promise<boolean> {
+    if (!built.valid) return false;
+    clearTimeout(timer);
+    timer = undefined;
+    const json = JSON.stringify(built.input);
+    if (json !== lastSaved) await save(json, $state.snapshot(built.input));
+    return saveState !== "error";
+  }
+
+  async function startIssue(): Promise<void> {
+    if (issuing) return;
+    issuing = true;
+    try {
+      if (!(await flush())) {
+        announce(t.unsaved, "error");
+        return;
+      }
+      problems = await issueProblems(id);
+      if (problems.length > 0) {
+        announce(f.issue.fixFirst, "error");
+        await tick();
+        missingTitle?.focus();
+        return;
+      }
+      issueOpen = true;
+    } catch (error) {
+      announce(errorMessage(error), "error");
+    } finally {
+      issuing = false;
+    }
+  }
+
+  async function confirmIssue(): Promise<void> {
+    if (issuing) return;
+    issuing = true;
+    try {
+      const issued = await issueDocument(id);
+      issueOpen = false;
+      announce(f.issue.done.replace("{nombre}", documentName(issued)), "ok");
+      onissued?.(issued);
+    } catch (error) {
+      issueOpen = false;
+      announce(errorMessage(error), "error");
+    } finally {
+      issuing = false;
+    }
+  }
+
   async function removeDraft(): Promise<void> {
     clearTimeout(timer);
     timer = undefined;
@@ -466,7 +521,7 @@
 
   <section aria-labelledby="missing-title" class="missing">
     {#if problems.length > 0}
-      <h3 id="missing-title">{t.missing}</h3>
+      <h3 id="missing-title" tabindex="-1" bind:this={missingTitle}>{t.missing}</h3>
       <ul>
         {#each problems as problem (`${problem.field}.${problem.code}`)}
           <li>{fieldMessage(problem.field, problem.code)}</li>
@@ -477,15 +532,31 @@
     {/if}
   </section>
 
+  {#if doc.status === "borrador"}
+    <p>
+      <Button variant="primary" big busy={issuing} onclick={startIssue}>{f.issue[doc.kind]}</Button>
+    </p>
+  {/if}
+
   <p class="danger-zone">
     {#if confirming}
       <span role="alert" class="confirm">{t.confirmRemove}</span>
       <Button variant="danger" onclick={removeDraft}>{f.clientsScreen.confirmYes}</Button>
       <Button onclick={() => (confirming = false)}>{f.clientsScreen.confirmNo}</Button>
     {:else}
-      <Button variant="danger" onclick={() => (confirming = true)}>{t.remove}</Button>
+      <Button variant="danger" onclick={() => (confirming = true)}>
+        {doc.status === "borrador" ? t.remove : t.removeDoc}
+      </Button>
     {/if}
   </p>
+
+  <Dialog bind:open={issueOpen} title={f.issue.confirmTitle}>
+    <p>{doc.kind === "factura" || doc.kind === "rectificativa" ? f.issue.confirmFiscal : f.issue.confirmOther}</p>
+    <p><strong>{f.form.total}: {formatEuros(doc.total_cents)}</strong></p>
+    {#snippet actions()}
+      <Button variant="primary" busy={issuing} onclick={confirmIssue}>{f.issue.confirm}</Button>
+    {/snippet}
+  </Dialog>
 
   <Dialog bind:open={newClientOpen} title={t.newClient}>
     {#if newClientOpen}
