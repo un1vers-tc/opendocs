@@ -9,7 +9,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// One SQL script per schema version; index 0 creates version 1.
-const MIGRATIONS: &[&str] = &[include_str!("migrations/001_init.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/001_init.sql"),
+    include_str!("migrations/002_footer.sql"),
+];
 
 /// How many pre-migration snapshots are kept next to the database.
 const SNAPSHOTS_KEPT: usize = 3;

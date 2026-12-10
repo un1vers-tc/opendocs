@@ -181,7 +181,11 @@ pub fn export_pdf(
         if doc.issuer.is_none() {
             doc.issuer = settings::issuer(db.conn())?;
         }
-        let footer = settings::invoice(db.conn())?.footer_note;
+        // Issued documents print the footer frozen with them.
+        let footer = match doc.footer_text.clone() {
+            Some(frozen) => frozen,
+            None => settings::invoice(db.conn())?.footer_note,
+        };
         (doc, footer, settings::style(db.conn())?)
     };
     let logo = doc

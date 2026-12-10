@@ -155,6 +155,8 @@ export interface Document {
   issued_at: number | null;
   issued_by_device: string | null;
   content_hash: string | null;
+  /** Footer frozen when the document was issued; null before. */
+  footer_text?: string | null;
 }
 
 export interface DocumentSummary {

@@ -22,7 +22,7 @@ const COLUMNS: &str = "id, kind, status, series_code, year, number, display_numb
     operation_date, due_date, client_id, client_snapshot_json, issuer_snapshot_json, iva_mode, \
     iva_bp, irpf_bp, lines_json, base_cents, iva_cents, irpf_cents, total_cents, legal_text, \
     notes, payment_status, paid_at, rectifies_id, rectification_reason, source_id, template_id, \
-    ready_to_issue, archived, issued_at, issued_by_device, content_hash";
+    ready_to_issue, archived, issued_at, issued_by_device, content_hash, footer_text";
 
 /// Something that stops a document from being issued. `field` names the form
 /// field and `code` the reason; the UI turns both into a plain message.
@@ -96,6 +96,7 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Document> {
         issued_at: row.get(31)?,
         issued_by_device: row.get(32)?,
         content_hash: row.get(33)?,
+        footer_text: row.get(34)?,
     })
 }
 
@@ -208,6 +209,7 @@ fn store(tx: &WriteTx<'_>, doc: &Document) -> Result<()> {
             ":issued_at": doc.issued_at,
             ":issued_by_device": doc.issued_by_device,
             ":content_hash": doc.content_hash,
+            ":footer_text": doc.footer_text,
             ":hlc": stamp.hlc,
             ":local_seq": stamp.seq,
         },
@@ -251,6 +253,7 @@ fn blank(kind: DocKind) -> Document {
         issued_at: None,
         issued_by_device: None,
         content_hash: None,
+        footer_text: None,
     }
 }
 
@@ -513,6 +516,8 @@ fn content_hash(doc: &Document) -> Result<String> {
         legal_text: &'a str,
         rectifies_id: &'a Option<String>,
         rectification_reason: &'a Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        footer_text: &'a Option<String>,
     }
     let bytes = serde_json::to_vec(&Fiscal {
         id: &doc.id,
@@ -533,6 +538,7 @@ fn content_hash(doc: &Document) -> Result<String> {
         legal_text: &doc.legal_text,
         rectifies_id: &doc.rectifies_id,
         rectification_reason: &doc.rectification_reason,
+        footer_text: &doc.footer_text,
     })?;
     Ok(Sha256::digest(&bytes)
         .iter()
@@ -619,6 +625,7 @@ pub fn issue_with_hook(
     recompute(&mut doc)?;
     doc.issuer = settings::issuer(tx)?;
     doc.legal_text = legal_text(tx, &doc)?;
+    doc.footer_text = Some(settings::invoice(tx)?.footer_note);
     doc.status = DocStatus::Emitida;
     doc.display_number = Some(numbering::display_number(&series, year, number));
     doc.series_code = Some(series);

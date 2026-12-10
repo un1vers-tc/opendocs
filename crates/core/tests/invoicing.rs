@@ -253,6 +253,32 @@ fn mandatory_fields_are_required_to_issue() {
 }
 
 #[test]
+fn the_footer_is_frozen_when_issued() {
+    let (mut db, client) = setup();
+    let mut invoice_settings = settings::invoice(db.conn()).unwrap();
+    invoice_settings.footer_note = "Inscrita en el Registro Mercantil de Ejemplo".into();
+    db.write(|tx| settings::set_invoice(tx, &invoice_settings))
+        .unwrap();
+    let doc = draft(&mut db, DocKind::Factura, &input(&client));
+    assert_eq!(doc.footer_text, None);
+    let invoice = issue(&mut db, &doc.id, TODAY).unwrap();
+    assert_eq!(
+        invoice.footer_text.as_deref(),
+        Some("Inscrita en el Registro Mercantil de Ejemplo")
+    );
+
+    invoice_settings.footer_note = "Otro pie".into();
+    db.write(|tx| settings::set_invoice(tx, &invoice_settings))
+        .unwrap();
+    assert_eq!(documents::get(db.conn(), &invoice.id).unwrap(), invoice);
+    let edit = db.conn().execute(
+        "UPDATE documents SET footer_text = 'x' WHERE id = ?1",
+        [&invoice.id],
+    );
+    assert!(edit.is_err());
+}
+
+#[test]
 fn an_invoice_cannot_have_a_negative_total() {
     let (mut db, client) = setup();
     let mut refund = input(&client);

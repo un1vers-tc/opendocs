@@ -357,6 +357,9 @@ pub struct Document {
     pub issued_at: Option<i64>,
     pub issued_by_device: Option<String>,
     pub content_hash: Option<String>,
+    /// Footer frozen when the document was issued; None before.
+    #[serde(default)]
+    pub footer_text: Option<String>,
 }
 
 /// One row of the documents list.

@@ -145,7 +145,9 @@
         getStyle(),
         logoHash ? readBlob(logoHash).catch(() => undefined) : undefined,
       ]);
-      const bytes = await buildDocx(doc, { footer: settings.footer_note, logo, style });
+      // Issued documents print the footer frozen with them.
+      const footer = doc.footer_text ?? settings.footer_note;
+      const bytes = await buildDocx(doc, { footer, logo, style });
       const path = await exportDocx(doc.id, bytes);
       announce(t.wordSaved.replace("{ruta}", path), "ok");
     });
