@@ -10,7 +10,7 @@ Fonts: Arial is not bundled. Liberation Sans 2.x (SIL OFL-1.1, © 2012 Red Hat, 
 © 2010 Google Corporation) is embedded in the PDF exporter as the metric-compatible
 font; its licence text is in crates/export/fonts/OFL.txt.
 
-## npm packages (110)
+## npm packages (112)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -41,7 +41,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | @types/chai | 5.2.3 | MIT |
 | @types/deep-eql | 4.0.2 | MIT |
 | @types/estree | 1.0.11 | MIT |
-| @types/node | 22.20.7 | MIT |
+| @types/node | 22.20.7, 26.6.12 | MIT |
 | @vitest/mocker | 5.1.2 | MIT |
 | @vitest/spy | 5.1.2 | MIT |
 | acorn | 8.19.0 | MIT |
@@ -61,6 +61,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | dequal | 2.0.3 | MIT |
 | detect-libc | 2.1.2 | Apache-2.0 |
 | devalue | 6.0.4 | MIT |
+| docx | 9.16.2 | MIT |
 | dom-accessibility-api | 0.5.16 | MIT |
 | entities | 9.0.0 | BSD-2-Clause |
 | es-module-lexer | 2.3.2 | MIT |
@@ -69,6 +70,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | estree-walker | 3.0.3 | MIT |
 | expect-type | 1.4.0 | Apache-2.0 |
 | fdir | 6.5.0 | MIT |
+| fflate | 0.8.4 | MIT |
 | html-encoding-sniffer | 7.0.0 | MIT |
 | is-alphabetical | 2.0.1 | MIT |
 | is-alphanumerical | 2.0.1 | MIT |
@@ -85,7 +87,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | lz-string | 1.5.0 | MIT |
 | magic-string | 0.30.21, 1.4.5 | MIT |
 | mri | 1.2.0 | MIT |
-| nanoid | 3.3.20 | MIT |
+| nanoid | 3.3.20, 6.0.2 | MIT |
 | obug | 3.0.0 | MIT |
 | parse5 | 8.1.1 | MIT |
 | parse5-parser-stream | 8.1.1 | MIT |
@@ -112,7 +114,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | tr46 | 7.0.0 | MIT |
 | typescript | 6.0.3 | Apache-2.0 |
 | undici | 8.14.1 | MIT |
-| undici-types | 6.21.0 | MIT |
+| undici-types | 6.21.0, 8.9.0 | MIT |
 | vite | 8.4.2 | MIT |
 | vitefu | 1.1.4 | MIT |
 | vitest | 5.1.2 | MIT |
