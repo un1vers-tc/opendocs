@@ -56,13 +56,22 @@ Fuera de esos dos casos, opendocx no se conecta a Internet.
 
 ## Tus derechos sobre los datos
 
-Los datos son tuyos y están en tus dispositivos. Cuando estas funciones estén disponibles podrás:
+Los datos son tuyos y están en tus dispositivos. Ya puedes:
 
-- **Exportar todos tus datos** (portabilidad).
-- **Borrar los datos personales de un cliente** (derecho de supresión). Las facturas ya emitidas
+- **Exportar todos tus datos** (portabilidad): en Ajustes → Privacidad, «Exportar todos mis datos»
+  crea en la carpeta de los documentos una carpeta con un archivo `data.json` (tus datos,
+  ajustes, clientes, trabajos habituales y documentos) y tu logotipo. No va cifrado: guárdalo en
+  un sitio seguro.
+- **Borrar los datos personales de un cliente** (derecho de supresión): en la ficha del cliente,
+  «Borrar datos personales». El cliente queda como «Cliente suprimido» y se borran sus datos en
+  borradores, presupuestos y albaranes. Las facturas ya emitidas
   se conservan, porque la ley obliga a guardarlas durante un plazo: lo habitual son 4 años a
   efectos fiscales (Ley General Tributaria, art. 66) y 6 años si te aplica el Código de Comercio
-  (art. 30). Confírmalo con tu gestor.
+  (art. 30). Confírmalo con tu gestor. Las copias de seguridad antiguas y los PDF ya exportados
+  siguen teniendo los datos.
+
+Cuando esté disponible podrás además:
+
 - **Hacer copias de seguridad cifradas** con una contraseña que solo conoces tú.
 
 Si guardas datos de tus clientes, tú eres el responsable de esos datos. opendocx te ayuda a

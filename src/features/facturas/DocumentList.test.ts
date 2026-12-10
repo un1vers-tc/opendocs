@@ -60,6 +60,25 @@ describe("documents list", () => {
     expect(results.violations.map((v) => v.id)).toEqual([]);
   });
 
+  it("filters overdue invoices and marks them with text and an icon", async () => {
+    const paidLate = { ...overdue, id: "d2", display_number: "2026-002", payment_status: "pagada" as const };
+    const notDue = { ...overdue, id: "d3", display_number: "2026-003", due_date: "2999-01-01" };
+    const sentFilters: unknown[] = [];
+    mockIPC((command, args) => {
+      sentFilters.push((args as { filter: unknown }).filter);
+      return [overdue, paidLate, notDue];
+    });
+    render(DocumentList, { onopen: () => {}, overdueOnly: true });
+    await screen.findByRole("button", { name: "Factura 2026-001" });
+    expect(screen.queryByRole("button", { name: "Factura 2026-002" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Factura 2026-003" })).toBeNull();
+    expect((screen.getByLabelText(t.payment) as HTMLSelectElement).value).toBe("vencidas");
+    expect(sentFilters.at(-1)).toMatchObject({ payment: "pendiente" });
+    const cell = screen.getByRole("button", { name: "Factura 2026-001" }).closest("tr");
+    expect(cell?.textContent).toContain("⚠");
+    expect(cell?.textContent).toContain(es.facturas.states.vencida);
+  });
+
   it("describes states in words", () => {
     expect(documentState(overdue, "2026-03-01")).toBe("Emitida · Pendiente de cobro · Vencida");
     expect(documentState({ ...overdue, payment_status: "pagada" }, "2026-03-01")).toBe(

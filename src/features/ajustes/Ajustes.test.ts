@@ -62,6 +62,8 @@ function backend(issuer: Issuer | null = ISSUER): Calls {
         return { path: "D:\\Trabajo", chosen: true, google_drive: false };
       case "open_output_folder":
         return null;
+      case "export_all_data":
+        return "D:\\Trabajo\\opendocx-datos-2026-03-10";
       case "set_pin":
         return "ABCD-2345-EFGH";
       case "set_auto_lock":
@@ -199,5 +201,14 @@ describe("Ajustes", () => {
     expect(screen.getByRole("button", { name: t.resetFolder })).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: t.openFolder }));
     await waitFor(() => expect(sent(calls, "open_output_folder")).toBeTruthy());
+  });
+
+  it("exports all the data after warning that the files are not encrypted", async () => {
+    const calls = backend();
+    render(Ajustes);
+    expect(await screen.findByText(t.exportWarning)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: t.exportButton }));
+    await screen.findByText(t.exportDone.replace("{ruta}", "D:\\Trabajo\\opendocx-datos-2026-03-10"));
+    expect(sent(calls, "export_all_data")).toBeTruthy();
   });
 });
