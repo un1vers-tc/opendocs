@@ -37,6 +37,19 @@ export interface InvoiceSettings {
   footer_note: string;
 }
 
+export type DocFont = "sans" | "serif";
+export type LogoPosition = "left" | "right" | "center";
+
+/** Look of the PDF and .docx documents (Ajustes, synced). */
+export interface DocumentStyle {
+  /** `#rrggbb` */
+  accent: string;
+  font: DocFont;
+  logo_position: LogoPosition;
+}
+
+export const DEFAULT_STYLE: DocumentStyle = { accent: "#6d28d9", font: "sans", logo_position: "left" };
+
 export interface ClientInput {
   name: string;
   nif: string;

@@ -151,6 +151,48 @@ pub struct InvoiceSettings {
     pub footer_note: String,
 }
 
+/// Font family of printed documents (only the bundled Liberation families).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DocFont {
+    #[default]
+    Sans,
+    Serif,
+}
+
+/// Where the logo sits in the document header.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LogoPosition {
+    #[default]
+    Left,
+    Right,
+    Center,
+}
+
+/// Look of the PDF and .docx documents (synced setting).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DocumentStyle {
+    /// Colour of headings and rules, `#RRGGBB`.
+    pub accent: String,
+    pub font: DocFont,
+    pub logo_position: LogoPosition,
+}
+
+/// Default accent: the purple of the app (`--primary` in theme.css).
+pub const DEFAULT_ACCENT: &str = "#6d28d9";
+
+impl Default for DocumentStyle {
+    fn default() -> Self {
+        DocumentStyle {
+            accent: DEFAULT_ACCENT.to_owned(),
+            font: DocFont::Sans,
+            logo_position: LogoPosition::Left,
+        }
+    }
+}
+
 /// Name and series tag of each device of the installation (synced).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeviceEntry {

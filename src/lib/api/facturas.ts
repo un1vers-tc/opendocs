@@ -10,6 +10,7 @@ import type {
   DocumentFilter,
   DocumentInput,
   DocumentSummary,
+  DocumentStyle,
   ErasureReport,
   InvoiceSettings,
   Issuer,
@@ -63,6 +64,8 @@ export const rectifyDocument = (id: string, reason: string) =>
   call<Document>("rectify_document", { id, reason });
 
 /** Saves the document as PDF in the output folder; returns the file path. */
+export const getStyle = () => call<DocumentStyle>("get_style");
+export const saveStyle = (style: DocumentStyle) => call<DocumentStyle>("save_style", { style });
 export const exportPdf = (id: string) => call<string>("export_pdf", { id });
 /** Saves a .docx built in the UI; bytes travel as a plain number array. */
 export const exportDocx = (id: string, bytes: Uint8Array) =>

@@ -3,7 +3,9 @@
 
 use crate::db::{new_id, WriteTx};
 use crate::error::{Error, Result};
-use crate::model::{DeviceEntry, DeviceRegistry, InvoiceSettings, Issuer, TaxSettings};
+use crate::model::{
+    DeviceEntry, DeviceRegistry, DocumentStyle, InvoiceSettings, Issuer, TaxSettings,
+};
 use crate::money::MAX_RATE_BP;
 use crate::validate::{validate_iban, validate_tax_id};
 use rusqlite::{Connection, OptionalExtension};
@@ -12,6 +14,7 @@ use serde::{de::DeserializeOwned, Serialize};
 pub const KEY_ISSUER: &str = "issuer";
 pub const KEY_TAX: &str = "tax";
 pub const KEY_INVOICE: &str = "invoice";
+pub const KEY_STYLE: &str = "style";
 pub const KEY_INSTALLATION: &str = "installation_id";
 pub const KEY_DEVICES: &str = "device_registry";
 
@@ -178,6 +181,53 @@ pub fn set_invoice(tx: &WriteTx<'_>, input: &InvoiceSettings) -> Result<InvoiceS
     Ok(invoice)
 }
 
+/// Contrast ratio (WCAG 2.x) of a `#RRGGBB` colour against white, or `None`
+/// if the text is not exactly that format.
+pub fn contrast_on_white(hex: &str) -> Option<f64> {
+    let digits = hex.strip_prefix('#')?;
+    if digits.len() != 6 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let channel = |i: usize| {
+        let v = f64::from(u8::from_str_radix(&digits[i..i + 2], 16).ok()?) / 255.0;
+        Some(if v <= 0.03928 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        })
+    };
+    let luminance = 0.2126 * channel(0)? + 0.7152 * channel(2)? + 0.0722 * channel(4)?;
+    Some(1.05 / (luminance + 0.05))
+}
+
+pub fn style(conn: &Connection) -> Result<DocumentStyle> {
+    Ok(get(conn, KEY_STYLE)?.unwrap_or_default())
+}
+
+/// Validates and saves the document look. The accent is used as text colour
+/// on white paper, so it must reach 4.5:1 contrast (WCAG AA).
+pub fn set_style(tx: &WriteTx<'_>, input: &DocumentStyle) -> Result<DocumentStyle> {
+    let accent = input.accent.trim().to_ascii_lowercase();
+    let Some(ratio) = contrast_on_white(&accent) else {
+        return Err(Error::Invalid {
+            field: "accent",
+            code: "format",
+        });
+    };
+    if ratio < 4.5 {
+        return Err(Error::Invalid {
+            field: "accent",
+            code: "low_contrast",
+        });
+    }
+    let style = DocumentStyle {
+        accent,
+        ..input.clone()
+    };
+    set(tx, KEY_STYLE, &style)?;
+    Ok(style)
+}
+
 pub fn installation_id(conn: &Connection) -> Result<Option<String>> {
     get(conn, KEY_INSTALLATION)
 }
@@ -264,6 +314,42 @@ mod tests {
             ..valid_issuer()
         };
         assert!(db.write(|tx| set_issuer(tx, &bad_mail)).is_err());
+    }
+
+    #[test]
+    fn style_is_validated() {
+        use crate::model::{DocFont, LogoPosition, DEFAULT_ACCENT};
+        let mut db = Db::open_in_memory().unwrap();
+        assert_eq!(style(db.conn()).unwrap().accent, DEFAULT_ACCENT);
+        assert!(contrast_on_white(DEFAULT_ACCENT).unwrap() >= 4.5);
+
+        let good = DocumentStyle {
+            accent: " #1D4ED8 ".into(),
+            font: DocFont::Serif,
+            logo_position: LogoPosition::Right,
+        };
+        let saved = db.write(|tx| set_style(tx, &good)).unwrap();
+        assert_eq!(saved.accent, "#1d4ed8");
+        assert_eq!(style(db.conn()).unwrap(), saved);
+
+        for (accent, expected) in [
+            ("#ffff00", "low_contrast"),
+            ("#777777", "low_contrast"),
+            ("rojo", "format"),
+            ("#12345", "format"),
+            ("#gggggg", "format"),
+        ] {
+            let bad = DocumentStyle {
+                accent: accent.into(),
+                ..good.clone()
+            };
+            match db.write(|tx| set_style(tx, &bad)).unwrap_err() {
+                Error::Invalid { field, code } => assert_eq!((field, code), ("accent", expected)),
+                other => panic!("unexpected {other:?}"),
+            }
+        }
+        // Black is the extreme valid case.
+        assert!(contrast_on_white("#000000").unwrap() > 20.0);
     }
 
     #[test]
