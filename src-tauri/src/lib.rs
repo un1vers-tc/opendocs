@@ -3,6 +3,7 @@
 mod commands;
 mod files;
 mod lock;
+mod templates;
 
 use commands::AppState;
 use opendocx_core::db::Db;
@@ -76,6 +77,11 @@ pub fn run() {
             files::open_output_folder,
             files::store_logo,
             files::read_blob,
+            templates::list_templates,
+            templates::import_template,
+            templates::set_default_template,
+            templates::delete_template,
+            templates::export_dotx,
             lock::lock_status,
             lock::unlock,
             lock::recover_pin,

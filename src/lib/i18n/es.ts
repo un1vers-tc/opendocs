@@ -430,6 +430,8 @@ export const es = {
       already_issued: "Este documento ya está emitido.",
       number_format: "Revisa {campo}: escribe solo números, por ejemplo 15,50.",
       too_many_decimals: "Revisa {campo}: tiene demasiados decimales.",
+      too_long: "{campo} es demasiado largo.",
+      too_big: "{campo} es demasiado grande (máximo 20 MB).",
     },
     /** Clearer wording for some field + reason pairs. */
     specific: {
@@ -446,6 +448,8 @@ export const es = {
       "rectification_reason.required": "Escribe el motivo de la corrección.",
       "irpf_options.required": "Elige al menos una retención de IRPF.",
       "payment_terms_days.format": "Escribe un número de días entre 0 y 365.",
+      "template_file.format":
+        "Este archivo no es un documento de Word. Ábrelo en Word o LibreOffice y guárdalo como «Documento de Word (.docx)».",
     },
     fields: {
       pin: "el PIN",
@@ -484,6 +488,8 @@ export const es = {
       device_name: "el nombre del dispositivo",
       quantity: "la cantidad",
       unit: "la unidad",
+      template_name: "el nombre de la plantilla",
+      template_file: "el archivo de la plantilla",
     },
   },
 } as const;
