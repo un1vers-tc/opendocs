@@ -26,7 +26,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "category": "Office",
+    "category": "Productivity",
     "license": "GPL-3.0-or-later",
     "copyright": "© 2026 autores de opendocx. GPL-3.0-or-later.",
     "resources": {
