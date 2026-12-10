@@ -2,6 +2,7 @@
 //! report (phase 2). See docs/PLAN.md §1 and §8.
 
 pub mod pdf;
+pub mod xlsx;
 
 /// Language tag written into every exported document (WCAG 3.1.1).
 pub const DOCUMENT_LANG: &str = "es-ES";
