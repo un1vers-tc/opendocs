@@ -15,6 +15,7 @@ pub mod lock;
 pub mod model;
 pub mod money;
 pub mod numbering;
+pub mod privacy;
 pub mod settings;
 pub mod validate;
 

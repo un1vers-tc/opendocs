@@ -649,6 +649,16 @@ pub fn set_payment(
         (PaymentStatus::Pendiente, _) => None,
         (PaymentStatus::Pagada, Some(date)) => {
             dates::validate("paid_at", date)?;
+            if doc
+                .issue_date
+                .as_deref()
+                .is_some_and(|issued| date < issued)
+            {
+                return Err(Error::Invalid {
+                    field: "paid_at",
+                    code: "before_issue_date",
+                });
+            }
             Some(date.to_owned())
         }
         (PaymentStatus::Pagada, None) => None,
