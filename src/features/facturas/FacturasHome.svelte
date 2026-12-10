@@ -10,25 +10,37 @@
   import { onMount } from "svelte";
   import { listDocuments } from "../../lib/api/facturas";
   import type { DocKind, DocumentSummary } from "../../lib/api/types";
+  import { todayIso } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
   import DocumentTable from "./DocumentTable.svelte";
+  import { isOverdue } from "./labels";
 
   interface Props {
     oncreate: (kind: DocKind) => void;
     onopen: (id: string) => void;
     onnavigate: (target: HomeTarget) => void;
+    /** Open the list filtered to unpaid invoices past their due date. */
+    onoverdue?: () => void;
   }
 
-  let { oncreate, onopen, onnavigate }: Props = $props();
+  let { oncreate, onopen, onnavigate, onoverdue }: Props = $props();
   const f = es.facturas;
   const RECENT = 5;
   let recent = $state<DocumentSummary[]>([]);
+  let overdue = $state(0);
 
   onMount(async () => {
     try {
       recent = (await listDocuments()).slice(0, RECENT);
     } catch {
       recent = []; // Outside the installed app: nothing to list.
+    }
+    try {
+      const pending = await listDocuments({ kind: "factura", status: "emitida", payment: "pendiente" });
+      const today = todayIso();
+      overdue = pending.filter((doc) => isOverdue(doc, today)).length;
+    } catch {
+      overdue = 0;
     }
   });
 </script>
@@ -63,6 +75,15 @@
     </li>
   </ul>
 
+  {#if overdue > 0}
+    <p>
+      <button type="button" class="btn overdue" onclick={() => onoverdue?.()}>
+        <span aria-hidden="true">⚠</span>
+        {overdue === 1 ? f.homeOverdueOne : f.homeOverdue.replace("{n}", String(overdue))}
+      </button>
+    </p>
+  {/if}
+
   <p class="muted">{f.intro}</p>
 
   <h3>{f.recent}</h3>
@@ -85,6 +106,13 @@
     margin: 0 0 var(--space-4);
     padding: 0;
     list-style: none;
+  }
+  .overdue {
+    min-height: 3.5rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--warn);
+    border-color: var(--warn);
   }
   .actions .btn {
     min-height: 3.5rem;

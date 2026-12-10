@@ -50,6 +50,11 @@ export interface ClientInput {
   notes: string;
 }
 
+export interface ErasureReport {
+  documents_cleared: number;
+  invoices_kept: number;
+}
+
 export interface Client extends ClientInput {
   id: string;
   erased_at: number | null;

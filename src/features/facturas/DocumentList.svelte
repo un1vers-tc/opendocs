@@ -1,5 +1,6 @@
 <!-- Every document, with filters by kind, state and payment, and a warning for unpaid overdue invoices. -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { errorMessage } from "../../lib/api/errors";
   import { listDocuments } from "../../lib/api/facturas";
   import type { DocKind, DocStatus, DocumentSummary, PaymentStatus } from "../../lib/api/types";
@@ -9,14 +10,16 @@
   import DocumentTable from "./DocumentTable.svelte";
   import { isOverdue } from "./labels";
 
-  let { onopen }: { onopen: (id: string) => void } = $props();
+  let { onopen, overdueOnly = false }: { onopen: (id: string) => void; overdueOnly?: boolean } =
+    $props();
   const f = es.facturas;
   const t = f.filters;
   const KINDS: DocKind[] = ["factura", "rectificativa", "presupuesto", "albaran"];
 
   let kind = $state<DocKind | "">("");
   let status = $state<DocStatus | "">("");
-  let payment = $state<PaymentStatus | "">("");
+  // "vencidas" asks for pending invoices and keeps those past their due date.
+  let payment = $state<PaymentStatus | "vencidas" | "">(untrack(() => (overdueOnly ? "vencidas" : "")));
   let includeArchived = $state(false);
   let rows = $state<DocumentSummary[]>([]);
   let loaded = $state(false);
@@ -25,7 +28,7 @@
     const filter = {
       kind: kind || null,
       status: status || null,
-      payment: payment || null,
+      payment: payment === "vencidas" ? "pendiente" : payment || null,
       include_archived: includeArchived,
     };
     listDocuments(filter)
@@ -37,8 +40,9 @@
   });
 
   const today = todayIso();
-  const overdue = $derived(rows.filter((doc) => isOverdue(doc, today)).length);
-  const count = $derived(rows.length === 1 ? t.one : t.count.replace("{n}", String(rows.length)));
+  const shown = $derived(payment === "vencidas" ? rows.filter((doc) => isOverdue(doc, today)) : rows);
+  const overdue = $derived(shown.filter((doc) => isOverdue(doc, today)).length);
+  const count = $derived(shown.length === 1 ? t.one : t.count.replace("{n}", String(shown.length)));
 </script>
 
 <h2 tabindex="-1">{f.allDocuments}</h2>
@@ -65,6 +69,7 @@
     <select class="control" bind:value={payment}>
       <option value="">{t.allPayments}</option>
       <option value="pendiente">{t.pending}</option>
+      <option value="vencidas">{t.overdueOnly}</option>
       <option value="pagada">{t.paid}</option>
     </select>
   </label>
@@ -83,7 +88,7 @@
 
 <p class="muted" role="status">{loaded ? count : ""}</p>
 
-<DocumentTable caption={f.allDocuments} hideCaption {rows} {onopen} empty={t.none} />
+<DocumentTable caption={f.allDocuments} hideCaption rows={shown} {onopen} empty={t.none} />
 
 <style>
   .filters {

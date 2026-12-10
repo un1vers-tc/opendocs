@@ -5,6 +5,7 @@
   import IssuerSettings from "./IssuerSettings.svelte";
   import LockSettings from "./LockSettings.svelte";
   import OutputFolderSettings from "./OutputFolderSettings.svelte";
+  import PrivacySettings from "./PrivacySettings.svelte";
   import TaxSettingsForm from "./TaxSettingsForm.svelte";
   import TextSizePicker from "./TextSizePicker.svelte";
 
@@ -46,6 +47,7 @@
         <li>{item}</li>
       {/each}
     </ul>
+    <PrivacySettings />
   </div>
 
   <div class="card">

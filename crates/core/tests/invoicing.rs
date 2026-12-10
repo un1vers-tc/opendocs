@@ -608,3 +608,83 @@ fn an_invoice_keeps_the_client_data_it_was_issued_with() {
     let next = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
     assert_eq!(next.client.unwrap().address, "Plaza Nueva 3");
 }
+
+#[test]
+fn payment_date_cannot_be_before_the_issue_date() {
+    let (mut db, client) = setup();
+    let invoice = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+    let early = db.write(|tx| {
+        documents::set_payment(tx, &invoice.id, PaymentStatus::Pagada, Some("2026-03-09"))
+    });
+    assert_eq!(invalid(early), ("paid_at", "before_issue_date"));
+    let same_day = db
+        .write(|tx| documents::set_payment(tx, &invoice.id, PaymentStatus::Pagada, Some(TODAY)))
+        .unwrap();
+    assert_eq!(same_day.paid_at.as_deref(), Some(TODAY));
+}
+
+#[test]
+fn erasing_a_client_keeps_issued_invoices_and_clears_the_rest() {
+    let (mut db, client) = setup();
+    let invoice = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+    let quote = issued(&mut db, DocKind::Presupuesto, &input(&client), TODAY);
+    let draft_doc = draft(&mut db, DocKind::Factura, &input(&client));
+    assert!(draft_doc.client.is_some());
+
+    let report = db
+        .write(|tx| opendocx_core::privacy::erase_client(tx, &client))
+        .unwrap();
+    assert_eq!((report.documents_cleared, report.invoices_kept), (2, 1));
+
+    // The client row is anonymised and hidden.
+    let row = clients::get_client(db.conn(), &client).unwrap();
+    assert_eq!(row.data.name, "Cliente suprimido");
+    assert!(row.data.nif.is_empty() && row.data.address.is_empty() && row.data.email.is_empty());
+    assert!(row.erased_at.is_some());
+    assert!(clients::list_clients(db.conn()).unwrap().is_empty());
+    let saved = db.write(|tx| clients::save_client(tx, Some(&client), &row.data));
+    assert!(matches!(saved, Err(Error::Rule("client_erased"))));
+
+    // The issued invoice is untouched, snapshot included.
+    assert_eq!(documents::get(db.conn(), &invoice.id).unwrap(), invoice);
+    // Quote and draft lose the client's data.
+    for id in [&quote.id, &draft_doc.id] {
+        let doc = documents::get(db.conn(), id).unwrap();
+        assert!(doc.client.is_none() && doc.client_id.is_none(), "{id}");
+    }
+    let audited: String = db
+        .conn()
+        .query_row(
+            "SELECT details_json FROM audit_log WHERE action = 'client_erased'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(!audited.contains("Reformas"));
+
+    // Erasing again does nothing; an unknown client is an error.
+    let again = db
+        .write(|tx| opendocx_core::privacy::erase_client(tx, &client))
+        .unwrap();
+    assert_eq!((again.documents_cleared, again.invoices_kept), (0, 1));
+    let unknown = db.write(|tx| opendocx_core::privacy::erase_client(tx, "nope"));
+    assert!(matches!(unknown, Err(Error::NotFound(_))));
+}
+
+#[test]
+fn export_writes_all_data_as_json() {
+    let (mut db, client) = setup();
+    let invoice = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+    let dir = std::env::temp_dir().join(format!("opendocx-export-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    opendocx_core::privacy::export_all(db.conn(), &dir.join("blobs-none"), &dir.join("out"))
+        .unwrap();
+    let data: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("out/data.json")).unwrap()).unwrap();
+    assert_eq!(data["issuer"]["legal_name"], "Pladur Inventado");
+    assert_eq!(data["clients"][0]["name"], "Reformas Ejemplo SL");
+    assert_eq!(data["documents"][0]["display_number"], number(&invoice));
+    assert!(data["tax"].is_object() && data["invoice"].is_object());
+    assert!(data["catalogue"].as_array().unwrap().is_empty());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

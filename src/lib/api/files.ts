@@ -15,6 +15,9 @@ export const chooseOutputFolder = () => call<OutputFolder | null>("choose_output
 export const resetOutputFolder = () => call<OutputFolder>("reset_output_folder");
 export const openOutputFolder = () => call<void>("open_output_folder");
 
+/** Writes every piece of data into a new folder of the output folder; returns its path. */
+export const exportAllData = () => call<string>("export_all_data");
+
 /** Stores the logo (PNG bytes) and returns its hash for `Issuer.logo_blob`. */
 export const storeLogo = (bytes: Uint8Array) => call<string>("store_logo", { bytes: Array.from(bytes) });
 /** Bytes of a stored file (the logo). */

@@ -171,8 +171,20 @@ describe("document screen", () => {
     const opened: string[] = [];
     render(DocumentScreen, { id: "doc-1", onclose: () => {}, onopen: (id: string) => opened.push(id) });
     await fireEvent.click(await screen.findByRole("button", { name: f.view.markPaid }));
+    const date = screen.getByLabelText(new RegExp(f.view.payDate)) as HTMLInputElement;
+    expect(date.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // A date before the invoice date is refused inline, nothing is sent.
+    await fireEvent.input(date, { target: { value: "2000-01-01" } });
+    await fireEvent.click(screen.getByRole("button", { name: f.view.payConfirm }));
+    await screen.findByText(es.errors.reasons.before_issue_date.replace("{campo}", es.errors.fields.paid_at).replace(/^./, (c) => c.toUpperCase()));
+    expect(calls.map(([c]) => c)).not.toContain("set_payment");
+    await fireEvent.input(date, { target: { value: "2099-01-01" } });
+    await fireEvent.click(screen.getByRole("button", { name: f.view.payConfirm }));
     await screen.findByRole("button", { name: f.view.markPending });
-    expect(calls.find(([c]) => c === "set_payment")?.[1]).toMatchObject({ status: "pagada" });
+    expect(calls.find(([c]) => c === "set_payment")?.[1]).toMatchObject({
+      status: "pagada",
+      paidAt: "2099-01-01",
+    });
 
     await fireEvent.click(screen.getByRole("button", { name: f.view.rectify }));
     await fireEvent.click(screen.getByRole("button", { name: f.view.rectifyCreate }));

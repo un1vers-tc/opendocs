@@ -184,4 +184,21 @@ describe("home screen", () => {
       expect(document.activeElement).toBe(screen.getByRole("heading", { name: es.facturas.title })),
     );
   });
+
+  it("shows how many invoices are overdue and opens them filtered", async () => {
+    installed();
+    mockIPC((command) => {
+      if (command === "setup_status")
+        return { installed: true, has_issuer: true, holds_numbering: true, device_id: "d1" };
+      if (command === "list_documents") return [{ ...summary, due_date: "2026-03-20" }];
+      throw { code: "unknown" };
+    });
+    render(Facturas);
+    await fireEvent.click(await screen.findByRole("button", { name: /1 factura vencida/ }));
+    await waitFor(() =>
+      expect((screen.getByLabelText(es.facturas.filters.payment) as HTMLSelectElement).value).toBe(
+        "vencidas",
+      ),
+    );
+  });
 });

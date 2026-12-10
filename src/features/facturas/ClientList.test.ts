@@ -49,6 +49,9 @@ function backend(): Calls {
       case "delete_client":
         clients = clients.filter((c) => c.id !== args.id);
         return null;
+      case "erase_client":
+        clients = clients.filter((c) => c.id !== args.id);
+        return { documents_cleared: 1, invoices_kept: 2 };
       default:
         throw { code: "unknown" };
     }
@@ -125,5 +128,25 @@ describe("clients screen", () => {
     await fireEvent.click(screen.getByRole("button", { name: t.confirmYes }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Ana Inventada" })).toBeNull());
     expect(calls).toContainEqual(["delete_client", { id: "c2" }]);
+  });
+
+  it("erases the personal data only after the retention warning", async () => {
+    const calls = backend();
+    render(ClientList);
+    await fireEvent.click(await screen.findByRole("button", { name: "Ana Inventada" }));
+    await fireEvent.click(screen.getByRole("button", { name: t.erase }));
+    const warning = screen.getByRole("alert").textContent ?? "";
+    expect(warning).toContain("4 años");
+    expect(warning).toContain("6 años");
+    expect(warning).toContain("gestor");
+    expect(warning).toContain("copias de seguridad");
+    expect(calls.map(([c]) => c)).not.toContain("erase_client");
+    // Declining keeps everything.
+    await fireEvent.click(screen.getByRole("button", { name: t.confirmNo }));
+    expect(calls.map(([c]) => c)).not.toContain("erase_client");
+    await fireEvent.click(screen.getByRole("button", { name: t.erase }));
+    await fireEvent.click(screen.getByRole("button", { name: t.eraseYes }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Ana Inventada" })).toBeNull());
+    expect(calls).toContainEqual(["erase_client", { id: "c2" }]);
   });
 });

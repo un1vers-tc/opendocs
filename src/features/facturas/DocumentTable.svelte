@@ -1,11 +1,11 @@
 <!-- Table of documents; the first cell of each row opens the document. -->
 <script lang="ts">
   import type { DocumentSummary } from "../../lib/api/types";
-  import { displayDate } from "../../lib/dates";
+  import { displayDate, todayIso } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
   import { formatEuros } from "../../lib/money";
   import Table, { type Column } from "../../lib/ui/Table.svelte";
-  import { documentName, documentState } from "./labels";
+  import { documentName, documentState, isOverdue } from "./labels";
 
   interface Props {
     caption: string;
@@ -18,6 +18,7 @@
 
   let { caption, rows, onopen, empty, hideCaption = false }: Props = $props();
   const c = es.facturas.columns;
+  const today = todayIso();
   const columns: Column[] = [
     { key: "number", label: c.number },
     { key: "date", label: c.date },
@@ -40,8 +41,16 @@
     {:else if column.key === "total"}
       {formatEuros(doc.total_cents)}
     {:else}
-      {documentState(doc)}
+      {#if isOverdue(doc, today)}<span class="overdue" aria-hidden="true">⚠</span>{/if}
+      {documentState(doc, today)}
     {/if}
   {/snippet}
 </Table>
 
+
+<style>
+  .overdue {
+    font-weight: 700;
+    color: var(--warn);
+  }
+</style>
