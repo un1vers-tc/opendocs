@@ -1,225 +1,358 @@
 # opendocx — PLAN
 
-Architecture plan for docs/SPEC.md. UI strings are Spanish (Spain); code, comments and commits are English. Licence: **GPL-3.0-or-later**.
-opendocx makes templates and documents that the user reviews and issues. It is not certified invoicing software (no Verifactu, nothing is sent to AEAT).
+Script for all remaining work. Requirements: `docs/SPEC.md` · state: `docs/PROGRESO.md` · full checklist: `docs/COMPLIANCE.md`. UI strings are Spanish (Spain); code, comments and commits are English. Licence: **GPL-3.0-or-later**.
+opendocx produces templates and documents that the user reviews and issues. It is not certified invoicing software and sends nothing to AEAT. Every legal point below is the safest design we found; **the user's gestor confirms it**.
+Tags: `(done)` built · `[CI]` verifiable only in GitHub Actions · `[user]` verified by the user on a real device (the dev container has no Android SDK, no Windows, no GitHub access).
 
-## 1. Stack decisions
+## 0. Changes from the previous plan
+1. Licence gate is one script, `scripts/licenses.mjs`, instead of cargo-deny + cargo-about + an npm checker: one tool, one allowlist (already decided in PROGRESO).
+2. Numbering: one lease ("talonario") for all fiscal series instead of one per series and year; a forced recovery opens a **new series** instead of reusing numbers. The old recovery could create real duplicates and an unresolvable clash between two immutable invoices.
+3. Quotes and delivery notes use per-device counters and need no lease, so the phone is useful offline on site.
+4. Data model: lines embedded as `documents.lines_json` (a document is one row: atomic sync, one trigger); `series` table, `rectified_by_id` and the *sustitución* type removed.
+5. Backup file uses the published **age** format instead of a hand-built Argon2id + XChaCha20 container: less custom construction, and it decrypts with the standard `age` tool.
+6. Discovery: UDP broadcast probe + address QR instead of mDNS (mDNS needs an Android multicast lock, i.e. extra Kotlin).
+7. `crates/sync` uses `std::net` threads, no tokio; sessions send a device-id prelude so the server can pick the peer's key.
+8. No OS keyring: secrets live in a local-only table. The DB is plaintext anyway, and the keyring adds a D-Bus build risk on Linux.
+9. Word-template import ships in two steps: pre-tagged .docx first (low risk), click-to-map UI second.
+10. Added what was missing: GDPR export/erase tasks, Android Auto Backup off, listener closed when nothing is paired, joining rules for two initialised devices, questions for the gestor. Removed: in-app purge of old invoices (SPEC: never deleted).
 
-| Area | Choice | Why (one line) |
+## 1. Architecture and stack decisions
+
+| Area | Decision | Reason (one line) |
 |---|---|---|
-| Shell | Tauri v2 (Rust stable 1.97, MSRV 1.80) | One codebase builds Android APK, Windows NSIS .exe and Linux .deb/AppImage with a small binary. |
-| Frontend | Svelte 5 (runes) + Vite 6 + TypeScript strict | Small runtime, little boilerplate, easy to read for a student, works well in Android WebView. |
-| Logic location | Business rules in Rust (`crates/core`); TS only for UI and live preview | One place for numbering, immutability and money rules; `cargo test` covers them without a UI. |
-| Storage | **SQLite via `rusqlite` (bundled)**, opened only from Rust commands. Not tauri-plugin-sql, not JSON files | Transactions make numbering atomic, triggers enforce immutability, and a `local_seq` column gives cheap change detection for sync. Works on Android. JSON files cannot do atomic counters or partial merges. |
-| DB location | OS app-data dir (`app_data_dir()`), `opendocx.sqlite3`, WAL mode | Outside the repo. On Android it is in the app sandbox. |
-| At-rest protection | App lock (PIN as Argon2id hash, or biometric on Android); backups and sync always encrypted; DB file relies on OS/app sandbox | SQLCipher would add OpenSSL/NDK build pain. Can be added later behind a feature flag. |
-| Money | `i64` integer **cents**; quantities `i64` **milli-units** (3 dp); rates in **basis points** (2100 = 21 %) | No floats anywhere in stored or computed amounts. |
-| Rounding | Half away from zero (commercial rounding), symmetric for negatives | Matches usual Spanish practice and Excel `REDONDEAR`. Rectificativas round the same way. |
-| Formulas | line = round(qty_milli × price_cents / 1000); base = Σ line; IVA = round(base × iva_bp / 10000); IRPF = round(base × irpf_bp / 10000); total = base + IVA − IRPF | Tax is computed once on the base (one rate per invoice), so there is no per-line drift. All values are shown to 2 dp. |
-| TS mirror | `src/lib/money.ts` uses the same algorithm with `Number` (guard ≤ 2^53) | Shared JSON test vectors `tests/fixtures/money.json` run in both Vitest and cargo test. |
-| PDF | **Typst** compiler embedded in Rust (`typst` + `typst-pdf` 0.14) | Pure Rust, so it runs the same on Android and desktop (Android WebView has no `print()`). Output is tagged PDF by default, with PDF/UA-1 when the template validates. |
-| Sync transport | Raw TCP + **Noise protocol** (`snow`), PC is the server | Standard published protocol and library. Gives mutual authentication with the pairing PSK and needs no TLS certificates. |
-| Discovery | Last known IP:port, then mDNS (`mdns-sd`), then manual IP entry | Works on home Wi-Fi without any cloud service. |
+| Shell | Tauri v2 (Rust 1.97) | One codebase builds the APK, the NSIS .exe and .deb/AppImage with a small binary. |
+| Frontend | Svelte 5 (runes) + Vite + TypeScript strict, no SvelteKit, no router library (state-based views) | Small runtime, little boilerplate, readable for a student, fine in Android WebView. |
+| Logic | Business rules in Rust (`crates/core`); TS only for UI and live preview | Numbering, immutability and money live in one place and are covered by `cargo test`. |
+| Storage | SQLite via `rusqlite` (bundled), WAL, `foreign_keys=ON`, opened only from Rust | Transactions make numbering atomic; triggers enforce immutability; works on Android. |
+| DB location | `app_data_dir()/opendocx.sqlite3`; `VACUUM INTO` snapshot before each migration (keep 3) | Outside the repo; a failed migration never loses invoices. |
+| At rest | DB plaintext inside the OS profile / Android sandbox; sync and backups always encrypted; optional PIN (UI lock, Argon2id hash); Android Auto Backup disabled | SQLCipher adds OpenSSL/NDK build pain; documented honestly in PRIVACIDAD.md. |
+| Secrets | Local `secrets` table (device private key, per-peer PSK, AI key); never synced, exported or backed up | Same protection level as the DB; no extra dependency. |
+| Money | `i64` cents; quantities `i64` milli-units (3 dp); rates in basis points (2100 = 21 %) | No floats in stored or computed amounts. |
+| Rounding | Half away from zero, symmetric for negatives | Usual commercial rounding (Excel `REDONDEAR`); rectificativas round the same way. |
+| Formulas | line = round(qty_milli × price_cents / 1000); base = Σ lines; IVA = round(base × iva_bp / 10000); IRPF = round(base × irpf_bp / 10000); total = base + IVA − IRPF | One rate per invoice, tax computed once on the base: no per-line drift. |
+| TS mirror | `src/lib/money.ts`, same algorithm (guard ≤ 2^53) | `tests/fixtures/money.json` runs in both Vitest and cargo test. |
+| PDF | Typst embedded in Rust; document data passed as a JSON input, never interpolated into markup | Pure Rust (Android has no `print()`); tagged PDF; user text cannot inject Typst code. |
+| DOCX | Built in the WebView with `docx` (npm), saved through a Rust command | One generator serves both tabs and runs on Android. |
+| Sync | TCP (`std::net`, one session at a time) + Noise (`snow`); desktop is the server, phone the client | Published protocol and library, mutual authentication, no certificates, no async runtime to debug. |
+| Discovery | Last known addresses → UDP broadcast probe (unicast reply) → re-scan an address QR / paste | No cloud, no multicast lock, nobody types an IP. |
+| Backup | ZIP encrypted with **age** (passphrase mode) | Published format; no custom header, nonce or AAD handling. |
+| Numbering | Single transferable lease for fiscal series; per-device counters for quotes/delivery notes (§5) | Exactly one writer per counter: duplicates are impossible by construction. |
+| Network policy | CSP `default-src 'self'`, no remote assets; sockets only in `crates/sync` and the opt-in AI command; minimal Tauri capabilities | Privacy by default is enforced, not just promised. |
+| Releases | Fixed `identifier` `es.opendocx.app` and `productName` (they also name `app_data_dir`); APK always signed with the same user-owned release keystore (`apksigner` after the build, so `gen/android` stays untouched); strictly increasing `version` → Android `versionCode`; NSIS and .deb upgrade in place; no updater plugin | Each release installs over the previous one and keeps its data; no network beyond LAN sync and opt-in AI. |
+| Formats | One `es.ts`; `Intl` es-ES with `useGrouping:"always"` (`1.234,56 €`), dates dd/mm/aaaa; inputs accept `,` and `.` | Spanish conventions; no parsing surprises. |
 
-## 2. Libraries (all GPL-3.0-compatible; checked in CI with cargo-deny and an npm licence checker)
+## 2. Libraries (all GPL-3.0-compatible; gate: `pnpm licenses:check`)
 
 | Purpose | Package | Licence |
 |---|---|---|
-| App shell / plugins | tauri 2, @tauri-apps/api, tauri-plugin-dialog, -fs, -opener, -os | MIT/Apache-2.0 |
-| QR scan (Android) | tauri-plugin-barcode-scanner (official) | MIT/Apache-2.0 |
-| Biometric lock (Android) | tauri-plugin-biometric (official) | MIT/Apache-2.0 |
-| Share sheet (Android) | In-repo Kotlin plugin `plugins/share` (ACTION_SEND + FileProvider) | GPL-3.0 (ours) |
-| UI framework | svelte 5, vite, typescript, svelte-check | MIT / MIT / Apache-2.0 |
-| Icons | lucide-svelte | ISC |
+| App shell, dialogs, files, open folder | tauri 2, @tauri-apps/api, tauri-plugin-dialog, -fs, -opener | MIT OR Apache-2.0 |
+| QR scan / optional biometric unlock (Android) | tauri-plugin-barcode-scanner, tauri-plugin-biometric (official) | MIT OR Apache-2.0 |
+| Share sheet (Android) | in-repo Kotlin plugin `plugins/share` (ACTION_SEND + FileProvider) | GPL-3.0-or-later (ours) |
+| UI | svelte 5, vite, typescript, svelte-check, @lucide/svelte (icons) | MIT / MIT / Apache-2.0 / MIT / ISC |
 | SQLite | rusqlite (`bundled`), rusqlite_migration | MIT / Apache-2.0 |
-| IDs / time | uuid (v7), time | MIT/Apache-2.0 |
-| docx/dotx export | `docx` (npm). dotx = same package + content-type rewrite with JSZip | MIT; JSZip MIT/GPL-3 dual |
-| Fill imported template | docxtemplater (open-source core) + pizzip | MIT; pizzip MIT/GPL-3 dual |
-| docx preview / mapping UI | docx-preview | Apache-2.0 |
-| docx → editor (Tab 2) | mammoth | BSD-2-Clause |
-| Markdown open | markdown-it | MIT |
-| HTML sanitise | DOMPurify | MPL-2.0 OR Apache-2.0 |
-| PDF | typst, typst-pdf, typst-assets (via `typst-as-lib` wrapper) | Apache-2.0 (wrapper MIT) |
-| Optional docx→PDF (desktop) | System LibreOffice `soffice --headless` if installed (not bundled) | MPL-2.0 (external process) |
-| xlsx export | rust_xlsxwriter | MIT/Apache-2.0 |
-| xlsx/CSV import | calamine, csv | MIT / MIT/Unlicense |
-| Spreadsheet formulas | HyperFormula with `esES` language pack (SUMA, PROMEDIO) | GPL-3.0 (dual licence; we use GPL) |
-| QR generation | qrcode (Rust) → SVG | MIT/Apache-2.0 |
-| Sync handshake/channel | snow (Noise XXpsk3 / KKpsk2, X25519, ChaChaPoly, BLAKE2s) | Apache-2.0/MIT |
-| KDF / AEAD / hash | argon2, hkdf, sha2, chacha20poly1305 (RustCrypto), rand/getrandom, zeroize | MIT/Apache-2.0 |
-| Async / net | tokio, mdns-sd, serde, serde_json | MIT / Apache-2.0/MIT |
-| Backup container | zip | MIT |
+| IDs, time, JSON | uuid (v7), time, serde, serde_json | MIT OR Apache-2.0 |
+| PDF | typst, typst-pdf, typst-assets (wrapper `typst-as-lib`, or our own `World` impl if it lags) | Apache-2.0 (wrapper MIT) |
+| docx / dotx export | `docx` (npm); dotx = same bytes + content-type rewrite | MIT |
+| Fill imported template | docxtemplater (open-source core) + pizzip (also used for the dotx rewrite) | MIT; MIT OR GPL-3.0 |
+| docx preview for mapping | docx-preview | Apache-2.0 |
+| docx → editor, Markdown, sanitise | mammoth, markdown-it, DOMPurify | BSD-2-Clause, MIT, MPL-2.0 OR Apache-2.0 |
+| xlsx export / xlsx + CSV import | rust_xlsxwriter / calamine, csv | MIT OR Apache-2.0 / MIT / MIT OR Unlicense |
+| Spreadsheet formulas | HyperFormula + `esES` pack (SUMA, PROMEDIO), lazy-loaded | GPL-3.0-only (the shipped bundle is then GPL-3.0; our source stays -or-later) |
 | Rich-text editor | TipTap 3 core + MIT extensions only (no Pro/Cloud), ProseMirror | MIT |
-| Spanish spell-check | spellbook (Hunspell-compatible, Rust) + LibreOffice es_ES dictionary (rla-es) | MPL-2.0 + GPL-3/LGPL-3/MPL-1.1 tri |
-| AI (phase 5, optional) | reqwest (rustls), keyring (desktop secret storage) | MIT/Apache-2.0 |
-| Fonts bundled | Liberation Sans 2.x (Arial metric-compatible); Arial used only if installed on the system | SIL OFL-1.1 (aggregated font, not linked code) |
-| Tests | vitest, @testing-library/svelte, jsdom, axe-core; cargo test, proptest | MIT / MIT / MIT / MPL-2.0; MIT/Apache-2.0 |
-| Licence tooling | cargo-deny, cargo-about, license-checker-rseidelsohn | MIT/Apache-2.0, BSD-3 |
+| Spanish spell-check | spellbook (Rust, Hunspell-compatible) + es_ES dictionary (rla-es) | MPL-2.0; GPL-3.0+/LGPL-3.0+/MPL-1.1 |
+| QR generation | qrcode (Rust → SVG) | MIT OR Apache-2.0 |
+| Sync channel | snow, default pure-Rust resolver (`Noise_XXpsk3` / `Noise_KKpsk2`, 25519, ChaChaPoly, BLAKE2s) | Apache-2.0 OR MIT |
+| KDF, hash, PIN, RNG | hkdf, sha2, argon2 (RustCrypto), getrandom, zeroize | MIT OR Apache-2.0 |
+| Backup | age (passphrase/scrypt), zip | MIT OR Apache-2.0; MIT |
+| AI (Phase 5, feature `ai`) | reqwest with rustls (no OpenSSL) | MIT OR Apache-2.0 (verify the TLS backend's licence in the gate) |
+| Fonts bundled | Liberation Sans, Serif, Mono 2.x (metric-compatible with Arial, Times New Roman, Courier New) | SIL OFL-1.1 |
+| Tests | vitest, @testing-library/svelte, jsdom, axe-core; cargo test | MIT, MIT, MIT, MPL-2.0 |
 
-Rejected: SheetJS (only the CDN build is current), pdfmake/jsPDF (no tagged PDF), TipTap Pro "Pages" (proprietary), SQLCipher (build complexity).
+- **Allowlist:** MIT, Apache-2.0 (also WITH LLVM-exception), BSD-2/3-Clause, ISC, 0BSD, Zlib, BSL-1.0, MPL-2.0, Unicode-3.0, Unicode-DFS-2016, CC0-1.0, Unlicense, LGPL-2.1+/3.0, GPL-3.0-only/-or-later, OFL-1.1 (fonts), CC-BY-4.0 (data in dev dependencies only). `OR` passes if one side is allowed, `AND` only if all are. Anything else fails, including the OpenSSL licence; manual overrides need a written reason in the script.
+- **Rejected:** SheetJS (current builds only on its CDN), pdfmake/jsPDF (no tagged PDF), TipTap Pro (proprietary), SQLCipher, tokio, mdns-sd, keyring, cargo-deny/cargo-about, proptest, tauri-plugin-updater (no network auto-update).
 
 ## 3. Repository layout
 
 ```
-/                      CLAUDE.md README.md LICENSE THIRD_PARTY_LICENSES.md .gitignore deny.toml about.toml
-docs/                  SPEC PLAN PROGRESO COMPLIANCE PRIVACIDAD ACCESIBILIDAD REVIEW-phaseN FABLE-N
-package.json pnpm-lock.yaml vite.config.ts tsconfig.json svelte.config.js vitest.config.ts
-src/                   Svelte app
-  app/                 App.svelte, Shell (tabs "Facturas y albaranes" | "Word y Excel" | "Ajustes"), lock screen
-  lib/ui/              Button, Field (label+error), Select, Dialog, Toast (aria-live), Table, theme.css (purple, light/dark)
-  lib/api/             typed invoke() wrappers, one file per command group
-  lib/i18n/es.ts       all UI strings
-  lib/money.ts format.ts (Intl es-ES)
-  features/facturas/   wizard/ clients/ catalogue/ documents/ payments/ reports/ templates/ export/
-  features/editor/     tiptap setup, ribbon (Inicio, Insertar, Diseño, Exportar), spell plugin, export (docx/html/pdf)
-  features/hoja/       grid, hyperformula adapter, xlsx/csv io
-  features/sync/       pairing (QR show/scan), devices list, backup import/export
-  features/ajustes/    issuer data, taxes, privacy, accessibility, Verifactu notice, AI consent
-src-tauri/             Tauri app crate (thin): main.rs, lib.rs, commands/*.rs, tauri.conf.json, capabilities/, icons/, gen/android/
-  resources/fonts/     LiberationSans-*.ttf
-  resources/dict/      es_ES.aff es_ES.dic
-  resources/typst/     factura.typ, editor.typ
-crates/core/           model, money, numbering, db (migrations, triggers), immutability, gdpr, hlc — no Tauri dependency
-crates/sync/           pairing, noise channel, protocol, merge, backup format
-crates/export/         typst pdf, xlsx report, docx helpers for snapshots
-plugins/share/         Android Kotlin share plugin
-tests/fixtures/        money.json, numbering cases, sample invented docx template
-.github/workflows/     ci.yml (lint, test, licences), release.yml (deb/AppImage on ubuntu-22.04, nsis on windows-latest, apk)
+/                    CLAUDE.md README.md LICENSE THIRD_PARTY_LICENSES.md .gitignore Cargo.toml package.json pnpm-lock.yaml
+                     index.html vite.config.ts tsconfig.json svelte.config.js vitest.config.ts
+docs/                SPEC PLAN PROGRESO COMPLIANCE PRIVACIDAD ACCESIBILIDAD PRUEBAS-DISPOSITIVO REVIEW-phaseN FABLE-N
+scripts/licenses.mjs pnpm licenses + cargo metadata -> THIRD_PARTY_LICENSES.md; exits 1 on a non-allowlisted licence
+scripts/sign-apk.sh  zipalign + apksigner with the release keystore named in git-ignored `keystore.properties`
+src/main.ts          mounts App, calls initTheme()
+src/app/             App.svelte (tabs "Facturas y albaranes" | "Word y Excel" | "Ajustes"), lock screen
+src/lib/ui/          theme.css theme.svelte.ts toast.svelte.ts Toaster Tabs ThemeToggle Field Button Dialog Combobox Table
+src/lib/api/         typed invoke() wrappers, one file per command group
+src/lib/i18n/es.ts   every UI string
+src/lib/             money.ts format.ts validate.ts
+src/features/        facturas/ (wizard clients catalogue documents payments reports templates export)
+                     editor/ (tiptap ribbon spell export)  hoja/ (grid formulas io)
+                     sync/ (pairing devices backup)  ajustes/ (issuer taxes privacy accessibility ai)
+src-tauri/           thin command layer: lib.rs commands/*.rs tauri.conf.json capabilities/ icons/
+  resources/         fonts/Liberation*.ttf  dict/es_ES.{aff,dic}  typst/{factura,editor}.typ
+crates/core/         model money validate db (migrations, triggers) numbering hlc gdpr — no Tauri dependency
+crates/sync/         identity pairing channel protocol merge lease backup
+crates/export/       pdf (Typst) xlsx (report, sheet io) spell
+plugins/share/       Android share plugin (Kotlin)
+tests/fixtures/      money.json, numbering cases, invented sample template .docx
+.github/workflows/   ci.yml (check, test, licences, deb) · release.yml (deb+AppImage on ubuntu-22.04, NSIS on windows-latest, APK)
 ```
-Cargo workspace: `crates/*` + `src-tauri`. Never committed: `/data`, `*.opendocx-backup`, `.env`, `*.keystore`, `*.jks`, `*.sqlite3*`, `exports/`.
+Cargo workspace: `crates/*` + `src-tauri`. Never committed: `/data`, `*.opendocx-backup`, `.env`, `*.keystore`, `*.jks`, `keystore.properties`, `*.sqlite3*`, `exports/`, real logos. `src-tauri/gen/android` gets no hand edits (Android specifics live in plugins), so CI can regenerate it with `tauri android init`.
 
-## 4. Data model (SQLite, migrations in crates/core)
+## 4. Data model (SQLite, migrations in `crates/core`)
 
-Every **synced** table has these columns: `id TEXT PK` (UUIDv7), `hlc TEXT` (hybrid logical clock `ms13-ctr4-dev8`, sorts as a string), `origin_device TEXT`, `local_seq INTEGER` (increases on every local write or applied remote change), `deleted INTEGER` (tombstone), `created_at`.
+**Sync columns on every synced table:** `id TEXT PK` (UUIDv7) · `hlc TEXT` (hybrid logical clock `ms13-ctr4-dev8`, string-sortable) · `local_seq INTEGER` (bumped by the single write helper on every local write or applied remote change) · `deleted INTEGER` (tombstone).
 
-| Table | Fields (beyond the sync columns) | Synced |
+| Table | Fields | Sync |
 |---|---|---|
-| settings | key, value_json. Issuer: legal_name, trade_name, nif, address, postal_code, city, province, phone, email, iban, logo_blob, default_iva_bp, default_irpf_bp, isp_legend, reduced_vat_legend, payment_terms_days | yes (LWW per key) |
-| device_settings | key, value_json: theme, font_scale, pin_hash, output_dir, author_name (Tab 2), ai_enabled, ai_consent_at | no |
-| clients | name, nif, address, postal_code, city, province, country, email, phone, notes, erased_at | yes |
-| catalogue_items | description, unit (`m2`/`ml`/`h`/`ud`), unit_price_cents, active | yes |
-| series | code (`F`, `R`, `P`, `A`, optional custom), kind, format (`{Y}-{N:03}`, `R-{Y}-{N:03}`, `P-…`, `A-…`), active | yes |
-| series_counters | id=`code:year`, series_code, year, last_number, last_issue_date, lease_holder_device, lease_epoch | yes (custom merge) |
-| documents | kind (`factura`/`rectificativa`/`presupuesto`/`albaran`), status (`borrador`/`emitida`), series_code, year, number, display_number, issue_date, operation_date?, due_date?, client_id, client_snapshot_json, issuer_snapshot_json, iva_mode (`general`/`reducido`/`isp`/`otro`), iva_bp, irpf_bp, base_cents, iva_cents, irpf_cents, total_cents, legal_text, notes, payment_status (`pendiente`/`pagada`), paid_at?, rectifies_id?, rectification_reason?, rectification_type (`diferencias`/`sustitucion`)?, rectified_by_id?, source_id? (quote→invoice / duplicate), template_id, archived, issued_at, issued_by_device, content_hash (SHA-256 of canonical issued data) | yes |
-| document_lines | document_id, position, catalogue_item_id?, description, quantity_milli, unit, unit_price_cents, amount_cents | yes |
-| templates | name, kind (`builtin`/`docx_import`/`json`), source_blob (original .docx), mapped_blob (tagged .docx), field_map_json, style_json (colours, logo position, fonts for the Typst layout), is_default | yes |
-| blobs | hash (SHA-256 PK), mime, size; bytes stored in `app_data/blobs/<hash>` | yes (content-addressed) |
-| devices | device_id, name, platform, static_pubkey, paired_at, last_ip, last_port, last_seen_at, revoked_at, is_self | no (local trust store) |
-| sync_state | peer_device_id, last_seq_received, last_sync_at, last_error | no |
-| audit_log | at, device, action (`issue`/`rectify`/`archive`/`erase_client`/`lease_transfer`/`lease_recover`/`restore`), entity_id, details_json; append-only | yes |
-| recent_docs (Tab 2) | path, title, kind, opened_at | no |
+| settings | key, value_json. Keys: `installation_id`; `issuer.*` (legal_name, nif, address, postal_code, city, province, phone, email, iban, logo_blob); `tax.*` (iva_general_bp 2100, iva_reducido_bp 1000, irpf_options_bp [0,100,700,1500], irpf_default_bp 0, isp_legend, reducido_note); `invoice.*` (payment_terms_days, footer_note); `device_registry` (id → name, tag) | LWW per key |
+| clients | name, nif, address, postal_code, city, province, country (ES), email?, phone?, notes?, erased_at? | LWW per row |
+| catalogue_items | description, unit (`m2`/`ml`/`h`/`ud`), unit_price_cents, active | LWW per row |
+| documents | kind (`factura`/`rectificativa`/`presupuesto`/`albaran`), status (`borrador`/`emitida`), series_code, year, number, display_number, issue_date, operation_date?, due_date?, client_id, client_snapshot_json, issuer_snapshot_json, iva_mode (`general`/`reducido`/`isp`), iva_bp, irpf_bp, **lines_json** [{position, catalogue_item_id?, description, quantity_milli, unit, unit_price_cents, amount_cents}], base_cents, iva_cents, irpf_cents, total_cents, legal_text, notes, payment_status (`pendiente`/`pagada`), paid_at?, rectifies_id?, rectification_reason?, source_id?, template_id?, archived, issued_at, issued_by_device, content_hash | per kind (§6) |
+| series_counters | id = `series_code:year`, series_code, year, last_number, last_issue_date | max-merge |
+| lease | single row `fiscal`: holder_device, epoch, series_suffix ("" or recovery code) | higher epoch wins |
+| templates | name, kind (`builtin`/`docx_import`), source_blob, tagged_blob, style_json (accent colour, font, logo position), is_default | LWW per row |
+| blobs | hash (SHA-256, PK), mime, size; bytes in `app_data/blobs/<hash>` | union |
+| audit_log | at, device, action (`issue`/`rectify`/`archive`/`erase_client`/`lease_transfer`/`lease_recover`/`restore`/`pair`/`revoke`), entity_id, details_json; append-only | union |
+| device_settings | theme, font_scale, pin_hash, pin_recovery_hash, auto_lock_min, output_dir, author_name, ai_endpoint, ai_model, ai_consent_host, ai_consent_at, last_backup_at | local |
+| devices | device_id, name, platform, tag, static_pubkey, paired_at, last_addrs, last_seen_at, revoked_at | local |
+| secrets | name, value (device private key, `psk:<device_id>`, `ai_api_key`) | local |
+| sync_state / sync_quarantine / recent_docs | peer watermark, last_sync_at, last_error / rejected remote rows + reason / path, title, kind, opened_at | local |
 
-Document and template JSON format (`.opendocx.json`): `{format:"opendocx-template", version:1, name, layout, fields, styles}`. The logo is only included if the user chooses to.
+- Sync, backup and "export all data" read an explicit allowlist of the synced tables; local tables can never leak.
+- `content_hash` = SHA-256 of the canonical JSON of the fiscal fields. It is a sync integrity check only: never chained, never shown as a compliance feature.
+- File formats: template/document `.opendocx.json` `{format:"opendocx-template"|"opendocx-document", version:1, …}` (logo only if the user ticks it); Tab 2 document `.odoc` (JSON: TipTap doc, header, footer, page settings); spreadsheets are plain .xlsx/.csv.
 
-## 5. Offline numbering (no duplicates, correlative per series)
+## 5. Offline numbering (never duplicated, correlative per series)
 
-| Option | Duplicates | Correlative | Keeps `2026-001` | Offline issuing on both devices |
+| Option | Duplicates | Correlative | Keeps `2026-001` | Offline issuing |
 |---|---|---|---|---|
-| A. Series per device (`2026-001` PC, `M-2026-001` phone) | none | yes, per series | PC only | yes |
-| B. Range reservation (PC 1–499, phone 500–999) | none | **no**: numbers and dates interleave, leaving gaps and out-of-order dates | broken | yes |
-| C. Number given only at issue by one authority (PC) | none | yes | yes | phone cannot issue |
-| **D (chosen). C plus a transferable per-series lease** | none | yes | yes | the device that holds the lease can |
+| A. Series per device | none | yes | PC only | both devices |
+| B. Range reservation (PC 1–499, phone 500–999) | none | **no** (gaps, dates out of order) | broken | both |
+| C. One fixed issuing device | none | yes | yes | one device, never the other |
+| **D (chosen). C with a transferable lease, the "talonario"** | none | yes | yes | whichever device holds it |
 
-**Design D.** For each `(series, year)` there is a counter row with `lease_holder_device` and `lease_epoch`.
-- Only the lease holder can run `issue()`. Drafts can be created and edited on any device, offline, without a number.
-- `issue()` is one SQLite transaction. It checks that the device holds the lease, that issue_date ≥ last_issue_date, and that the issue_date year equals the series year. Then it sets `n = last_number + 1`, formats `display_number`, freezes the snapshots and `content_hash`, sets status to `emitida`, and writes the audit_log entry. A `UNIQUE(series_code, year, number)` index acts as a last guard.
-- Default: the device that completes the first-run wizard holds every lease. Ajustes shows "Esta serie se emite en: PC de casa".
-- **Transfer** ("Emitir desde este dispositivo") happens only over a live authenticated sync session. The holder commits first (holder = requester, epoch + 1) and then sends the counter row. If the link drops, the requester gets that row at the next sync. At no point do two devices hold the lease; at worst, nobody holds it until the next sync.
-- Counter merge: the row with the higher `lease_epoch` wins; `last_number = max`; `last_issue_date = max`.
-- **Recover a lost device's lease** ("Recuperar serie", for example a lost phone): force epoch + 1, after a warning and a typed confirmation, logged in audit_log. If the old device comes back and has issued offline, the clash is detected at sync (same series, year and number, different id). Both documents are flagged `conflicto_numeracion`, issuing is blocked, and the user is guided to resolve it. Nothing is merged silently.
-- Restoring a backup never grants a lease by itself. It needs "Recuperar serie" as above.
-- Optional fallback, off by default: a separate device series (`M-{Y}-{N:03}`), allowed by art. 6.1.a RD 1619/2012 when there are reasons for separate series. It is labelled "Consulta con tu gestor".
-- Formats: invoice `{Y}-{N:03}`, corrective `R-{Y}-{N:03}` (a separate series is required by art. 6.1.a), quote `P-{Y}-{N:03}`, delivery note `A-{Y}-{N:03}`. Numbers wider than 999 just grow (`2026-1000`). The counter restarts each year.
+**Rule: every counter has exactly one writer at any time.**
+
+| Series code | Documents | Visible number | Writer |
+|---|---|---|---|
+| `F` | facturas | `2026-001` | talonario holder |
+| `R` | rectificativas | `R-2026-001` | talonario holder |
+| `F`/`R` + recovery code | after a forced recovery | `B-2026-001`, `RB-2026-001` | new holder |
+| `P`, `A` + device tag | presupuestos, albaranes | `P-2026-001`, `A-2026-001` (first device); `PM-2026-001` (device tagged `M`) | that device only, no lease |
+
+- Counters are per `(series_code, year)` and restart each year; numbers past 999 just grow (`2026-1000`).
+- **`issue()`** is one SQLite transaction: this device holds the lease → mandatory fields present → `issue_date` ≤ today, its year = series year, and ≥ `last_issue_date` → `n = last_number + 1` → freeze snapshots, totals, `display_number`, `content_hash` → `status = emitida` → audit_log. `UNIQUE(series_code, year, number)` is the last guard. Drafts have no number and can be written on any device.
+- **First run:** the device that completes the wizard creates `installation_id` and the lease (epoch 1, itself). A device that joins by pairing never gets the lease implicitly.
+- **Transfer** ("Traer el talonario a este dispositivo"): only inside a live authenticated session, after both sides have exchanged all changes. The holder commits (`holder = requester`, `epoch + 1`) and then sends the lease and fiscal counters. If the link drops, the row arrives at the next sync. Worst case nobody holds it for a while; two holders are impossible.
+- **Not the holder:** "Emitir" explains "El talonario está en «PC de casa»". If the peer is reachable, one confirmation syncs, transfers and issues. If not, the document stays a draft marked "lista para emitir" and can be shared as a PDF watermarked "BORRADOR — sin validez como factura".
+- **Forced recovery** ("Recuperar el talonario", holder lost or broken): typed confirmation, the lost device is revoked, `epoch + 1`, and `series_suffix` becomes a new recovery code (next letter B, C, … skipping A/P/R, plus this device's tag). The old series is closed and never continued, so invoices the lost device issued without syncing cannot collide. The suffix is sticky; Ajustes offers a return to the plain series at a year change once the lost device is re-paired or confirmed gone.
+- **Restore from backup** creates a new device identity and grants no lease. To issue: transfer from the live holder, or forced recovery. Only if the user ticks "No he emitido ninguna factura después de esta copia (fecha, última factura mostradas)" may the same series continue; the choice is logged.
+- **Merge:** lease → higher epoch wins whole row (equal epoch with different holders: lower device_id holds, the other stops issuing; their series codes differ, so no collision). Counters → `max(last_number)`, `max(last_issue_date)`.
+- Device tags are allocated by the pairing server from `device_registry` and never reused. Supported topology: one PC with the phones paired to it.
+- Separate series are the safest reading of art. 6.1.a RD 1619/2012 for correctives and for recovery; the gestor confirms both.
 
 ## 6. Sync design
 
-**Roles.** The desktop is the server: a TCP listener on port 47615 (configurable; falls back to a random port), active while the app is open. The phone is always the client. Only "Facturas" data is synced. Tab 2 files are not.
+**Scope and roles.** Only "Facturas" data syncs; Tab 2 files never do. The desktop listens on TCP 47615 (falls back to a random port) only while the app is open **and** a device is paired or a pairing dialog is open. It accepts private-range peers only (RFC 1918, link-local, loopback), one session at a time, 10 s handshake timeout, 60 s pause after 5 failed handshakes. Any device can be the client.
 
 **Pairing (QR).**
-1. On the PC, "Vincular móvil" creates a pairing token `T` (32 random bytes, single use, expires in 5 min) and shows a QR with `opendocx://pair?v=1&h=<ip>&p=<port>&t=<b64url T>&fp=<first 16 bytes of SHA-256(PC static pubkey)>&n=<PC name>`. If the PC has several IPv4 addresses, they are listed comma-separated.
-2. The phone scans it (barcode-scanner plugin) and connects. Handshake: Noise `XXpsk3_25519_ChaChaPoly_BLAKE2s` with `psk = HKDF-SHA256(ikm=T, salt="opendocx", info="pair-v1")`. The phone checks `fp` against the PC's static key.
-3. Inside the channel, both sides exchange device_id, name and platform, and derive the long-term secret `S = HKDF-SHA256(ikm=T ‖ handshake_hash, info="sync-v1")`. Each side stores S and the peer's static public key in `devices`. T is destroyed. The PC asks "¿Vincular 'Móvil de …'?" to confirm.
-- Device static X25519 keys are created on first run. On desktop they are stored in the OS keyring when one is available, otherwise in an app-data file with 0600 permissions. On Android they are stored in app-private storage.
+1. PC "Vincular móvil": token `T` (32 random bytes, single use, 5 min, "Generar otro código") shown as a QR and as copyable text: `opendocx://pair?v=1&h=<ip[,ip]>&p=<port>&t=<b64url T>&k=<b64url PC static key>&n=<name>`. Pasting the text is the no-camera path (accessibility, PC ↔ PC).
+2. The client connects with `Noise_XXpsk3_25519_ChaChaPoly_BLAKE2s`, `psk = HKDF-SHA256(salt="opendocx", ikm=T, info="pair-v1")`, and aborts unless the server's static key equals `k`.
+3. Inside the channel both exchange device_id, name, platform and installation_id; the server assigns the tag and asks "¿Vincular «Móvil de …»?". Long-term key `S = HKDF-SHA256(salt=handshake_hash, ikm=T, info="sync-v1")`. Each side stores `S` and the peer's static key; `T` is wiped.
+4. Joining rule: a client with a different `installation_id` may join only if it has no issued factura/rectificativa; it then adopts the server's installation and lease. Otherwise pairing is refused with a plain explanation.
+- Static X25519 keys are generated on first run with snow's key generator.
 
-**Sessions.** Noise `KKpsk2` (both static keys known) with `psk = S`. An unpaired or revoked key fails the handshake. Sync runs automatically when the app opens (and when it returns from background on the phone), and when the user taps "Sincronizar". Frames carry ≤ 64 KiB of JSON and are chunked. Noise provides per-message nonces, which prevents replay inside a session.
+**Sessions.** Clear prelude `{v, client device_id}` (also fed to Noise as prologue), then `Noise_KKpsk2_25519_ChaChaPoly_BLAKE2s` with the stored static keys and `psk = S`. Unknown, revoked or wrong-key peers fail the handshake. Frames: `u16` length + ciphertext ≤ 65535 bytes; larger messages are chunked. The phone syncs on app open, on resume, every 2 min in the foreground and on "Sincronizar"; status is text ("Sincronizado hace 2 min" / "Sin conexión con el PC").
 
-**Protocol.** `HELLO{device_id, schema_version, app_version}`. If the schema versions differ, sync stops with "Actualiza opendocx en ambos dispositivos". Then `CHANGES{rows where local_seq > peer watermark}` in batches each way, then `ACK{new watermark}`. Lease and counter operations (`LEASE_REQUEST`/`LEASE_GRANT`) run only inside a session. Missing blobs are fetched with `BLOB_GET{hash}`. The HLC is updated as max(local, received) on every apply.
+**Protocol (JSON messages).** `HELLO{device_id, installation_id, schema_version, app_version}` (schema mismatch → "Actualiza opendocx en los dos dispositivos") → `CHANGES{rows with local_seq > peer watermark}` in batches, both ways → `ACK{watermark}` → optional `LEASE_REQUEST`/`LEASE_GRANT` → `BLOB_GET{hash}`/`BLOB` → `BYE`. Each batch is applied in one transaction; the HLC becomes max(local, received). Remote rows pass the same triggers as local writes; rejected rows go to `sync_quarantine` and raise a visible alert.
 
-**Conflict rules.**
-| Entity | Rule |
+| Entity | Conflict rule |
 |---|---|
-| settings, device trust | LWW per key by HLC (ties broken by device_id) |
-| clients, catalogue, templates, series | LWW per row by HLC; a tombstone wins over an older edit; `erased_at` is sticky (never un-erased) |
-| draft documents and their lines | Whole-document LWW. The losing version is kept as a new draft "(copia en conflicto)" |
-| issued documents | Fiscal fields are immutable (identical everywhere because only the lease holder issues). Only payment_status/paid_at (LWW), archived (sticky true) and rectified_by_id (set once) can change. A different content_hash for the same id means corruption: alert, keep both |
-| series_counters | Higher lease_epoch wins; last_number and last_issue_date = max |
-| audit_log, blobs | Union (append-only, content-addressed) |
+| settings | LWW per key by HLC (tie: device_id); `device_registry` merges by union |
+| clients, catalogue_items, templates | LWW per row; a tombstone beats an older edit; `erased_at` is sticky |
+| drafts, presupuestos, albaranes | Whole-document LWW (lines travel inside the row); a tombstone beats an older edit |
+| issued facturas / rectificativas | Insert-only. Later changes limited to payment_status + paid_at (LWW) and archived (sticky true). Same id with a different `content_hash`, or same number with a different id → quarantine + alert, issuing blocked until the user reads it |
+| series_counters | `max(last_number)`, `max(last_issue_date)` |
+| lease | Higher epoch wins (§5) |
+| audit_log, blobs | Union |
 
-**Revocation.** In "Dispositivos vinculados" → "Desvincular", set `revoked_at` and delete S. Later handshakes then fail. If the revoked device held a lease, offer "Recuperar serie". Re-pairing needs a new QR.
+**Revocation.** "Dispositivos vinculados" → "Desvincular": set `revoked_at`, delete `S` and the peer key; later handshakes fail; re-pairing needs a new QR. If that device held the talonario, offer forced recovery. The UI says plainly that data already on a lost phone cannot be wiped remotely (advise screen lock + PIN).
 
-**Backup file `.opendocx-backup`** ("Exportar copia" / "Importar copia"):
-- Header (used as AEAD AAD): magic `ODXB`, format version u16 = 1, KDF id = Argon2id, m = 64 MiB, t = 3, p = 1, salt 16 B, AEAD id = XChaCha20-Poly1305, nonce 24 B, created_at, app_version.
-- Key = Argon2id(password, salt) → 32 B. Body = AEAD(ZIP{`manifest.json`, `data.json` (full portable export, also used for GDPR portability), `blobs/<hash>`}). Limit 200 MiB. Keys are zeroized after use.
-- Password: at least 10 characters, with a strength hint. It is never stored. A wrong password gives "Contraseña incorrecta o archivo dañado".
-- Import modes: "Fusionar" (same merge rules as sync) or "Restaurar en este dispositivo" (replace, after confirmation). Neither mode grants leases (see §5).
+**Backup file `.opendocx-backup`** ("Exportar copia" / "Importar copia").
+- Content: ZIP{`manifest.json` (format 1, app_version, schema_version, created_at, installation_id, last numbers), `data.json` (all synced tables), `blobs/<hash>`}, encrypted as one **age** passphrase file (scrypt + ChaCha20-Poly1305). Work factor fixed at 2^16 (≈ 64 MiB, safe on a phone); import refuses factors above 2^18 and plaintext above 64 MiB.
+- Password: ≥ 10 characters, show/hide toggle, paste allowed, never stored, strength hint ("tres palabras"). Wrong password or damage → "Contraseña incorrecta o archivo dañado".
+- Import: "Fusionar" (sync merge rules; refused when both sides have issued invoices from different installations) or "Restaurar" (replace, typed confirmation, pre-restore snapshot). Neither grants the lease (§5).
+- Reminder after 30 days without a backup. Fallback if `age` cannot be built for Android or pinned to that work factor: Argon2id (64 MiB, t=3) + XChaCha20-Poly1305 with the header as AAD.
 
 ## 7. Immutability and data lifecycle
 
-- **Issued invoices (`emitida`)** cannot be deleted or edited. SQLite `BEFORE UPDATE/DELETE` triggers abort on any fiscal column of `documents` and on any `document_lines` row of an issued document. The Rust API exposes no edit path. Only payment_status, paid_at, archived and rectified_by_id can change.
-- Drafts can be edited and deleted (deletion is a tombstone). Quotes and delivery notes can be edited until they are issued, and their numbers are never reused.
-- **Rectificativa flow:** on an issued invoice, "Rectificar" → choose a reason (required free text, plus a list of common causes) and a type: *diferencias* (default; copies the lines negated so the user can adjust them) or *sustitución* (new full lines; the original is shown as replaced). It is issued in series R and prints "Rectifica la factura 2026-014 de fecha dd/mm/aaaa. Motivo: …". The original gets `rectified_by_id`. **"Anular"** = a rectificativa por diferencias that negates every line.
-- **Duplicate / presupuesto → factura:** creates a new draft with `source_id`, copies the lines, and refreshes the client snapshot.
-- **Archive:** a sticky flag that hides the document from default lists. A filter "Mostrar archivadas" shows it. The data stays unchanged.
-- **GDPR erasure of a client:** the client record is anonymised (name "Cliente suprimido", NIF, address, email and phone set to null, erased_at set). Drafts, quotes and delivery notes for that client have their client snapshot cleared. **Issued invoices and their snapshots are kept** (legal obligation, GDPR art. 17.3.b). The warning explains retention: 4 years under tax law (LGT art. 66–70) and 6 years for business records (Código de Comercio art. 30). Ajustes → "Datos fuera de plazo" lists issued invoices older than 6 years so the user can purge them by hand. The erasure syncs as a sticky flag.
-- Portability: "Exportar todos mis datos" writes the plain `data.json` plus blobs as a ZIP, with a warning that it is not encrypted.
+- **Issued facturas and rectificativas** are never edited or deleted. `BEFORE UPDATE` aborts when any column other than payment_status, paid_at, archived, hlc, local_seq changes, when status leaves `emitida` or when `deleted` is set; `BEFORE DELETE` aborts. The Rust API has no edit path, and sync goes through the same triggers.
+- **Drafts** are editable and deletable (tombstone). **Presupuestos and albaranes** get their number on "Finalizar", stay editable (not fiscal documents) and deletable; numbers are never reused.
+- **Rectificativa** (series R, lease required), by differences only: "Anular factura" negates every line; "Corregir importes" starts from the negated lines for editing. Reason is mandatory (common causes + free text). Prints "Rectifica la factura 2026-014 de fecha dd/mm/aaaa. Motivo: …". The original shows "Rectificada por R-2026-003" through a query on `rectifies_id`. After "Anular", offer "Crear una factura nueva a partir de esta".
+- **Duplicar / Convertir presupuesto en factura:** new draft with `source_id`, copied lines, fresh client snapshot.
+- **Archive:** sticky flag that hides the document from default lists ("Mostrar archivadas"); data unchanged.
+- **GDPR erasure** ("Borrar datos de un cliente"): the client row is anonymised ("Cliente suprimido", other fields null, `erased_at`); snapshots in drafts, quotes and delivery notes are cleared; **issued invoices keep their data** (legal-obligation exception, GDPR art. 17.3.b). The warning names the usual retention periods (4 years tax, 6 years Código de Comercio; gestor confirms) and says older backup files and exported PDFs still hold the data. Erasure syncs as a sticky flag.
+- **No in-app purge** of issued invoices (SPEC: never deleted). Ajustes shows how many are older than 6 years; storage limitation after retention is an open point for the gestor.
+- **Portability** ("Exportar todos mis datos"): unencrypted ZIP with `data.json` + blobs, with a warning before saving.
+- **Verifactu seam:** `IssueHook` trait called inside `issue()` (no-op today); a future module would be a separate crate.
 
-## 8. Phases and tasks (each task is one commit; update PROGRESO.md after each)
+## 8. Phases (one task = one commit + PROGRESO.md update; every phase ends with the architect review → `docs/REVIEW-phaseN.md`, serious issues fixed, COMPLIANCE.md ticked)
 
 **Phase 0 — Base**
-0.1 CLAUDE.md, PROGRESO.md, COMPLIANCE.md, PRIVACIDAD.md and ACCESIBILIDAD.md stubs, LICENSE (GPL-3.0), .gitignore · 0.2 `pnpm create tauri-app` (Svelte TS) and rename to opendocx, id `es.opendocx.app` · 0.3 Cargo workspace with `crates/core`, `crates/sync`, `crates/export` · 0.4 Vitest + cargo test smoke tests · 0.5 deny.toml + about.toml + npm licence script → THIRD_PARTY_LICENSES.md · 0.6 ci.yml (check, test, licences) · 0.7 app shell: 3 tabs, purple theme tokens, light/dark toggle, skip-link, aria-live toaster.
-*Done when:* `pnpm tauri dev` opens the shell on Linux, both test suites pass, and the licence check passes.
+- 0.0 agents, SPEC.md, LICENSE, .gitignore, COMPLIANCE.md, first PLAN.md (done) · 0.1 CLAUDE.md, PROGRESO.md (done)
+- 0.2 Tauri v2 + Svelte 5 + Vite + TS base (done) · 0.3 Cargo workspace `crates/{core,sync,export}` + smoke tests (done)
+- 0.7a shell files `src/lib/ui/{theme.css,theme.svelte.ts,toast.svelte.ts,Toaster.svelte}`, `src/lib/i18n/es.ts` (done)
+- 0.7b remove the inline `<script>` from `index.html`; `src/main.ts` (calls `initTheme()`), `src/vite-env.d.ts` (done)
+- 0.7c `src/app/App.svelte`, `src/lib/ui/{Tabs,ThemeToggle}.svelte`, `src/lib/api/app.ts`, stubs `FacturasHome`, `EditorHome`, `Ajustes`; skip link (done)
+- 0.4 Vitest setup; `contrast.test.ts` (parses theme.css with its purple primary colour, demands 4.5:1 / 3:1 in both themes), `Tabs.test.ts` (arrows, Inicio/Fin)
+- 0.5 `scripts/licenses.mjs` + `licenses:check` script + generated THIRD_PARTY_LICENSES.md (done)
+- 0.8 CSP + minimal capabilities in `tauri.conf.json`; `identifier` `es.opendocx.app` and `productName` fixed for good (Tauri's warning about the `.app` suffix only concerns macOS, not a target); `keystore.properties` added to `.gitignore` · 0.9 stubs PRIVACIDAD.md, ACCESIBILIDAD.md, README.md (with the Verifactu notice) (done)
+- 0.6 `.github/workflows/ci.yml` (pnpm check, test, cargo test, licences) [CI] (done)
+- *Done when:* `pnpm check && pnpm test && pnpm build`, `cargo test --workspace` and `pnpm licenses:check` pass; `pnpm tauri dev` shows the three tabs with a working theme toggle.
 
-**Phase 1 — Invoices on the PC**
-1.1 core::money + shared fixtures (TS mirror) · 1.2 DB migrations v1 (all §4 tables) + sync columns + HLC · 1.3 immutability triggers + tests · 1.4 numbering: series, counters, lease, `issue()` + tests (duplicates, date order, year rollover) · 1.5 commands: settings/clients/catalogue CRUD · 1.6 first-run wizard (issuer, logo, IBAN validation, NIF/NIE/CIF validation) · 1.7 clients screen + autocomplete · 1.8 catalogue screen · 1.9 document editor (lines, units, IVA mode, IRPF, live totals) · 1.10 issue flow + confirmation dialog · 1.11 presupuesto/albarán + "Convertir en factura" + "Duplicar" · 1.12 rectificativa + anular · 1.13 documents list (filters: type, status, paid/pending with text and icon, archived) · 1.14 Typst invoice template (all RD 1619 fields, ISP/10 % legends, IBAN, due date) + tagged PDF · 1.15 built-in .docx export (real table headers, lang es-ES) · 1.16 output folder (Google Drive for desktop autodetect: `G:\Mi unidad`/`My Drive`, `~/Google Drive`; else Documentos/opendocx) · 1.17 lock (PIN) · 1.18 Verifactu notice + privacy screen in Ajustes · 1.19 tests: totals, numbering, docx export.
-*Done when:* on Linux, the user can do wizard → client → invoice → issue → PDF + docx with correct totals; an issued invoice cannot be edited or deleted; no duplicate numbers are possible.
+**Phase 1 — Invoices on the PC (most important)**
+- 1.1 `core::money` + `tests/fixtures/money.json` + `src/lib/money.ts` mirror (both suites)
+- 1.2 `core::validate`: NIF/NIE/CIF, IBAN mod 97 (+ TS mirror for inline errors)
+- 1.3 `core::db`: open, pragmas, migration v1 (all §4 tables), write helper (hlc, local_seq), pre-migration snapshot
+- 1.4 `core::numbering`: counters, lease row, `issue()` + tests (correlative, date order, year rollover, non-holder refused, unique guard)
+- 1.5 immutability triggers + tests (edit/delete refused; payment and archive allowed)
+- 1.6 commands + `lib/api` wrappers for settings, clients, catalogue; error codes mapped to Spanish messages
+- 1.7 UI kit: Field (label, hint, inline error via `aria-describedby`), Button, Dialog (native `<dialog>`), Combobox, Table + one axe test
+- 1.8 first-run wizard: issuer data, logo (resized in a canvas), IBAN/NIF checks, default IRPF, output folder proposal
+- 1.9 Facturas home: "Nueva factura" first and largest (plus icon as SVG), then Presupuesto, Albarán, Clientes; recent documents
+- 1.10 clients screen + autocomplete combobox · 1.11 catalogue screen
+- 1.12 document form: client, lines (catalogue pick, quantity, unit, price), IVA mode, IRPF, dates, due date, notes; live totals; draft autosave
+- 1.13 issue flow: pre-issue check of mandatory fields, confirmation showing the number, announcement "Factura 2026-001 emitida"
+- 1.14 documents list: filters (type, status, paid/pending as text + icon, archived), archive, mark paid/pending
+- 1.15 presupuesto + albarán ("Finalizar"), "Convertir en factura", "Duplicar"
+- 1.16 rectificativa: "Anular factura", "Corregir importes"
+- 1.17 `crates/export` PDF: bundled fonts, `factura.typ` fed by JSON, every RD 1619 field, ISP / 10 % legends, IBAN, due date, title + `lang: es`, tagged
+- 1.18 built-in .docx export (heading styles, table header row, es-ES) + Vitest that unzips and asserts
+- 1.19 output folder: chooser, Google Drive for desktop detection (`<letter>:\Mi unidad`, `My Drive`, `~/Google Drive`; else Documentos/opendocx) with the note "Esta carpeta se sincroniza con Google", "Abrir carpeta"
+- 1.20 Ajustes: issuer, tax options (rates, IRPF list, ISP legend), Verifactu notice, privacy screen, text size
+- 1.21 PIN lock: Argon2id hash, recovery code, auto-lock, paste allowed
+- 1.22 "Preguntas para tu gestor" section in README.md and COMPLIANCE.md (§9)
+- *Done when:* on Linux, wizard → client → invoice → issue → PDF + .docx with correct totals; an issued invoice cannot be edited or deleted; corrective invoices reference the original; money, numbering and docx tests pass.
 
-**Phase 2 — Word templates and reports**
-2.1 docx import: load and preview with docx-preview · 2.2 run normalisation (merge split `w:r`) in a worker · 2.3 mapping UI: click text → bind field (number, date, client, lines row, totals) → write docxtemplater tags · 2.4 fill mapped template from the issued snapshot → .docx · 2.5 .dotx export (content-type rewrite) · 2.6 Typst style taken from the imported template (logo, colours, field order) for PDF; optional LibreOffice conversion on desktop · 2.7 opendocx JSON template export/import · 2.8 payment tracking: mark paid/pending, paid date, filters, overdue badge · 2.9 quarterly .xlsx (number, date, client, NIF, base, IVA, IRPF, total, status; totals row; T1–T4 picker) · 2.10 tests: template fill, xlsx columns.
-*Done when:* an invented sample .docx template is imported, mapped and filled, and its layout is preserved in Word and LibreOffice; .dotx opens as a template; the xlsx report opens in LibreOffice Calc.
+**Phase 2 — Word templates, payments, report**
+- 2.1 template model + style form (accent colour, font, logo position) applied to Typst and the built-in .docx
+- 2.2 import a pre-tagged .docx (documented tags `{numero}`, `{cliente_nombre}`, `{#lineas}…{/lineas}`, …; report of missing tags)
+- 2.3 fill the tagged template from the issued snapshot → .docx + test with the invented fixture
+- 2.4 assisted mapping: docx-preview render, select text → pick field → tag written into `document.xml` (merging split runs); table row → lines loop
+- 2.5 .dotx export for built-in and imported templates (content-type rewrite) + test
+- 2.6 `.opendocx.json` export/import for documents and templates
+- 2.7 PDF for imported templates: styled Typst layout by default (the UI says the exact layout is the Word file); optional exact conversion when `soffice` is installed (desktop)
+- 2.8 payment tracking: paid date, overdue badge (text + icon), filters
+- 2.9 quarterly .xlsx: T1–T4 picker; número, fecha, cliente, NIF, base, IVA, IRPF, total, estado; rectificativas as negative rows; totals row; test
+- 2.10 "Exportar todos mis datos" + "Borrar datos de un cliente" with the retention warning + test
+- *Done when:* the invented template is imported, filled and still looks the same in LibreOffice (Word: [user]); .dotx opens as a template; the report opens in Calc; erasure keeps issued invoices.
 
-**Phase 3 — Phone and sync**
-3.1 `tauri android init`, permissions (INTERNET, ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE, CAMERA) · 3.2 responsive layout for "Facturas" (44 px targets, follows system font size) · 3.3 share plugin (Kotlin) · 3.4 device keys + devices table · 3.5 TCP server on desktop + firewall notice · 3.6 QR show (desktop) / scan (Android) + XXpsk3 pairing · 3.7 KKpsk2 sessions + protocol + merge rules + tests (two in-memory DBs) · 3.8 lease transfer UI + tests · 3.9 mDNS discovery + "Sincronizar" button + status text · 3.10 revocation + "Recuperar serie" · 3.11 backup export/import (Argon2id + XChaCha20-Poly1305) + tests (wrong password, tampered header) · 3.12 android-build CI job.
-*Done when:* the APK builds in CI; pairing works over LAN; edits flow both ways; a lease transfer lets the phone issue `2026-00N` with no duplicate; a backup round-trips.
+**Phase 3 — Phone and sync** (container-testable tasks first)
+- 3.1 `sync::identity`: device keys, `devices` and `secrets` access · 3.2 pairing payload + QR SVG + XXpsk3 handshake (loopback test)
+- 3.3 KKpsk2 session, prelude, framing, timeouts; tests: unpaired, revoked and wrong-PSK peers fail
+- 3.4 change feed + apply + merge rules per entity; tests with two temporary DBs over loopback
+- 3.5 lease transfer, forced recovery, joining rule; tests: dropped link never gives two holders; recovery series cannot collide
+- 3.6 backup export/import (age); tests: wrong password, truncated file, oversized work factor, merge refused across installations
+- 3.7 desktop UI: "Vincular móvil" (QR + copy/paste code), devices list, "Desvincular", "Sincronizar", status text, firewall note
+- 3.8 listener lifecycle, UDP probe discovery, address QR, auto-sync triggers
+- 3.9 phone layout for "Facturas": one column, 44 px targets, rem units (follows Android font size), bottom actions
+- 3.10 talonario UI: holder shown on the home screen, "Traer el talonario", "lista para emitir" drafts, draft-watermarked PDF
+- 3.11 "Exportar copia" / "Importar copia" screens (password, Fusionar / Restaurar, "Compartir" on the phone, file picker), backup reminder + "Restaurar" flow texts
+- 3.12 Android project: `tauri android init`, barcode-scanner (CAMERA; local-network permission if the target SDK requires it), Auto Backup off (check the merged manifest) [CI][user]
+- 3.13 share plugin (Kotlin) + "Compartir"; fallback: save to Documents with the dialog plugin [user]
+- 3.14 optional biometric / device-credential unlock [user]
+- 3.15 release signing: keystore generated once on the user's machine (`keytool`, outside the repo, backed up, never committed); git-ignored `keystore.properties` read by `scripts/sign-apk.sh` (zipalign + apksigner, same key forever); Android CI job signs from secrets (base64 keystore + passwords); one COMPLIANCE.md §5 line for it [CI][user]
+- 3.16 `docs/PRUEBAS-DISPOSITIVO.md`: step-by-step checks for pairing, sync, share, TalkBack, system font size, update N → N+1 installs over and keeps data (a debug build has another key: uninstall it before real use) [user]
+- *Done when:* two DBs sync both ways over loopback with every sync test green; a backup round-trips; [CI] the APK builds signed with the release key; [user] QR pairing on real Wi-Fi works and the phone issues `2026-00N` after taking the talonario.
 
 **Phase 4 — "Word y Excel": editor**
-4.1 TipTap with StarterKit, underline, text-align, font family/size, line-height, lists, indent, link, image, table, code block · 4.2 ribbon (Inicio, Insertar, Diseño, Exportar) as accessible tablist/toolbars · 4.3 Markdown input rules · 4.4 continuous page view (A4 width, page-break guides) + header/footer fields · 4.5 spell-check: spellbook command + ProseMirror decorations, debounced · 4.6 find & replace, word count, undo/redo · 4.7 autosave (1.5 s idle) + recent list + backup folder rotation · 4.8 open .docx (mammoth), .txt, .md · 4.9 export .docx/.dotx (PAGE/NUMPAGES fields), HTML, PDF (TipTap JSON → Typst) · 4.10 "Trabajo de clase" one-click template (Arial if installed, else Liberation Sans; 12 pt; 1.5; justified; bold headings; header with author name; footer "página X de Y").
-*Done when:* a class paper can be written, spell-checked and exported to docx and PDF with correct page numbering.
+- 4.1 `.odoc` format + open/save commands + recent documents
+- 4.2 TipTap base: bold, italic, underline, font family/size, alignment + justify, line spacing, lists, indent, Markdown input rules (`# `, `- `), undo/redo
+- 4.3 ribbon (Inicio, Insertar, Diseño, Exportar) as tablist + toolbars with roving tabindex; insert image (alt text asked), table, link, code block
+- 4.4 continuous page view (A4 width, page-break guides), editable header and footer, page settings
+- 4.5 autosave 1.5 s after typing stops, visible "Guardado" status, automatic backups to a local folder (last 10 per document)
+- 4.6 find and replace, word count · 4.7 spell-check: spellbook command, debounced decorations, keyboard-reachable suggestions, personal dictionary
+- 4.8 open .docx (mammoth → DOMPurify → TipTap), .txt, .md (markdown-it)
+- 4.9 export .docx / .dotx (headings, header/footer, PAGE and NUMPAGES fields, alt text) and HTML (`lang="es"`, standalone)
+- 4.10 export PDF: TipTap JSON → Typst through the JSON input; tagged, title, language
+- 4.11 "Trabajo de clase": Arial if installed else Liberation Sans, 12 pt, 1.5 spacing, justified, bold section headings, header with the configurable name, footer "página X de Y"
+- *Done when:* a class paper is written, spell-checked, reopened from recents and exported to .docx and PDF with correct page numbers; ribbon and editor work with the keyboard alone (Esc leaves the editing area).
 
-**Phase 5 — Extras and audit**
-5.1 grid component (keyboard navigation, aria-grid) · 5.2 HyperFormula esES (SUMA, PROMEDIO, + − * /) · 5.3 number and currency formats · 5.4 xlsx/CSV open and export · 5.5 AI: key in keyring (desktop) or app-private storage (Android), consent dialog before each first send, "Corregir"/"Resumir" · 5.6 performance and polish · 5.7 full WCAG 2.2 AA + compliance audit, README with screenshots, release.yml.
-*Done when:* release artifacts build in CI and COMPLIANCE.md is fully checked.
+**Phase 5 — Spreadsheet, AI, audit**
+- 5.1 grid: `role="grid"`, arrow keys, Enter/F2 edit, formula bar · 5.2 HyperFormula `esES` (SUMA, PROMEDIO, + − × ÷), errors in plain Spanish
+- 5.3 number and currency formats · 5.4 open/export .xlsx and CSV (function names mapped Spanish ↔ English; CSV `;` and UTF-8 BOM options)
+- 5.5 AI settings: endpoint, model, own API key in `secrets`, off by default; consent screen naming the host, stored with date, revocable
+- 5.6 "Corregir" and "Resumir" (Tab 2 text only): status "Enviando a <host>…", result shown as a preview to accept or discard
+- 5.7 polish: empty states, error texts, phone performance
+- 5.8 `release.yml` (deb, AppImage, NSIS, APK signed from secrets; fails unless the tag version is greater than the last release, so `versionCode` always grows; same identifier, so NSIS and .deb upgrade in place) [CI]; N → N+1 upgrade keeps data on Windows, Linux, Android [user]
+- 5.9 full WCAG 2.2 AA + compliance audit; ACCESIBILIDAD.md and PRIVACIDAD.md final; manual Orca / NVDA / TalkBack notes [user]
+- 5.10 README.md final, in Spanish: what it is, screenshots, build on Ubuntu / Windows / Android, release keystore (create once, back up, never lose), installing an update over the previous version, Verifactu notice, gestor questions
+- *Done when:* every COMPLIANCE.md line is `[x]` or `[~]` with the gap written down; release artifacts build [CI]; nothing in the repo or app claims certification.
 
-## 9. Compliance summary (full checklist in docs/COMPLIANCE.md)
+## 9. Compliance and accessibility summary (full checklist: `docs/COMPLIANCE.md`)
 
-- **RD 1619/2012 art. 6:** number + series, issue date, operation date if different, issuer and recipient name, NIF and address, description, quantity and unit price, base, VAT rate and amount (or ISP wording "Inversión del sujeto pasivo, art. 84.Uno.2º.f LIVA"; this text is configurable), total. Correlative numbering per series. Separate R series. Rectificativas identify the original and the reason (art. 15). IRPF and ISP are configurable, not hardcoded.
-- **Verifactu (RD 1007/2023):** no claims and no submission to AEAT. Notice "opendocx genera plantillas. Consulta con tu gestor su uso para facturar." in Ajustes and the README. The words "certificado" and "homologado" never appear. A future module would plug in at `issue()` through a hook trait in crates/core.
-- **GDPR/LOPDGDD:** local only; no telemetry; network used only for LAN sync and opt-in AI; encrypted sync and backups; PIN or biometric lock; export of all data; client erasure with a retention warning; PRIVACIDAD.md + screen in Ajustes; AI consent before sending.
-- **Licences:** GPL-3.0-or-later; cargo-deny + npm checker fail CI on non-allowlisted licences (allow: MIT, Apache-2.0, BSD-2/3, ISC, MPL-2.0, Zlib, Unicode-3.0, OFL-1.1 for fonts, GPL-3.0, LGPL-3.0, CC0); THIRD_PARTY_LICENSES.md is generated; Arial is not bundled.
-- **WCAG 2.2 AA:** keyboard only with visible focus (2.4.7/2.4.11); labels and inline errors (3.3.1–3.3.3); aria-live status messages (4.1.3); contrast 4.5:1 for text and 3:1 for UI in both themes (purple tokens checked); reflow at 200 % (1.4.4/1.4.10); targets ≥ 24 px (2.5.8), 44 px in "Facturas"; `prefers-reduced-motion`; status never shown by colour alone; tagged PDF; docx with real headings and table headers; axe-core in component tests; manual checks with Orca, NVDA and TalkBack.
+**Legal (safest design; the gestor confirms)**
+- **RD 1619/2012:** number + series; issue date; operation date if different; issuer and recipient name, NIF, address; description, quantity, unit price; base; VAT rate and amount, or the configurable legend "Inversión del sujeto pasivo (art. 84.Uno.2.º f) Ley 37/1992)"; IRPF shown separately; total; 2 decimals. Correlative per series (§5), separate R series, correctives identify original + reason, issued invoices immutable (§7). Rates and legends are settings.
+- **Verifactu (RD 1007/2023):** no claim, no submission, no chained hashes; the words "certificado", "homologado", "garantizado" never appear. Notice in Ajustes and README: "opendocx genera plantillas. Consulta con tu gestor su uso para facturar." Seam: `IssueHook`.
+- **GDPR / LOPDGDD:** local data only; no telemetry, analytics or ads; network limited to LAN sync and opt-in AI with consent (no update checks); encrypted sync and backups with published libraries; PIN or device lock; export all data; client erasure keeping tax-required invoices; PRIVACIDAD.md + Ajustes screen (states plainly: DB not encrypted at rest, Drive folder syncs to Google, a lost phone cannot be wiped).
+- **USA:** no data collection; WCAG 2.2 AA; published open-source crypto only.
+- **Licences:** GPL-3.0-or-later; gate script + THIRD_PARTY_LICENSES.md; Arial never bundled (Liberation Sans fallback).
+- **Questions for the gestor (README):** (1) whether storing invoice records makes opendocx a "sistema informático de facturación" under RD 1007/2023 once the obligation starts (currently scheduled for 2027 for the self-employed), and what to use then; (2) recovery series and per-device quote numbering; (3) IRPF rate and when ISP or 10 % VAT applies; (4) rectification by differences; (5) retention periods and what to do after them.
+
+**Accessibility — WCAG 2.2 AA (checked every phase)**
+| Criterion | How |
+|---|---|
+| 2.1.1, 2.1.2, 2.1.4 keyboard | Native controls first; ARIA patterns only for tabs, combobox, ribbon toolbar, grid; no single-key shortcuts; Esc leaves editor and grid |
+| 2.4.3, 2.4.7, 2.4.11 focus | DOM order = visual order; 2 px focus ring token; sticky bars never cover the focused element; dialogs return focus |
+| 1.3.1, 4.1.2, 3.3.2 semantics | Real headings, tables and `<label>`; hints and errors linked with `aria-describedby` |
+| 4.1.3 status | One polite live region (Toaster): "Factura guardada", sync result; errors stay until dismissed |
+| 1.4.3, 1.4.11, 1.4.1 colour | Tokens tested by `contrast.test.ts` in light and dark; paid/pending/overdue always text + icon |
+| 1.4.4, 1.4.10, 1.4.12 text | rem units, reflow at 320 px and 200 %; Android system font size respected |
+| 2.5.8, 2.5.7 pointer | Targets ≥ 24 px, 44 px in "Facturas"; nothing needs dragging |
+| 3.3.1, 3.3.3, 3.3.7, 3.3.8 forms | Plain-language error next to the field with the fix; data never asked twice; PIN and passwords allow paste; QR has a paste alternative |
+| 2.2.1, 2.3.1, 2.3.3 time and motion | Pairing code can be regenerated; auto-lock time adjustable; `prefers-reduced-motion`; no flashing |
+| 3.1.1 + exports | `lang="es"` in app, HTML, PDF, .docx; tagged PDF with title; .docx headings and table header rows |
+| Process | axe-core in component tests; manual keyboard pass each phase; Orca / NVDA / TalkBack notes [user]; ACCESIBILIDAD.md |
 
 ## 10. Build and test commands
 
-**Linux (Ubuntu 24.04 dev; release built on ubuntu-22.04 so glibc ≤ 2.35 runs on Debian 12)**
+**Linux (Ubuntu 24.04 dev; releases on ubuntu-22.04 so glibc 2.35 also runs on Debian 12)**
 ```
 sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev \
   libayatana-appindicator3-dev librsvg2-dev
 pnpm install
-pnpm tauri dev
-pnpm test            # vitest run
-pnpm check           # svelte-check + tsc
-cargo test --workspace
-cargo deny check licenses && pnpm licenses:check
-pnpm tauri build --bundles deb,appimage
+pnpm tauri dev                      # run the app
+pnpm check && pnpm test             # svelte-check + vitest run
+cargo test --workspace              # money, numbering, immutability, sync, backup
+pnpm licenses:check                 # licence gate, rewrites THIRD_PARTY_LICENSES.md
+pnpm build                          # frontend only (quick check)
+pnpm tauri build --bundles deb      # in this container (AppImage tooling needs downloads)
+pnpm tauri build --bundles deb,appimage   # CI / the user's machine
 ```
-**Windows 10/11** (verified by the user and in CI on windows-latest): install the MSVC Build Tools ("Desktop development with C++"), the WebView2 runtime (preinstalled on 11), Rust (rustup, msvc), Node 22 and pnpm. Then `pnpm install && pnpm tauri build --bundles nsis` → `src-tauri/target/release/bundle/nsis/opendocx_x.y.z_x64-setup.exe`. It is unsigned, so SmartScreen shows "Más información → Ejecutar de todos modos". The first sync shows the Windows firewall prompt; allow "Redes privadas".
-**Android** (verified by the user and in CI): JDK 17, Android SDK (platform 34, build-tools), NDK r27; set `ANDROID_HOME` and `NDK_HOME`; `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android`; `pnpm tauri android init` (once) · `pnpm tauri android dev` (device over USB) · `pnpm tauri android build --apk --target aarch64` → sign with `apksigner` using a local keystore (never committed; CI uses a secret) → install with `adb install`.
+**Windows 10/11** [CI][user]: MSVC Build Tools ("Desktop development with C++"), Rust (rustup, msvc), Node 22, pnpm; WebView2 is preinstalled on 11 and installed by the NSIS bootstrapper on 10.
+```
+pnpm install
+pnpm tauri build --bundles nsis     # src-tauri\target\release\bundle\nsis\opendocx_<version>_x64-setup.exe
+```
+Unsigned installer: SmartScreen → "Más información" → "Ejecutar de todos modos". First pairing triggers the Windows Firewall prompt: allow "Redes privadas" only.
+
+**Android** [CI][user]: JDK 17, Android SDK (platform + build-tools requested by `tauri android init`), NDK; set `ANDROID_HOME` and `NDK_HOME`.
+```
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+pnpm tauri android init             # once (CI: every run)
+pnpm tauri android dev              # phone over USB
+pnpm tauri android build --apk --target aarch64
+```
+Sign every release with the same keystore: create it once (`keytool -genkeypair -v -keystore ~/opendocx-release.jks -alias opendocx -keyalg RSA -keysize 4096 -validity 10000`), back it up with its passwords outside the repo, point the git-ignored `keystore.properties` at it and run `scripts/sign-apk.sh`; CI reads the same keystore from secrets. Update with `adb install -r` or by opening the APK: Android installs over the old version only if the key matches and `versionCode` is higher. Windows/Linux updates: run the new setup .exe / `sudo apt install ./opendocx_<version>_amd64.deb`. CI workflows are committed but stay unverified until the user pushes to GitHub.
+
+## 11. Main risks and fallbacks
+| Risk | Fallback |
+|---|---|
+| `typst-as-lib` lags behind Typst or bloats the APK | Implement Typst's `World` trait directly; measure APK size at 3.12 |
+| `age` on Android / fixed work factor | Argon2id + XChaCha20-Poly1305 container (§6) |
+| UDP broadcast blocked by the router | Address QR / paste; last known addresses |
+| Click-to-map template UI (2.4) proves too hard | Ship 2.2–2.3 (pre-tagged .docx) and document the tags |
+| TLS backend licence for the AI feature | Keep `ai` feature-gated and out of release builds until the gate passes |
+| Auto Backup flag cannot be set without editing `gen/android` | Commit `gen/android` from the user's machine with that one change |
+| Release keystore lost or another key used | Android refuses the update: sync to the PC or export a backup, uninstall, install, re-pair or restore; keep two copies of the keystore |

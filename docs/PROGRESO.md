@@ -25,6 +25,8 @@
 - Svelte 5 + Vite plano (no SvelteKit): más simple
 - El repo vive en `/home/user` (raíz del repo git)
 
+- **Firma (petición del usuario):** las versiones deben poder instalarse encima de la anterior → APK firmado siempre con el mismo keystore propio (fuera del repo; `keystore.properties` ignorado; secretos en CI), `versionCode` creciente, mismo identificador `es.opendocx.app` en Windows/Linux. Se implementa en Fase 3 (Android) y Fase 5 (release.yml); añadir al PLAN en la revisión del architect
+
 ## Problemas abiertos
 - Sin acceso a GitHub en esta sesión (token de `gh` inválido, sin remoto): el repo público `un1vers-tc/opendocx` no está creado; los commits son locales
 - Sin SDK de Android ni Windows aquí: esos builds se documentan + CI y los verifica el usuario
