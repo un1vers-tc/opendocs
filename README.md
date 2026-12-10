@@ -6,13 +6,28 @@ Aplicación libre con dos partes:
    rectificativas para un autónomo, y las guarda en Word (.docx, .dotx) y PDF.
 2. **Word y Excel:** un editor de documentos y una hoja de cálculo sencillos.
 
-Funciona en **Android**, **Windows** y **Linux** (Ubuntu y Debian) con el mismo código. Toda la
-interfaz está en español.
+Está pensada para **Android**, **Windows** y **Linux** (Ubuntu y Debian) con el mismo código; hoy
+solo se ha probado en Linux. Toda la interfaz está en español.
 
 > **Aviso:** opendocx genera plantillas. Consulta con tu gestor su uso para facturar.
 >
 > Tú revisas y emites cada documento y eres responsable de lo que emites. opendocx no envía nada
 > a la Agencia Tributaria.
+
+## Preguntas para tu gestor
+
+opendocx no sustituye a tu gestor. Antes de usarlo para facturar, pregúntale:
+
+1. Si guardar las facturas en opendocx lo convierte en un «sistema informático de facturación»
+   según el Real Decreto 1007/2023 cuando esa obligación empiece para los autónomos, y qué
+   deberías usar entonces.
+2. Si te valen la serie nueva que se abre al recuperar la numeración de un dispositivo perdido
+   (por ejemplo `B-2026-001`) y la numeración de presupuestos y albaranes por dispositivo.
+3. Qué retención de IRPF te corresponde y cuándo aplicar la inversión del sujeto pasivo o el
+   IVA del 10 %.
+4. Si te vale rectificar las facturas «por diferencias» (una rectificativa con los importes en
+   negativo).
+5. Cuánto tiempo debes conservar las facturas y qué hacer cuando pase ese plazo.
 
 ## Estado
 
@@ -26,8 +41,8 @@ Se añadirán cuando existan las pantallas de facturas.
 
 ## Privacidad y accesibilidad
 
-- Tus datos se guardan solo en tus dispositivos. Sin analíticas, sin publicidad, sin nube:
-  [`docs/PRIVACIDAD.md`](docs/PRIVACIDAD.md).
+- Tus datos se guardan solo en tus dispositivos. Sin cuentas, sin analíticas, sin publicidad y
+  sin servidores de opendocx: [`docs/PRIVACIDAD.md`](docs/PRIVACIDAD.md).
 - Objetivo de accesibilidad WCAG 2.2 AA: [`docs/ACCESIBILIDAD.md`](docs/ACCESIBILIDAD.md).
 
 ## Compilar
@@ -113,3 +128,5 @@ pnpm licenses:check
 
 [GPL-3.0-or-later](LICENSE). Software libre, sin garantía. Las licencias de las dependencias
 están en [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+
+Word y Excel son marcas de Microsoft. opendocx no está afiliado a Microsoft.

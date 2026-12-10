@@ -221,7 +221,11 @@ mod tests {
             let got = validate_tax_id(input);
             if case["valid"].as_bool().unwrap() {
                 let id = got.unwrap_or_else(|e| panic!("{input}: {e:?}"));
-                assert_eq!(id.normalized, case["normalized"].as_str().unwrap(), "{input}");
+                assert_eq!(
+                    id.normalized,
+                    case["normalized"].as_str().unwrap(),
+                    "{input}"
+                );
                 let kind = serde_json::to_value(id.kind).unwrap();
                 assert_eq!(kind, case["kind"], "{input}");
             } else {
@@ -239,7 +243,11 @@ mod tests {
             if case["valid"].as_bool().unwrap() {
                 let iban = got.unwrap_or_else(|e| panic!("{input}: {e:?}"));
                 assert_eq!(iban, case["normalized"].as_str().unwrap(), "{input}");
-                assert_eq!(format_iban(&iban), case["display"].as_str().unwrap(), "{input}");
+                assert_eq!(
+                    format_iban(&iban),
+                    case["display"].as_str().unwrap(),
+                    "{input}"
+                );
             } else {
                 let error = got.expect_err(input);
                 assert_eq!(error.code(), case["error"].as_str().unwrap(), "{input}");

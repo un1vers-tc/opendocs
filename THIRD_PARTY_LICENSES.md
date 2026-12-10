@@ -9,7 +9,7 @@ build tools and development dependencies as well as what is shipped.
 Fonts: Arial is not bundled. Liberation Sans (SIL OFL-1.1) is used as the
 metric-compatible fallback when it is added to the app.
 
-## npm packages (109)
+## npm packages (110)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -48,6 +48,7 @@ metric-compatible fallback when it is added to the app.
 | ansi-styles | 5.2.0 | MIT |
 | aria-query | 5.3.0, 5.3.1 | Apache-2.0 |
 | assertion-error | 2.0.1 | MIT |
+| axe-core | 4.14.1 | MPL-2.0 |
 | axobject-query | 4.1.0 | Apache-2.0 |
 | bcp-47 | 2.1.2 | MIT |
 | bcp-47-match | 2.0.3 | MIT |
@@ -123,7 +124,7 @@ metric-compatible fallback when it is added to the app.
 | xmlchars | 2.2.0 | MIT |
 | zimmerframe | 1.1.5 | MIT |
 
-## Cargo crates (405)
+## Cargo crates (413)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -206,6 +207,8 @@ metric-compatible fallback when it is added to the app.
 | erased-serde | 0.4.11 | MIT OR Apache-2.0 |
 | event-listener | 5.4.2 | Apache-2.0 OR MIT |
 | event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT |
+| fallible-iterator | 0.3.0 | MIT/Apache-2.0 |
+| fallible-streaming-iterator | 0.1.9 | MIT/Apache-2.0 |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT |
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 |
 | field-offset | 0.3.6 | MIT OR Apache-2.0 |
@@ -246,6 +249,7 @@ metric-compatible fallback when it is added to the app.
 | gtk3-macros | 0.19.0 | MIT |
 | hashbrown | 0.12.3 | MIT OR Apache-2.0 |
 | hashbrown | 0.17.2 | MIT OR Apache-2.0 |
+| hashlink | 0.12.3 | MIT OR Apache-2.0 |
 | heck | 0.5.0 | MIT OR Apache-2.0 |
 | hex | 0.4.3 | MIT OR Apache-2.0 |
 | html5ever | 0.40.1 | MIT OR Apache-2.0 |
@@ -300,6 +304,7 @@ metric-compatible fallback when it is added to the app.
 | libdbus-sys | 0.2.7 | Apache-2.0/MIT |
 | libloading | 0.9.1 | ISC |
 | libredox | 0.1.25 | MIT |
+| libsqlite3-sys | 0.40.0 | MIT |
 | link-section | 0.19.4 | Apache-2.0 OR MIT |
 | litemap | 0.8.3 | Unicode-3.0 |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 |
@@ -374,6 +379,8 @@ metric-compatible fallback when it is added to the app.
 | regex-automata | 0.4.19 | MIT OR Apache-2.0 |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 |
 | reqwest | 0.13.5 | MIT OR Apache-2.0 |
+| rsqlite-vfs | 0.2.0 | MIT |
+| rusqlite | 0.43.0 | MIT |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 |
 | rustc-hash | 2.1.4 | Apache-2.0 OR MIT |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 |
@@ -408,6 +415,7 @@ metric-compatible fallback when it is added to the app.
 | softbuffer | 0.4.8 | MIT OR Apache-2.0 |
 | soup3 | 0.9.0 | MIT |
 | soup3-sys | 0.9.0 | MIT |
+| sqlite-wasm-rs | 0.6.3 | MIT |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
 | static_vcruntime | 3.0.0 | MIT OR Apache-2.0 OR Zlib |
 | string_cache | 0.11.0 | MIT OR Apache-2.0 |
@@ -465,6 +473,7 @@ metric-compatible fallback when it is added to the app.
 | utf_types | 1.0.0 | Apache-2.0 OR MIT |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT |
 | uuid | 1.29.3 | Apache-2.0 OR MIT |
+| vcpkg | 0.2.15 | MIT/Apache-2.0 |
 | version_check | 0.9.5 | MIT/Apache-2.0 |
 | version-compare | 0.2.1 | MIT |
 | vswhom | 0.1.0 | MIT |

@@ -47,5 +47,7 @@ export const es = {
     version: "Versión",
     license: "Licencia",
     licenseDetail: "Software libre, sin garantía. Puedes usarlo, estudiarlo, modificarlo y compartirlo.",
+    copyright: "© 2026 autores de opendocx.",
+    trademarks: "Word y Excel son marcas de Microsoft. opendocx no está afiliado a Microsoft.",
   },
 } as const;

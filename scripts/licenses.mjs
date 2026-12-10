@@ -3,8 +3,11 @@
 // Lists every npm and Cargo dependency, writes THIRD_PARTY_LICENSES.md and
 // exits with code 1 if any dependency has a licence that is not on the
 // allowlist below. Run with: pnpm licenses:check
+// Regenerate THIRD_PARTY_LICENSES.md on Linux x64 (as CI does): pnpm lists only
+// the optional packages installed for the current platform.
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 /** SPDX identifiers that can be combined with GPL-3.0-or-later. */
 const ALLOWED = new Set([
@@ -125,4 +128,5 @@ ${table(cargo)}
   console.log(`Licences OK: ${npm.length} npm packages, ${cargo.length} crates.`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+// Run only when executed directly (works on Windows and with spaces in the path).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

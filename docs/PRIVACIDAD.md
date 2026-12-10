@@ -6,11 +6,14 @@ opendocx está hecho para que tus datos no salgan de tus dispositivos.
 
 | Dato | Dónde se guarda |
 |---|---|
-| Tus datos de autónomo (nombre, NIF, dirección, teléfono, correo, IBAN, logo) | Solo en tu dispositivo, en la carpeta de datos de la aplicación |
-| Clientes (nombre, NIF, dirección) | Solo en tu dispositivo |
-| Facturas, presupuestos, albaranes y su estado de pago | Solo en tu dispositivo |
-| Documentos y hojas de cálculo del editor | En la carpeta que tú elijas |
-| Tema claro u oscuro y otras preferencias | Solo en tu dispositivo |
+| Tus datos de autónomo (nombre, NIF, dirección, teléfono, correo, IBAN, logo) | Solo en tus dispositivos, en la carpeta de datos de la aplicación |
+| Clientes (nombre, NIF, dirección) | Solo en tus dispositivos |
+| Facturas, presupuestos, albaranes y su estado de pago | Solo en tus dispositivos |
+| Los PDF y .docx que exportas, y los documentos del editor | En la carpeta que tú elijas |
+| Tema claro u oscuro y otras preferencias | Solo en el dispositivo |
+
+Si eliges una carpeta que otro servicio sincroniza (Google Drive, OneDrive…), ese servicio
+recibe una copia de los archivos que guardes en ella.
 
 Carpeta de datos de la aplicación:
 
@@ -21,8 +24,10 @@ Carpeta de datos de la aplicación:
 ## Qué no hace opendocx
 
 - No recoge datos de uso, no tiene analíticas ni publicidad.
-- No tiene cuentas de usuario ni servidores en la nube.
-- No envía nada a la Agencia Tributaria ni a ningún tercero.
+- No tiene cuentas de usuario ni servidores propios.
+- No envía nada a la Agencia Tributaria.
+- No envía nada a terceros, salvo al servicio de IA que tú actives y solo con tu permiso.
+- No busca actualizaciones por Internet.
 
 ## Cuándo se usa la red
 
@@ -34,15 +39,25 @@ Carpeta de datos de la aplicación:
 
 Fuera de esos dos casos, opendocx no se conecta a Internet.
 
+## Límites que debes conocer
+
+- **La base de datos no está cifrada dentro del dispositivo.** Está protegida por tu usuario del
+  sistema (o por el almacenamiento privado de Android). Protege el dispositivo con contraseña o
+  bloqueo de pantalla. Las copias de seguridad y la sincronización sí van cifradas.
+- **opendocx no puede borrar a distancia los datos de un móvil perdido.** Puedes desvincularlo
+  para que deje de sincronizar, pero lo que ya tenía guardado sigue en él. Usa el bloqueo de
+  pantalla del móvil.
+- Los PDF y .docx que exportas o compartes ya no dependen de opendocx: quien los reciba los tiene.
+
 ## Tus derechos sobre los datos
 
-Los datos son tuyos y están en tu dispositivo. Cuando estas funciones estén disponibles podrás:
+Los datos son tuyos y están en tus dispositivos. Cuando estas funciones estén disponibles podrás:
 
 - **Exportar todos tus datos** (portabilidad).
 - **Borrar los datos personales de un cliente** (derecho de supresión). Las facturas ya emitidas
-  se conservan, porque la ley obliga a guardarlas durante un plazo (consulta con tu gestor cuál
-  te corresponde; lo habitual son 4 años a efectos fiscales y 6 años para los libros y
-  justificantes de la actividad).
+  se conservan, porque la ley obliga a guardarlas durante un plazo: lo habitual son 4 años a
+  efectos fiscales (Ley General Tributaria, art. 66) y 6 años si te aplica el Código de Comercio
+  (art. 30). Confírmalo con tu gestor.
 - **Hacer copias de seguridad cifradas** con una contraseña que solo conoces tú.
 
 Si guardas datos de tus clientes, tú eres el responsable de esos datos. opendocx te ayuda a

@@ -13,6 +13,7 @@
   --text-muted: #5b556b;
   --border: #867f96;
   --primary: #6d28d9;
+  --primary-hover: #5b21b6;
   --on-primary: #ffffff;
   --primary-text: #5b21b6;
   --focus: #4c1d95;
@@ -30,6 +31,7 @@
   --text-muted: #b9b2ca;
   --border: #8d86a0;
   --primary: #c4b5fd;
+  --primary-hover: #ddd6fe;
   --on-primary: #1e1033;
   --primary-text: #c4b5fd;
   --focus: #e9d5ff;
@@ -58,10 +60,10 @@
 }
 
 html {
-  /* 100% keeps the user's / system font size (Android font scale, 200% zoom). */
+  /* 100% keeps the user's / system font size; all sizes below are in rem. */
   font-size: 100%;
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
+  /* Focused elements scroll clear of the fixed messages at the bottom (WCAG 2.4.11). */
+  scroll-padding-bottom: 8rem;
 }
 
 body {
@@ -132,8 +134,8 @@ textarea {
 }
 
 .btn-primary:hover {
-  background: var(--primary);
-  filter: brightness(1.1);
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
 }
 
 .btn-big {

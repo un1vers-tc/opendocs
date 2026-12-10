@@ -28,6 +28,14 @@ let current = $state<Theme>("light");
 export function initTheme(): void {
   current = readSaved() ?? systemTheme();
   apply(current);
+  // Follow later changes of the system theme until the user picks one here.
+  if (typeof matchMedia === "function") {
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (readSaved() !== null) return;
+      current = systemTheme();
+      apply(current);
+    });
+  }
 }
 
 export function getTheme(): Theme {

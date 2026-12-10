@@ -1,23 +1,46 @@
 <script lang="ts">
   import { es } from "../i18n/es";
-  import { dismiss, getToasts } from "./toast.svelte";
+  import { dismiss, getToasts, pause, resume } from "./toast.svelte";
 
   const icons = { info: "ℹ️", ok: "✅", error: "⚠️" } as const;
 </script>
 
-<!-- The live region is always in the DOM so that new messages are announced. -->
-<div class="toaster" role="status" aria-live="polite" aria-label={es.a11y.notifications}>
+<!--
+  Live region with the text only, always in the DOM so new messages are
+  announced. The visible list below carries the close buttons.
+-->
+<div class="sr-only" role="status" aria-live="polite">
+  {#each getToasts() as toast (toast.id)}
+    <p>{toast.text}</p>
+  {/each}
+</div>
+
+<section
+  class="toaster"
+  aria-label={es.a11y.notifications}
+  onpointerenter={pause}
+  onpointerleave={resume}
+  onfocusin={pause}
+  onfocusout={resume}
+>
   {#each getToasts() as toast (toast.id)}
     <div class="toast toast-{toast.kind}">
       <span aria-hidden="true">{icons[toast.kind]}</span>
-      <span class="toast-text">{toast.text}</span>
-      <button type="button" class="toast-close" onclick={() => dismiss(toast.id)}>
+      <span class="toast-text" aria-hidden="true">{toast.text}</span>
+      <button
+        type="button"
+        class="toast-close"
+        aria-label="{es.a11y.close}: {toast.text}"
+        onclick={() => dismiss(toast.id)}
+        onkeydown={(event) => {
+          if (event.key === "Escape") dismiss(toast.id);
+        }}
+      >
         <span aria-hidden="true">✕</span>
-        <span class="sr-only">{es.a11y.close}</span>
       </button>
     </div>
   {/each}
-</div>
+</section>
 
 <style>
   .toaster {

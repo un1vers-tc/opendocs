@@ -21,7 +21,9 @@ pub enum Error {
     /// An issued invoice cannot be edited or deleted.
     Immutable,
     /// This device does not hold the invoice numbering ("talonario").
-    LeaseNotHeld { holder: String },
+    LeaseNotHeld {
+        holder: String,
+    },
     /// A rule other than the above refused the operation.
     Rule(&'static str),
     /// The database was written by a newer version of opendocx.

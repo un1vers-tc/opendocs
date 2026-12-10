@@ -49,3 +49,16 @@ Thumbs.db
 
 # Rust workspace build output
 /target/
+
+# local agent permissions, signing material, built packages
+.claude/settings.local.json
+*.p12
+*.pfx
+*.apk
+*.aab
+# real documents dropped at the repo root
+/*.pdf
+/*.docx
+/*.dotx
+/*.xlsx
+/exports/

@@ -85,9 +85,11 @@ impl Db {
         }
 
         let device_id = match conn
-            .query_row("SELECT value FROM local_meta WHERE key = 'device_id'", [], |row| {
-                row.get::<_, String>(0)
-            })
+            .query_row(
+                "SELECT value FROM local_meta WHERE key = 'device_id'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
             .optional()?
         {
             Some(id) => id,
@@ -136,9 +138,11 @@ impl<'a> WriteTx<'a> {
     /// next local sequence number.
     pub fn stamp(&self) -> Result<Stamp> {
         let seq = self.next_seq()?;
-        let last: String =
-            self.tx
-                .query_row("SELECT value FROM local_meta WHERE key = 'hlc'", [], |row| row.get(0))?;
+        let last: String = self.tx.query_row(
+            "SELECT value FROM local_meta WHERE key = 'hlc'",
+            [],
+            |row| row.get(0),
+        )?;
         let hlc = hlc::next(&last, now_ms(), &self.device_id[..8]);
         self.tx
             .execute("UPDATE local_meta SET value = ?1 WHERE key = 'hlc'", [&hlc])?;
@@ -227,9 +231,7 @@ mod tests {
     #[test]
     fn stamps_increase_and_failed_writes_roll_back() {
         let mut db = Db::open_in_memory().unwrap();
-        let (a, b) = db
-            .write(|tx| Ok((tx.stamp()?, tx.stamp()?)))
-            .unwrap();
+        let (a, b) = db.write(|tx| Ok((tx.stamp()?, tx.stamp()?))).unwrap();
         assert_eq!((a.seq, b.seq), (1, 2));
         assert!(a.hlc < b.hlc);
         assert!(a.hlc.ends_with(&db.device_id()[..8]));
@@ -240,7 +242,10 @@ mod tests {
         });
         assert!(failed.is_err());
         let c = db.write(|tx| tx.stamp()).unwrap();
-        assert_eq!(c.seq, 3, "the failed transaction must not consume a sequence number");
+        assert_eq!(
+            c.seq, 3,
+            "the failed transaction must not consume a sequence number"
+        );
     }
 
     #[test]
@@ -250,7 +255,8 @@ mod tests {
         let path = dir.join("opendocx.sqlite3");
         drop(Db::open(&path).unwrap());
         let conn = Connection::open(&path).unwrap();
-        conn.pragma_update(None, "user_version", SCHEMA_VERSION + 1).unwrap();
+        conn.pragma_update(None, "user_version", SCHEMA_VERSION + 1)
+            .unwrap();
         drop(conn);
         assert!(matches!(Db::open(&path), Err(Error::SchemaTooNew)));
         std::fs::remove_dir_all(&dir).unwrap();

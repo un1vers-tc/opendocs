@@ -7,12 +7,5 @@ pub const DEFAULT_SYNC_PORT: u16 = 47615;
 /// File extension of the encrypted backup ("Exportar copia").
 pub const BACKUP_EXTENSION: &str = "opendocx-backup";
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn port_is_unprivileged() {
-        assert!(DEFAULT_SYNC_PORT > 1024);
-    }
-}
+// The sync port must not need administrator rights.
+const _: () = assert!(DEFAULT_SYNC_PORT > 1024);

@@ -286,6 +286,7 @@ Cargo workspace: `crates/*` + `src-tauri`. Never committed: `/data`, `*.opendocx
 - 5.6 "Corregir" and "Resumir" (Tab 2 text only): status "Enviando a <host>…", result shown as a preview to accept or discard
 - 5.7 polish: empty states, error texts, phone performance
 - 5.8 `release.yml` (deb, AppImage, NSIS, APK signed from secrets; fails unless the tag version is greater than the last release, so `versionCode` always grows; same identifier, so NSIS and .deb upgrade in place) [CI]; N → N+1 upgrade keeps data on Windows, Linux, Android [user]
+- 5.8b full third-party licence and NOTICE texts for shipped code generated into `src-tauri/resources/licenses/` and bundled; "Acerca de" buttons «Ver licencia» / «Ver licencias de terceros» open them offline (REVIEW-phase0 M2; before any installer or APK is shared)
 - 5.9 full WCAG 2.2 AA + compliance audit; ACCESIBILIDAD.md and PRIVACIDAD.md final; manual Orca / NVDA / TalkBack notes [user]
 - 5.10 README.md final, in Spanish: what it is, screenshots, build on Ubuntu / Windows / Android, release keystore (create once, back up, never lose), installing an update over the previous version, Verifactu notice, gestor questions
 - *Done when:* every COMPLIANCE.md line is `[x]` or `[~]` with the gap written down; release artifacts build [CI]; nothing in the repo or app claims certification.

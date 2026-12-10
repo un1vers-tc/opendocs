@@ -6,7 +6,10 @@ la norma europea EN 301 549, del Acta Europea de Accesibilidad y de la Sección 
 
 Esta declaración describe un objetivo y el estado de las comprobaciones. No es una certificación.
 
-## Qué hacemos
+## Qué nos proponemos
+
+La aplicación está en desarrollo. Esto es lo que aplicamos a cada pantalla a medida que se
+construye; hoy solo existe la estructura base (secciones, tema y ajustes).
 
 - **Teclado:** todo se puede usar sin ratón. El foco siempre se ve y sigue un orden lógico. Hay un
   enlace «Saltar al contenido» al principio.
@@ -30,7 +33,8 @@ Esta declaración describe un objetivo y el estado de las comprobaciones. No es 
 |---|---|
 | Pruebas automáticas de contraste (claro y oscuro) | Hecha en cada cambio |
 | Navegación por teclado de las pestañas principales | Hecha (prueba automática) |
-| Ampliación al 200 % en pantalla de móvil | Hecha en la estructura base |
+| Ampliación al 200 % en pantalla de móvil | Hecha en Chromium a 360 px; pendiente en Android |
+| Revisión automática con axe-core de las tres secciones | Hecha en cada cambio |
 | Orca (Linux) | Pendiente |
 | NVDA (Windows) | Pendiente |
 | TalkBack (Android) | Pendiente |

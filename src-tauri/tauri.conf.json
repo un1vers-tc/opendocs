@@ -5,7 +5,7 @@
   "identifier": "es.opendocx.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
-    "devUrl": "http://localhost:1420",
+    "devUrl": "http://127.0.0.1:1420",
     "beforeBuildCommand": "pnpm build",
     "frontendDist": "../dist"
   },
@@ -20,7 +20,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; object-src 'none'"
     }
   },
   "bundle": {
@@ -28,6 +28,11 @@
     "targets": "all",
     "category": "Office",
     "license": "GPL-3.0-or-later",
+    "copyright": "© 2026 autores de opendocx. GPL-3.0-or-later.",
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../THIRD_PARTY_LICENSES.md": "THIRD_PARTY_LICENSES.md"
+    },
     "shortDescription": "Plantillas de facturas y editor de documentos",
     "longDescription": "opendocx genera plantillas de facturas, presupuestos y albaranes, e incluye un editor de documentos y hojas de cálculo. Los datos se guardan solo en tus dispositivos.",
     "icon": [

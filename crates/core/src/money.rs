@@ -131,7 +131,9 @@ mod tests {
     }
 
     fn int(value: &Value, key: &str) -> i64 {
-        value[key].as_i64().unwrap_or_else(|| panic!("missing {key}"))
+        value[key]
+            .as_i64()
+            .unwrap_or_else(|| panic!("missing {key}"))
     }
 
     #[test]
@@ -151,7 +153,11 @@ mod tests {
                 .iter()
                 .map(|v| v.as_i64().unwrap())
                 .collect();
-            let got = totals(&lines, int(case, "iva_bp") as u32, int(case, "irpf_bp") as u32);
+            let got = totals(
+                &lines,
+                int(case, "iva_bp") as u32,
+                int(case, "irpf_bp") as u32,
+            );
             let want = Totals {
                 base_cents: int(case, "base_cents"),
                 iva_cents: int(case, "iva_cents"),
@@ -165,7 +171,10 @@ mod tests {
     #[test]
     fn format_matches_the_shared_fixture() {
         for case in fixture()["format"].as_array().unwrap() {
-            assert_eq!(format_cents(int(case, "cents")), case["text"].as_str().unwrap());
+            assert_eq!(
+                format_cents(int(case, "cents")),
+                case["text"].as_str().unwrap()
+            );
         }
     }
 

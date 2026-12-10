@@ -40,6 +40,7 @@
       <dt>{es.ajustes.license}</dt>
       <dd>{info?.license ?? "GPL-3.0-or-later"}. {es.ajustes.licenseDetail}</dd>
     </dl>
+    <p class="muted small">{es.ajustes.copyright} {es.ajustes.trademarks}</p>
   </div>
 </section>
 
@@ -62,5 +63,10 @@
 
   dd {
     margin: 0;
+  }
+
+  .small {
+    margin: var(--space-3) 0 0;
+    font-size: 0.9375rem;
   }
 </style>
