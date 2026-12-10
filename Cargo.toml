@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/sync", "crates/export", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/un1vers-tc/opendocx"
+
+[workspace.dependencies]
+opendocx-core = { path = "crates/core" }
+opendocx-sync = { path = "crates/sync" }
+opendocx-export = { path = "crates/export" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Size-oriented release profile (https://tauri.app/concept/size/)
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
