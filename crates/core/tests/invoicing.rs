@@ -1,0 +1,553 @@
+//! Numbering, issuing and immutability of invoices (RD 1619/2012 rules that
+//! the app enforces). All names, tax ids and amounts are invented.
+
+use opendocx_core::db::{Db, WriteTx};
+use opendocx_core::documents::{self, IssueHook};
+use opendocx_core::error::{Error, Result};
+use opendocx_core::model::{
+    ClientInput, DocKind, DocStatus, Document, DocumentFilter, DocumentInput, Issuer, IvaMode,
+    LineInput, PaymentStatus, Unit,
+};
+use opendocx_core::{clients, settings};
+
+const TODAY: &str = "2026-03-10";
+
+/// A database with the installation created, an issuer and one client.
+fn setup() -> (Db, String) {
+    let mut db = Db::open_in_memory().unwrap();
+    let client = db
+        .write(|tx| {
+            settings::initialize_installation(tx, "PC de pruebas")?;
+            settings::set_issuer(
+                tx,
+                &Issuer {
+                    legal_name: "Pladur Inventado".into(),
+                    nif: "12345678Z".into(),
+                    address: "Calle Falsa 1".into(),
+                    postal_code: "28001".into(),
+                    city: "Madrid".into(),
+                    ..Issuer::default()
+                },
+            )?;
+            clients::save_client(
+                tx,
+                None,
+                &ClientInput {
+                    name: "Reformas Ejemplo SL".into(),
+                    nif: "B12345674".into(),
+                    address: "Avenida Imaginaria 2".into(),
+                    ..ClientInput::default()
+                },
+            )
+        })
+        .unwrap();
+    (db, client.id)
+}
+
+fn line(description: &str, quantity_milli: i64, unit_price_cents: i64) -> LineInput {
+    LineInput {
+        catalogue_item_id: None,
+        description: description.into(),
+        quantity_milli,
+        unit: Unit::M2,
+        unit_price_cents,
+    }
+}
+
+/// 12,5 m² × 15,50 € + 1 × 47,50 € = 241,25 € base.
+fn input(client_id: &str) -> DocumentInput {
+    DocumentInput {
+        client_id: Some(client_id.to_owned()),
+        issue_date: None,
+        operation_date: None,
+        due_date: None,
+        iva_mode: IvaMode::General,
+        irpf_bp: 1500,
+        lines: vec![
+            line("Tabique de pladur", 12_500, 1550),
+            line("Remates", 1_000, 4750),
+        ],
+        notes: String::new(),
+        rectification_reason: None,
+        ready_to_issue: false,
+    }
+}
+
+fn draft(db: &mut Db, kind: DocKind, input: &DocumentInput) -> Document {
+    db.write(|tx| {
+        let doc = documents::create(tx, kind)?;
+        documents::save(tx, &doc.id, input)
+    })
+    .unwrap()
+}
+
+fn issue(db: &mut Db, id: &str, today: &str) -> Result<Document> {
+    db.write(|tx| documents::issue(tx, id, today))
+}
+
+fn issued(db: &mut Db, kind: DocKind, input: &DocumentInput, today: &str) -> Document {
+    let doc = draft(db, kind, input);
+    issue(db, &doc.id, today).unwrap()
+}
+
+fn number(doc: &Document) -> &str {
+    doc.display_number.as_deref().unwrap()
+}
+
+fn invalid(result: Result<Document>) -> (&'static str, &'static str) {
+    match result {
+        Err(Error::Invalid { field, code }) => (field, code),
+        other => panic!("expected a validation error, got {other:?}"),
+    }
+}
+
+#[test]
+fn invoices_are_correlative_and_frozen_with_their_totals() {
+    let (mut db, client) = setup();
+    let first = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+    let second = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+    let third = issued(&mut db, DocKind::Factura, &input(&client), "2026-03-11");
+    assert_eq!(number(&first), "2026-001");
+    assert_eq!(number(&second), "2026-002");
+    assert_eq!(number(&third), "2026-003");
+
+    assert_eq!(first.status, DocStatus::Emitida);
+    assert_eq!(first.issue_date.as_deref(), Some(TODAY));
+    assert_eq!(
+        (
+            first.base_cents,
+            first.iva_cents,
+            first.irpf_cents,
+            first.total_cents
+        ),
+        (24125, 5066, 3619, 25572)
+    );
+    assert_eq!(first.iva_bp, 2100);
+    assert_eq!(first.issuer.as_ref().unwrap().nif, "12345678Z");
+    assert_eq!(first.client.as_ref().unwrap().nif, "B12345674");
+    assert_eq!(first.content_hash.as_ref().unwrap().len(), 64);
+    assert_ne!(first.content_hash, second.content_hash);
+}
+
+#[test]
+fn a_new_year_starts_a_new_count() {
+    let (mut db, client) = setup();
+    issued(&mut db, DocKind::Factura, &input(&client), "2026-12-30");
+    let next = issued(&mut db, DocKind::Factura, &input(&client), "2027-01-02");
+    assert_eq!(number(&next), "2027-001");
+}
+
+#[test]
+fn issue_dates_keep_the_order_of_the_numbers() {
+    let (mut db, client) = setup();
+    issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+
+    let mut earlier = input(&client);
+    earlier.issue_date = Some("2026-03-05".into());
+    let doc = draft(&mut db, DocKind::Factura, &earlier);
+    assert_eq!(
+        invalid(issue(&mut db, &doc.id, "2026-03-12")),
+        ("issue_date", "before_last_issue")
+    );
+
+    let mut future = input(&client);
+    future.issue_date = Some("2026-03-20".into());
+    let doc = draft(&mut db, DocKind::Factura, &future);
+    assert_eq!(
+        invalid(issue(&mut db, &doc.id, "2026-03-12")),
+        ("issue_date", "future_date")
+    );
+
+    // Neither failed attempt used a number.
+    let next = issued(&mut db, DocKind::Factura, &input(&client), "2026-03-12");
+    assert_eq!(number(&next), "2026-002");
+}
+
+#[test]
+fn a_failed_issue_does_not_use_a_number() {
+    struct Fails;
+    impl IssueHook for Fails {
+        fn on_issue(&self, _tx: &WriteTx<'_>, _document: &Document) -> Result<()> {
+            Err(Error::Rule("hook_failed"))
+        }
+    }
+    let (mut db, client) = setup();
+    let doc = draft(&mut db, DocKind::Factura, &input(&client));
+    let failed = db.write(|tx| documents::issue_with_hook(tx, &doc.id, TODAY, &Fails));
+    assert!(matches!(failed, Err(Error::Rule("hook_failed"))));
+    assert_eq!(
+        documents::get(db.conn(), &doc.id).unwrap().status,
+        DocStatus::Borrador
+    );
+    assert_eq!(number(&issue(&mut db, &doc.id, TODAY).unwrap()), "2026-001");
+}
+
+#[test]
+fn mandatory_fields_are_required_to_issue() {
+    let (mut db, client) = setup();
+
+    let mut no_client = input(&client);
+    no_client.client_id = None;
+    let doc = draft(&mut db, DocKind::Factura, &no_client);
+    assert_eq!(
+        invalid(issue(&mut db, &doc.id, TODAY)),
+        ("client", "required")
+    );
+
+    let mut no_lines = input(&client);
+    no_lines.lines.clear();
+    let doc = draft(&mut db, DocKind::Factura, &no_lines);
+    assert_eq!(
+        invalid(issue(&mut db, &doc.id, TODAY)),
+        ("lines", "required")
+    );
+
+    let mut blank_line = input(&client);
+    blank_line.lines[0].description = "  ".into();
+    let doc = draft(&mut db, DocKind::Factura, &blank_line);
+    assert_eq!(
+        invalid(issue(&mut db, &doc.id, TODAY)),
+        ("lines", "description_required")
+    );
+
+    // An invoice needs the client's NIF and address; a quote does not.
+    let anonymous = db
+        .write(|tx| {
+            clients::save_client(
+                tx,
+                None,
+                &ClientInput {
+                    name: "Vecina Inventada".into(),
+                    ..ClientInput::default()
+                },
+            )
+        })
+        .unwrap();
+    let doc = draft(&mut db, DocKind::Factura, &input(&anonymous.id));
+    assert_eq!(
+        invalid(issue(&mut db, &doc.id, TODAY)),
+        ("client_nif", "required")
+    );
+    let problems = documents::issue_problems(db.conn(), &doc, TODAY).unwrap();
+    let fields: Vec<&str> = problems.iter().map(|p| p.field).collect();
+    assert_eq!(fields, ["client_nif", "client_address"]);
+    let quote = issued(&mut db, DocKind::Presupuesto, &input(&anonymous.id), TODAY);
+    assert_eq!(number(&quote), "P-2026-001");
+
+    // Without issuer details nothing can be issued.
+    let mut empty = Db::open_in_memory().unwrap();
+    empty
+        .write(|tx| settings::initialize_installation(tx, "PC"))
+        .unwrap();
+    let doc = draft(&mut empty, DocKind::Presupuesto, &no_client);
+    assert_eq!(
+        invalid(issue(&mut empty, &doc.id, TODAY)),
+        ("issuer", "required")
+    );
+}
+
+#[test]
+fn issued_invoices_cannot_be_edited_or_deleted() {
+    let (mut db, client) = setup();
+    let invoice = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+
+    let edit = db.write(|tx| documents::save(tx, &invoice.id, &input(&client)));
+    assert!(matches!(edit, Err(Error::Immutable)));
+    let delete = db.write(|tx| documents::delete(tx, &invoice.id));
+    assert!(matches!(delete, Err(Error::Immutable)));
+    let again = issue(&mut db, &invoice.id, TODAY);
+    assert!(matches!(again, Err(Error::Rule("already_issued"))));
+
+    // The database refuses it too, whatever the code above does.
+    for sql in [
+        "UPDATE documents SET total_cents = 1 WHERE id = ?1",
+        "UPDATE documents SET lines_json = '[]' WHERE id = ?1",
+        "UPDATE documents SET client_snapshot_json = '{}' WHERE id = ?1",
+        "UPDATE documents SET issue_date = '2026-01-01' WHERE id = ?1",
+        "UPDATE documents SET deleted = 1 WHERE id = ?1",
+    ] {
+        let error: Error = db.conn().execute(sql, [&invoice.id]).unwrap_err().into();
+        assert!(matches!(error, Error::Immutable), "{sql}: {error:?}");
+    }
+    // Taking the number away, changing it or removing the row is refused as well.
+    for sql in [
+        "UPDATE documents SET status = 'borrador' WHERE id = ?1",
+        "UPDATE documents SET number = 9 WHERE id = ?1",
+        "DELETE FROM documents WHERE id = ?1",
+    ] {
+        let error: Error = db.conn().execute(sql, [&invoice.id]).unwrap_err().into();
+        assert!(
+            matches!(error, Error::Immutable | Error::Rule(_)),
+            "{sql}: {error:?}"
+        );
+    }
+    assert_eq!(documents::get(db.conn(), &invoice.id).unwrap(), invoice);
+
+    // Payment and archive are the only changes allowed.
+    let paid = db
+        .write(|tx| {
+            documents::set_payment(tx, &invoice.id, PaymentStatus::Pagada, Some("2026-03-20"))
+        })
+        .unwrap();
+    assert_eq!(paid.payment_status, PaymentStatus::Pagada);
+    assert_eq!(paid.paid_at.as_deref(), Some("2026-03-20"));
+    let archived = db
+        .write(|tx| documents::set_archived(tx, &invoice.id, true))
+        .unwrap();
+    assert!(archived.archived);
+    assert_eq!(archived.content_hash, invoice.content_hash);
+
+    let visible = documents::list(db.conn(), &DocumentFilter::default()).unwrap();
+    assert!(visible.is_empty());
+    let all = documents::list(
+        db.conn(),
+        &DocumentFilter {
+            include_archived: true,
+            ..DocumentFilter::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].client_name, "Reformas Ejemplo SL");
+}
+
+#[test]
+fn numbers_and_counters_are_guarded_by_the_database() {
+    let (mut db, client) = setup();
+    let invoice = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+    let other = draft(&mut db, DocKind::Factura, &input(&client));
+
+    // A second document can never take the same number.
+    let duplicate = db.conn().execute(
+        "UPDATE documents SET series_code = 'F', year = 2026, number = 1 WHERE id = ?1",
+        [&other.id],
+    );
+    assert!(duplicate.is_err());
+
+    // Counters only move forward and are never removed.
+    assert!(db
+        .conn()
+        .execute("UPDATE series_counters SET last_number = 0", [])
+        .is_err());
+    assert!(db
+        .conn()
+        .execute("DELETE FROM series_counters", [])
+        .is_err());
+
+    // The audit log is append-only.
+    let entries: i64 = db
+        .conn()
+        .query_row(
+            "SELECT count(*) FROM audit_log WHERE action = 'issue' AND entity_id = ?1",
+            [&invoice.id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(entries, 1);
+    assert!(db.conn().execute("DELETE FROM audit_log", []).is_err());
+    assert!(db
+        .conn()
+        .execute("UPDATE audit_log SET action = 'x'", [])
+        .is_err());
+}
+
+#[test]
+fn only_the_holder_of_the_numbering_issues_invoices() {
+    let (mut db, client) = setup();
+    db.write(|tx| {
+        tx.execute("UPDATE lease SET holder_device = 'otro-dispositivo'", [])?;
+        Ok(())
+    })
+    .unwrap();
+
+    let doc = draft(&mut db, DocKind::Factura, &input(&client));
+    match issue(&mut db, &doc.id, TODAY) {
+        Err(Error::LeaseNotHeld { holder }) => assert_eq!(holder, "otro-dispositivo"),
+        other => panic!("expected LeaseNotHeld, got {other:?}"),
+    }
+    assert_eq!(
+        documents::get(db.conn(), &doc.id).unwrap().status,
+        DocStatus::Borrador
+    );
+
+    // Quotes and delivery notes have their own counter on every device.
+    let quote = issued(&mut db, DocKind::Presupuesto, &input(&client), TODAY);
+    let note = issued(&mut db, DocKind::Albaran, &input(&client), TODAY);
+    assert_eq!(number(&quote), "P-2026-001");
+    assert_eq!(number(&note), "A-2026-001");
+}
+
+#[test]
+fn a_forced_recovery_continues_in_a_new_series() {
+    let (mut db, client) = setup();
+    let before = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+    db.write(|tx| {
+        tx.execute(
+            "UPDATE lease SET series_suffix = 'B', epoch = epoch + 1",
+            [],
+        )?;
+        Ok(())
+    })
+    .unwrap();
+
+    let after = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+    assert_eq!(number(&after), "B-2026-001");
+    let corrective = db
+        .write(|tx| {
+            let draft = documents::rectify(tx, &before.id, "Error en el precio")?;
+            documents::issue(tx, &draft.id, TODAY)
+        })
+        .unwrap();
+    assert_eq!(number(&corrective), "RB-2026-001");
+}
+
+#[test]
+fn corrective_invoices_have_their_own_series_and_name_the_original() {
+    let (mut db, client) = setup();
+    let original = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+
+    let no_reason = db.write(|tx| documents::rectify(tx, &original.id, "  "));
+    assert!(matches!(
+        no_reason,
+        Err(Error::Invalid {
+            field: "rectification_reason",
+            ..
+        })
+    ));
+    let from_scratch = db.write(|tx| documents::create(tx, DocKind::Rectificativa));
+    assert!(matches!(from_scratch, Err(Error::Rule(_))));
+
+    let draft = db
+        .write(|tx| documents::rectify(tx, &original.id, "Factura emitida por error"))
+        .unwrap();
+    assert_eq!(draft.kind, DocKind::Rectificativa);
+    assert_eq!(draft.total_cents, -original.total_cents);
+    assert_eq!(draft.client, original.client);
+
+    let corrective = issue(&mut db, &draft.id, "2026-03-15").unwrap();
+    assert_eq!(number(&corrective), "R-2026-001");
+    assert_eq!(
+        corrective.rectifies_id.as_deref(),
+        Some(original.id.as_str())
+    );
+    assert_eq!(
+        (
+            corrective.base_cents,
+            corrective.iva_cents,
+            corrective.irpf_cents,
+            corrective.total_cents
+        ),
+        (-24125, -5066, -3619, -25572)
+    );
+    assert_eq!(
+        corrective.legal_text,
+        "Rectifica la factura 2026-001 de fecha 10/03/2026. Motivo: Factura emitida por error"
+    );
+
+    // The invoice count is not affected, and the original stays as it was.
+    let next = issued(&mut db, DocKind::Factura, &input(&client), "2026-03-15");
+    assert_eq!(number(&next), "2026-002");
+    assert_eq!(documents::get(db.conn(), &original.id).unwrap(), original);
+
+    let list = documents::list(
+        db.conn(),
+        &DocumentFilter {
+            kind: Some(DocKind::Factura),
+            ..DocumentFilter::default()
+        },
+    )
+    .unwrap();
+    let row = list.iter().find(|row| row.id == original.id).unwrap();
+    assert_eq!(row.rectified_by.as_deref(), Some("R-2026-001"));
+
+    // A corrective invoice is itself immutable and cannot be corrected again.
+    let edit = db.write(|tx| documents::save(tx, &corrective.id, &input(&client)));
+    assert!(matches!(edit, Err(Error::Immutable)));
+    let chained = db.write(|tx| documents::rectify(tx, &corrective.id, "Otra vez"));
+    assert!(matches!(chained, Err(Error::Rule(_))));
+}
+
+#[test]
+fn reverse_charge_and_reduced_vat_use_their_rate_and_wording() {
+    let (mut db, client) = setup();
+
+    let mut reverse = input(&client);
+    reverse.iva_mode = IvaMode::Isp;
+    reverse.irpf_bp = 0;
+    let invoice = issued(&mut db, DocKind::Factura, &reverse, TODAY);
+    assert_eq!((invoice.iva_bp, invoice.iva_cents), (0, 0));
+    assert_eq!(invoice.total_cents, 24125);
+    assert!(invoice.legal_text.contains("Inversión del sujeto pasivo"));
+
+    let mut reduced = input(&client);
+    reduced.iva_mode = IvaMode::Reducido;
+    reduced.irpf_bp = 0;
+    let invoice = issued(&mut db, DocKind::Factura, &reduced, TODAY);
+    assert_eq!((invoice.iva_bp, invoice.iva_cents), (1000, 2413));
+    assert_eq!(invoice.total_cents, 26538);
+    assert!(!invoice.legal_text.contains("Inversión"));
+}
+
+#[test]
+fn quotes_stay_editable_and_become_invoices() {
+    let (mut db, client) = setup();
+    let quote = issued(&mut db, DocKind::Presupuesto, &input(&client), TODAY);
+    assert_eq!(number(&quote), "P-2026-001");
+    assert_eq!(quote.content_hash, None);
+
+    // A finalised quote can still be changed; it keeps its number.
+    let mut changed = input(&client);
+    changed.issue_date = Some(TODAY.into());
+    changed.lines.push(line("Pintura", 2_000, 1000));
+    let edited = db
+        .write(|tx| documents::save(tx, &quote.id, &changed))
+        .unwrap();
+    assert_eq!(number(&edited), "P-2026-001");
+    assert_eq!(edited.status, DocStatus::Emitida);
+    assert_eq!(edited.base_cents, 26125);
+    changed.issue_date = Some("2027-01-05".into());
+    let other_year = db.write(|tx| documents::save(tx, &quote.id, &changed));
+    assert_eq!(invalid(other_year), ("issue_date", "wrong_year"));
+
+    let invoice_draft = db
+        .write(|tx| documents::duplicate(tx, &quote.id, Some(DocKind::Factura)))
+        .unwrap();
+    assert_eq!(invoice_draft.kind, DocKind::Factura);
+    assert_eq!(invoice_draft.status, DocStatus::Borrador);
+    assert_eq!(invoice_draft.source_id.as_deref(), Some(quote.id.as_str()));
+    assert_eq!(invoice_draft.display_number, None);
+    assert_eq!(invoice_draft.base_cents, 26125);
+    let invoice = issue(&mut db, &invoice_draft.id, TODAY).unwrap();
+    assert_eq!(number(&invoice), "2026-001");
+
+    // Drafts and quotes can be deleted; they leave the list.
+    let throwaway = draft(&mut db, DocKind::Factura, &input(&client));
+    db.write(|tx| documents::delete(tx, &throwaway.id)).unwrap();
+    db.write(|tx| documents::delete(tx, &quote.id)).unwrap();
+    let left = documents::list(db.conn(), &DocumentFilter::default()).unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].id, invoice.id);
+}
+
+#[test]
+fn an_invoice_keeps_the_client_data_it_was_issued_with() {
+    let (mut db, client) = setup();
+    let invoice = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+    db.write(|tx| {
+        clients::save_client(
+            tx,
+            Some(&client),
+            &ClientInput {
+                name: "Reformas Ejemplo y Asociados SL".into(),
+                nif: "B12345674".into(),
+                address: "Plaza Nueva 3".into(),
+                ..ClientInput::default()
+            },
+        )
+    })
+    .unwrap();
+    let stored = documents::get(db.conn(), &invoice.id).unwrap();
+    assert_eq!(stored.client.unwrap().name, "Reformas Ejemplo SL");
+    let next = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+    assert_eq!(next.client.unwrap().address, "Plaza Nueva 3");
+}
