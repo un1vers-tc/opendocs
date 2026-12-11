@@ -129,6 +129,7 @@ pnpm licenses:check
 ## Licencia
 
 [GPL-3.0-or-later](LICENSE). Software libre, sin garantía. Las licencias de las dependencias
-están en [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+están en [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) y sus textos y avisos completos en
+[`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt); los instaladores incluyen los tres archivos.
 
 Word y Excel son marcas de Microsoft. opendocx no está afiliado a Microsoft.

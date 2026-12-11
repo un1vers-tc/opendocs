@@ -44,7 +44,7 @@ Legend: `[ ]` pending · `[x]` done and verified · `[~]` partial (note the gap)
 
 ## 5. Open-source licences
 - [x] Project licence GPL-3.0-or-later (`LICENSE`)
-- [~] `THIRD_PARTY_LICENSES.md` generated; licence check script fails on incompatible licences — passes in CI (Linux); fails open on Windows paths (M1); full notice texts not shipped yet (M2)
+- [~] `THIRD_PARTY_LICENSES.md` generated; licence check script fails on incompatible licences — passes in CI (Linux); fails open on Windows paths (M1); full licence texts and NOTICE files in `THIRD_PARTY_NOTICES.txt`, shipped in the installers with LICENSE (M2, L13)
 - [x] Arial not bundled; Liberation Sans/Serif embedded in the PDF; .docx names Arial / Times New Roman only
 - [x] No secrets, personal data, real invoices or logos in the repository (`.gitignore`; scanned at Phase 1)
 

@@ -45,4 +45,4 @@ jobs:
       - name: Licence gate
         run: |
           pnpm licenses:check
-          git diff --exit-code THIRD_PARTY_LICENSES.md
+          git diff --exit-code THIRD_PARTY_LICENSES.md THIRD_PARTY_NOTICES.txt
