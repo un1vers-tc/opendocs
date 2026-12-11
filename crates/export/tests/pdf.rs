@@ -8,7 +8,7 @@ use opendocx_core::model::{
     LogoPosition, Unit,
 };
 use opendocx_core::{clients, documents, settings};
-use opendocx_export::pdf::{document_pdf, PdfExtras};
+use opendocx_export::pdf::{document_pdf, view_json, PdfExtras};
 
 fn issued(kind: DocKind, iva_mode: IvaMode) -> (Db, opendocx_core::model::Document) {
     let mut db = Db::open_in_memory().unwrap();
@@ -207,4 +207,86 @@ fn serif_style_with_right_logo_stays_tagged() {
         pdfs.push(pdf);
     }
     assert!(!contains(&pdfs[0], "LiberationSans"));
+}
+
+/// Every field RD 1619/2012 art. 6 asks for is in the data the template prints.
+#[test]
+fn the_pdf_carries_every_mandatory_field() {
+    let has = |json: &str, parts: &[&str]| {
+        for part in parts {
+            assert!(json.contains(part), "missing {part} in {json}");
+        }
+    };
+    let common = [
+        "\"number\":\"2026-001\"",
+        "\"issue_date\":\"10/03/2026\"",
+        "Pladur Inventado",
+        "NIF: 12345678Z",
+        "Calle Falsa 1",
+        "28001 Madrid",
+        "Reformas Ejemplo SL",
+        "NIF: B12345674",
+        "Avenida Imaginaria 2",
+        "28002 Madrid",
+        "Tabique de pladur 15 mm",
+        "\"quantity\":\"12,5 m²\"",
+        "\"price\":\"15,50 €\"",
+        "\"amount\":\"193,75 €\"",
+        "{\"label\":\"Base imponible\",\"value\":\"241,25 €\"",
+        "{\"label\":\"Retención IRPF (15 %)\",\"value\":\"-36,19 €\"",
+    ];
+
+    let (mut db, mut invoice) = issued(DocKind::Factura, IvaMode::General);
+    let json = view_json(&invoice, &PdfExtras::default());
+    has(&json, &common);
+    has(
+        &json,
+        &[
+            "{\"label\":\"IVA (21 %)\",\"value\":\"50,66 €\"",
+            "{\"label\":\"Total\",\"value\":\"255,72 €\"",
+        ],
+    );
+    assert!(
+        json.contains("\"operation_date\":\"\""),
+        "same date: not repeated"
+    );
+
+    let (_isp_db, isp) = issued(DocKind::Factura, IvaMode::Isp);
+    let json = view_json(&isp, &PdfExtras::default());
+    has(&json, &common);
+    has(
+        &json,
+        &[
+            "IVA (inversión del sujeto pasivo)",
+            "Inversión del sujeto pasivo (art. 84.Uno.2.º f) Ley 37/1992)",
+            "{\"label\":\"Total\",\"value\":\"205,06 €\"",
+        ],
+    );
+
+    let corrective = db
+        .write(|tx| {
+            let draft = documents::rectify(tx, &invoice.id, "Precio equivocado")?;
+            documents::issue(tx, &draft.id, "2026-03-15")
+        })
+        .unwrap();
+    let json = view_json(&corrective, &PdfExtras::default());
+    has(
+        &json,
+        &[
+            "\"number\":\"R-2026-001\"",
+            "Rectifica la factura 2026-001 de fecha 10/03/2026. Motivo: Precio equivocado",
+            "\"amount\":\"-193,75 €\"",
+        ],
+    );
+
+    // A different date of the operation is printed.
+    invoice.operation_date = Some("2026-03-01".into());
+    let json = view_json(&invoice, &PdfExtras::default());
+    has(&json, &["\"operation_date\":\"01/03/2026\""]);
+
+    let pdf = document_pdf(&invoice, &PdfExtras::default()).unwrap();
+    assert!(
+        contains(&pdf, "/Lang(es-ES)"),
+        "document language is Spanish"
+    );
 }

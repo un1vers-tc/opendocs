@@ -362,6 +362,13 @@ impl World for DocWorld {
 }
 
 /// Renders `doc` as a tagged PDF (Spanish language, document title set).
+/// The data the template prints, as JSON. Tests use it to check every
+/// mandatory field without parsing the compressed PDF.
+#[doc(hidden)]
+pub fn view_json(doc: &Document, extras: &PdfExtras) -> String {
+    serde_json::to_string(&view(doc, extras)).unwrap_or_default()
+}
+
 pub fn document_pdf(doc: &Document, extras: &PdfExtras) -> Result<Vec<u8>, PdfError> {
     let data = serde_json::to_string(&view(doc, extras)).map_err(|e| PdfError(e.to_string()))?;
     let inputs: Dict = [(Str::from("data"), data.as_str().into_value())]
