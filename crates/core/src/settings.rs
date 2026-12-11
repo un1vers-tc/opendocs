@@ -262,6 +262,36 @@ pub fn device_registry(conn: &Connection) -> Result<DeviceRegistry> {
     Ok(get(conn, KEY_DEVICES)?.unwrap_or_default())
 }
 
+/// Device tags in allocation order: B, C, … Z without A, P and R (the
+/// series letters), then B2, C2, … Tags are never reused.
+fn tag_candidates() -> impl Iterator<Item = String> {
+    let letters = || ('B'..='Z').filter(|c| !matches!(c, 'P' | 'R'));
+    letters()
+        .map(String::from)
+        .chain((2u32..).flat_map(move |n| letters().map(move |c| format!("{c}{n}"))))
+}
+
+/// Registers a device in `device_registry` and returns its series tag: the
+/// tag it already has, or the next tag no device has ever used.
+pub fn register_device(tx: &WriteTx<'_>, device_id: &str, name: &str) -> Result<String> {
+    let mut registry = device_registry(tx)?;
+    if let Some(entry) = registry.get(device_id) {
+        return Ok(entry.tag.clone());
+    }
+    let tag = tag_candidates()
+        .find(|tag| !registry.values().any(|entry| &entry.tag == tag))
+        .unwrap_or_default();
+    registry.insert(
+        device_id.to_owned(),
+        DeviceEntry {
+            name: name.trim().to_owned(),
+            tag: tag.clone(),
+        },
+    );
+    set(tx, KEY_DEVICES, &registry)?;
+    Ok(tag)
+}
+
 /// Series tag of a device ("" for the first device of the installation).
 pub fn device_tag(conn: &Connection, device_id: &str) -> Result<String> {
     Ok(device_registry(conn)?

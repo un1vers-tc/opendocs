@@ -37,9 +37,6 @@ const TOKEN_LEN: usize = 32;
 const URI_PREFIX: &str = "opendocx://pair?";
 const MAX_HOSTS: usize = 8;
 const MAX_NAME: usize = 60;
-/// Device tags handed out by the pairing server, in order. Never A, P or R
-/// (series letters) so visible numbers stay unambiguous; never reused.
-const TAGS: [&str; 12] = ["M", "N", "O", "Q", "S", "T", "U", "V", "W", "X", "Y", "Z"];
 
 fn hkdf32(salt: &[u8], ikm: &[u8], info: &[u8]) -> Result<Zeroizing<[u8; KEY_LEN]>> {
     let mut okm = Zeroizing::new([0u8; KEY_LEN]);
@@ -238,6 +235,9 @@ pub struct PairRequest {
     pub name: String,
     pub platform: String,
     pub installation_id: Option<String>,
+    /// The device's current series tag ("" if it has none or is a first device).
+    #[serde(default)]
+    pub tag: String,
     /// True if the device has never numbered a document, so it may adopt
     /// another installation (joining rule, docs/PLAN.md §6).
     pub joinable: bool,
@@ -288,13 +288,14 @@ pub fn joinable(conn: &Connection) -> Result<bool> {
     Ok(numbered == 0)
 }
 
-fn allocate_tag(registry: &DeviceRegistry) -> String {
-    let taken = |tag: &str| registry.values().any(|entry| entry.tag == tag);
-    TAGS.iter()
-        .map(|tag| (*tag).to_owned())
-        .chain((2..).map(|n| format!("M{n}")))
-        .find(|tag| !taken(tag))
-        .unwrap_or_default()
+/// A tag the client may keep: what [`settings::register_device`] hands out.
+fn valid_tag(tag: &str) -> bool {
+    (1..=4).contains(&tag.len())
+        && tag
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        && !tag.starts_with(['A', 'P', 'R'])
+        && tag.as_bytes()[0].is_ascii_uppercase()
 }
 
 /// Client: pairs with the PC that shows `offer`, trying each of its addresses.
@@ -343,6 +344,7 @@ pub fn pair_on(
         name: clean_name(&me.name),
         platform: clean_platform(&me.platform),
         installation_id: installation_id.clone(),
+        tag: settings::device_tag(db.conn(), identity.device_id())?,
         joinable: joinable(db.conn())?,
     })?;
     channel.set_timeout(APPROVAL_TIMEOUT)?;
@@ -500,20 +502,25 @@ pub(crate) fn accept(
         static_pubkey: client_key,
     };
     let installation = crate::write(db, |tx| {
+        // The device keeps its tag (its quotes and delivery notes are numbered
+        // with it) unless another device here uses it; used tags stay reserved.
         let mut registry = settings::device_registry(tx)?;
-        let tag = match registry.get(&request.device_id) {
-            Some(entry) => entry.tag.clone(),
-            None => allocate_tag(&registry),
+        let keep = !registry.contains_key(&request.device_id)
+            && valid_tag(&request.tag)
+            && !registry.values().any(|entry| entry.tag == request.tag);
+        new_peer.tag = if keep {
+            registry.insert(
+                request.device_id.clone(),
+                DeviceEntry {
+                    name: request.name.clone(),
+                    tag: request.tag.clone(),
+                },
+            );
+            settings::set(tx, KEY_DEVICES, &registry)?;
+            request.tag.clone()
+        } else {
+            settings::register_device(tx, &request.device_id, &request.name)?
         };
-        registry.insert(
-            request.device_id.clone(),
-            DeviceEntry {
-                name: request.name.clone(),
-                tag: tag.clone(),
-            },
-        );
-        settings::set(tx, KEY_DEVICES, &registry)?;
-        new_peer.tag = tag;
         identity::save_peer(tx, &new_peer, &session_key)?;
         audit::record(
             tx,
@@ -623,7 +630,7 @@ mod tests {
                     served.as_ref().map(|_| ()).map_err(Error::code)
                 ));
                 if let Ok(Served::Paired(peer)) = served {
-                    assert_eq!(peer.tag, "M");
+                    assert_eq!(peer.tag, "B");
                 }
             }
             assert!(!state.pairing.as_ref().unwrap().is_usable(), "single use");
@@ -664,7 +671,7 @@ mod tests {
         assert_eq!(lease.holder_device, pc.device_id());
         assert_eq!(
             settings::device_tag(phone.conn(), phone.device_id()).unwrap(),
-            "M"
+            "B"
         );
     }
 }
