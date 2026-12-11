@@ -408,6 +408,11 @@ pub fn issue_problems(conn: &Connection, doc: &Document, today: &str) -> Result<
                 }
                 if missing(&client.address) {
                     add("client_address", "required");
+                } else if is_spain(&client.country)
+                    && (missing(&client.postal_code) || missing(&client.city))
+                {
+                    // A Spanish address needs its postal code and town too.
+                    add("client_address", "incomplete");
                 }
             }
         }
@@ -466,6 +471,12 @@ pub fn issue_problems(conn: &Connection, doc: &Document, today: &str) -> Result<
         }
     }
     Ok(problems)
+}
+
+/// True for an empty country (the default) or Spain written in any usual way.
+fn is_spain(country: &str) -> bool {
+    let country = country.trim().to_lowercase();
+    ["", "españa", "espana", "es", "spain"].contains(&country.as_str())
 }
 
 /// Legal wording printed on the document: reverse charge, reduced VAT note

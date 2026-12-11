@@ -600,6 +600,7 @@ export const es = {
       quantity_required: "Hay una línea con cantidad 0.",
       before_original: "{campo} no puede ser anterior a la de la factura que se corrige.",
       negative_total: "El total no puede ser negativo.",
+      incomplete: "Falta parte de {campo}.",
       below_current:
         "{campo} no puede ser menor que el que ya guardaste: la numeración no puede volver atrás.",
       already_issued: "Este documento ya está emitido.",
@@ -617,6 +618,8 @@ export const es = {
         "Falta el NIF del cliente. Una factura lo necesita: añádelo en la ficha del cliente.",
       "client_address.required":
         "Falta la dirección del cliente. Una factura la necesita: añádela en la ficha del cliente.",
+      "client_address.incomplete":
+        "Faltan el código postal o la población del cliente. Añádelos en la ficha del cliente.",
       "lines.required": "Añade al menos una línea.",
       "issuer.required": "Faltan tus datos de empresa. Rellénalos en Ajustes.",
       "rectifies.required": "Falta la factura que se corrige.",

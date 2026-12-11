@@ -36,6 +36,8 @@ fn setup() -> (Db, String) {
                     name: "Reformas Ejemplo SL".into(),
                     nif: "B12345674".into(),
                     address: "Avenida Imaginaria 2".into(),
+                    postal_code: "28002".into(),
+                    city: "Madrid".into(),
                     ..ClientInput::default()
                 },
             )
@@ -356,6 +358,30 @@ fn the_footer_is_frozen_when_issued() {
         [&invoice.id],
     );
     assert!(edit.is_err());
+}
+
+#[test]
+fn a_spanish_client_needs_postal_code_and_town() {
+    let (mut db, _) = setup();
+    let partial = db
+        .write(|tx| {
+            clients::save_client(
+                tx,
+                None,
+                &ClientInput {
+                    name: "Obras Inventadas SL".into(),
+                    nif: "B12345674".into(),
+                    address: "Calle Imaginaria 3".into(),
+                    ..ClientInput::default()
+                },
+            )
+        })
+        .unwrap();
+    let doc = draft(&mut db, DocKind::Factura, &input(&partial.id));
+    assert_eq!(
+        invalid(issue(&mut db, &doc.id, TODAY)),
+        ("client_address", "incomplete")
+    );
 }
 
 #[test]
@@ -704,6 +730,8 @@ fn an_invoice_keeps_the_client_data_it_was_issued_with() {
                 name: "Reformas Ejemplo y Asociados SL".into(),
                 nif: "B12345674".into(),
                 address: "Plaza Nueva 3".into(),
+                postal_code: "28003".into(),
+                city: "Madrid".into(),
                 ..ClientInput::default()
             },
         )
