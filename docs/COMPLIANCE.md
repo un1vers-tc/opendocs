@@ -7,58 +7,58 @@ Legend: `[ ]` pending · `[x]` done and verified · `[~]` partial (note the gap)
 > guaranteed software; the user remains responsible for what they issue.
 
 ## 1. Spanish invoicing — RD 1619/2012
-- [ ] Number and series on every invoice; correlative within each series, no gaps created by the app
-- [ ] Issue date; operation date when it differs
-- [ ] Issuer: name / business name, NIF, address
-- [ ] Recipient: name / business name, NIF, address
-- [ ] Description of the operations (lines: description, quantity, unit, unit price)
-- [ ] Tax base, VAT rate and VAT amount per rate
-- [ ] Reverse charge: 0 % VAT with the wording "Inversión del sujeto pasivo" (art. 84.Uno.2.º f) Ley 37/1992)
-- [ ] IRPF withholding shown separately when applied (configurable: 0 / 1 / 7 / 15 %)
-- [ ] Total; all amounts rounded to 2 decimals
-- [ ] Corrective invoice: own series `R-`, references original number + date, states the reason
-- [ ] Issued invoices cannot be deleted or edited — only corrected (rectificativa) or archived
-- [ ] Numbers never duplicated across devices (offline numbering design, see PLAN.md)
-- [ ] VAT / IRPF / reverse-charge options are settings, not hardcoded
+- [x] Number and series on every invoice; correlative within each series, no gaps created by the app — a series started outside opendocx continues from its last number (H1, Ajustes → Numeración)
+- [x] Issue date; operation date when it differs
+- [x] Issuer: name / business name, NIF, address
+- [x] Recipient: name / business name, NIF, address — postal code and city not yet required for the client (REVIEW-phase1 L6)
+- [x] Description of the operations (lines: description, quantity, unit, unit price) — PDF fields checked by `the_pdf_carries_every_mandatory_field`
+- [x] Tax base, VAT rate and VAT amount per rate
+- [x] Reverse charge: 0 % VAT with the wording "Inversión del sujeto pasivo" (art. 84.Uno.2.º f) Ley 37/1992)
+- [x] IRPF withholding shown separately when applied (configurable: 0 / 1 / 7 / 15 %)
+- [x] Total; all amounts rounded to 2 decimals
+- [x] Corrective invoice: own series `R-`, references original number + date, states the reason; never dated before the original; an ordinary invoice cannot have a negative total
+- [x] Issued invoices cannot be deleted or edited — only corrected (rectificativa) or archived — triggers (REPLACE too, `recursive_triggers`), API and UI; footer frozen at issue
+- [~] Numbers never duplicated across devices (offline numbering design, see PLAN.md) — single lease + `UNIQUE`; multi-device sync is Phase 3
+- [x] VAT / IRPF / reverse-charge options are settings, not hardcoded
 
 ## 2. Verifactu — RD 1007/2023
 - [x] No "certified", "homologado", "Verifactu" or "legally guaranteed" claim in app, README or store text (phase 0; re-scan every phase)
 - [x] No submission of records to AEAT, no hash chaining presented as compliance
 - [x] Notice in Ajustes and README: "opendocx genera plantillas. Consulta con tu gestor su uso para facturar."
-- [ ] Design keeps a seam for a future, separate Verifactu module
+- [x] Design keeps a seam for a future, separate Verifactu module (`IssueHook`)
 
 ## 3. Data protection — GDPR / LOPDGDD
-- [~] All data stays on the user's devices (OS user-data dir, outside the repo) — shell stores only the theme in WebView storage; no DB yet
+- [x] All data stays on the user's devices (OS user-data dir, outside the repo) — SQLite in the app-data dir; exports go to a folder the user sees (Drive notice)
 - [x] No telemetry, analytics or ads; no network except local Wi-Fi sync and opt-in AI (CSP `connect-src` = IPC only; re-check when sync/AI land)
 - [ ] Backups and sync encrypted (standard libraries, no custom crypto)
-- [ ] App lock with PIN or device lock
-- [ ] Export all data (portability)
-- [ ] Erase a client's personal data; keep tax-required invoice data, with retention warning
+- [x] App lock with PIN or device lock — Argon2id, recovery code, auto-lock; changing or removing it needs the current PIN
+- [x] Export all data (portability) — folder with `data.json` + logo (Ajustes → Privacidad)
+- [x] Erase a client's personal data; keep tax-required invoice data, with retention warning
 - [ ] AI: clear notice + explicit consent before any text leaves the device; API key stored locally only
-- [~] Privacy notice: `docs/PRIVACIDAD.md` + screen in Ajustes — stubs exist; wording gaps in REVIEW-phase0 M3
+- [x] Privacy notice: `docs/PRIVACIDAD.md` + screen in Ajustes
 
 ## 4. USA
 - [x] No data collection of any kind (no CCPA/CPRA obligations from tracking)
-- [~] WCAG 2.2 AA (Section 508 / ADA reference level) — see section 6; shell only
-- [ ] Encryption only through published open-source libraries
+- [~] WCAG 2.2 AA (Section 508 / ADA reference level) — see section 6; shell + Facturas + Ajustes
+- [~] Encryption only through published open-source libraries — Argon2 (RustCrypto) for the PIN; sync and backup in Phase 3
 
 ## 5. Open-source licences
 - [x] Project licence GPL-3.0-or-later (`LICENSE`)
 - [~] `THIRD_PARTY_LICENSES.md` generated; licence check script fails on incompatible licences — passes in CI (Linux); fails open on Windows paths (M1); full notice texts not shipped yet (M2)
-- [~] Arial not bundled; system Arial with Liberation Sans / Arimo fallback — UI font stack only; documents/exports not built yet
-- [~] No secrets, personal data, real invoices or logos in the repository (`.gitignore`) — none tracked today; `.gitignore` gaps in REVIEW-phase0 M7
+- [x] Arial not bundled; Liberation Sans/Serif embedded in the PDF; .docx names Arial / Times New Roman only
+- [x] No secrets, personal data, real invoices or logos in the repository (`.gitignore`; scanned at Phase 1)
 
 ## 6. Accessibility — WCAG 2.2 AA
-- [~] 2.1.1 / 2.1.2 Everything operable by keyboard, no traps — shell only
-- [~] 2.4.3 / 2.4.7 / 2.4.11 Logical focus order, visible focus, focus not obscured — shell only; toast stacking risk (M5)
-- [~] 1.3.1 / 4.1.2 Semantic HTML, labels on every field, ARIA only where needed — shell only; no fields yet
+- [~] 2.1.1 / 2.1.2 Everything operable by keyboard, no traps — shell + Facturas + Ajustes
+- [~] 2.4.3 / 2.4.7 / 2.4.11 Logical focus order, visible focus, focus not obscured — Facturas + Ajustes; focus kept on delete confirmation (REVIEW-phase1 M6)
+- [~] 1.3.1 / 4.1.2 Semantic HTML, labels on every field, ARIA only where needed — shell + Facturas + Ajustes; every field labelled, axe tests per screen
 - [~] 4.1.3 Status messages announced (e.g. "Factura guardada") — Toaster live region in place; no real messages yet
-- [~] 1.4.3 / 1.4.11 Contrast ≥ 4.5:1 text, ≥ 3:1 UI, light and dark themes — tokens tested; shell only
-- [~] 1.4.1 Colour never the only cue (paid / pending has text + icon) — shell only (tabs, toasts); no payment status yet
-- [~] 1.4.4 / 1.4.10 Text to 200 % and reflow without loss; follows Android font size — shell in Chromium at 360 px; Android not checked
-- [~] 2.5.8 Targets ≥ 24×24 px (44×44 px in "Facturas") — shell only
-- [ ] 3.3.1 / 3.3.3 Plain-language errors next to the field, with a fix suggestion
-- [~] 2.3.1 / 2.3.3 No flashing; respects reduced motion — shell only
+- [~] 1.4.3 / 1.4.11 Contrast ≥ 4.5:1 text, ≥ 3:1 UI, light and dark themes — tokens tested; shell + Facturas + Ajustes
+- [~] 1.4.1 Colour never the only cue (paid / pending has text + icon) — states and overdue are text; overdue also has a ⚠ icon; paid/pending icon pending (REVIEW-phase1 L9)
+- [~] 1.4.4 / 1.4.10 Text to 200 % and reflow without loss; follows Android font size — text size 100/125/150 % in Ajustes; manual check of the invoice form and view at 200 % and 360 px pending; Android not checked
+- [~] 2.5.8 Targets ≥ 24×24 px (44×44 px in "Facturas") — shell + Facturas + Ajustes
+- [~] 3.3.1 / 3.3.3 Plain-language errors next to the field, with a fix suggestion — forms done; issue problems not yet linked to their fields (REVIEW-phase1 L2)
+- [~] 2.3.1 / 2.3.3 No flashing; respects reduced motion — shell + Facturas + Ajustes
 - [~] 3.1.1 `lang="es"` in app, exported HTML, PDF and .docx — app, PDF (`/Lang es`) and .docx (`w:lang es-ES`); HTML export not built
 - [x] Exported PDF: title, language, reading order (tagged where the library allows) — Typst tagged PDF, `crates/export/tests/pdf.rs`
 - [x] Exported .docx: real headings and table header rows — `src/lib/export/docx.test.ts`
