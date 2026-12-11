@@ -321,17 +321,44 @@ function escapeXml(text: string): string {
 }
 
 /** Gives the filled file the document's title (accessibility: a named document). */
-function setTitle(zip: PizZip, title: string): void {
+/** Sets one element of docProps/core.xml (`dc:title`, `dc:creator`…). */
+function setCoreProp(zip: PizZip, tag: string, value: string): void {
   const core = zip.file(CORE_PROPS)?.asText();
   if (!core) return;
-  const element = `<dc:title>${escapeXml(title)}</dc:title>`;
+  const element = `<${tag}>${escapeXml(value)}</${tag}>`;
+  const existing = new RegExp(`<${tag}\\s*/>|<${tag}(\\s[^>]*)?>[\\s\\S]*?</${tag}>`);
+  const prefix = tag.split(":")[0];
   let next = core;
-  if (/<dc:title\s*\/>|<dc:title>[\s\S]*?<\/dc:title>/.test(core)) {
-    next = core.replace(/<dc:title\s*\/>|<dc:title>[\s\S]*?<\/dc:title>/, element);
-  } else if (core.includes("xmlns:dc=") && core.includes("</cp:coreProperties>")) {
+  if (existing.test(core)) {
+    next = core.replace(existing, element);
+  } else if (core.includes(`xmlns:${prefix}=`) && core.includes("</cp:coreProperties>")) {
     next = core.replace("</cp:coreProperties>", `${element}</cp:coreProperties>`);
   }
   zip.file(CORE_PROPS, next);
+}
+
+const STYLES = "word/styles.xml";
+const SPANISH = '<w:lang w:val="es-ES"/>';
+
+/** Marks the text as Spanish when the template sets no language (WCAG 3.1.1). */
+function setSpanish(zip: PizZip): void {
+  const styles = zip.file(STYLES)?.asText();
+  if (!styles || styles.includes("<w:lang ")) return;
+  let next = styles;
+  const rPr = /(<w:rPrDefault>\s*<w:rPr>[\s\S]*?)(<\/w:rPr>)/;
+  if (rPr.test(styles)) {
+    next = styles.replace(rPr, `$1${SPANISH}$2`);
+  } else if (/<w:rPrDefault\s*\/>/.test(styles)) {
+    next = styles.replace(/<w:rPrDefault\s*\/>/, `<w:rPrDefault><w:rPr>${SPANISH}</w:rPr></w:rPrDefault>`);
+  } else if (styles.includes("<w:docDefaults>")) {
+    next = styles.replace("<w:docDefaults>", `<w:docDefaults><w:rPrDefault><w:rPr>${SPANISH}</w:rPr></w:rPrDefault>`);
+  } else {
+    next = styles.replace(
+      /(<w:styles\b[^>]*>)/,
+      `$1<w:docDefaults><w:rPrDefault><w:rPr>${SPANISH}</w:rPr></w:rPrDefault></w:docDefaults>`,
+    );
+  }
+  zip.file(STYLES, next);
 }
 
 /** Fills a stored template with `doc` and returns the .docx bytes. */
@@ -340,6 +367,11 @@ export function fillTemplate(template: Uint8Array, doc: Document, extras: FillEx
   engine.render(templateData(doc, extras));
   const zip = engine.getZip();
   const number = doc.display_number;
-  setTitle(zip, number ? `${KIND_TITLE[doc.kind]} ${number}` : KIND_TITLE[doc.kind]);
+  setCoreProp(zip, "dc:title", number ? `${KIND_TITLE[doc.kind]} ${number}` : KIND_TITLE[doc.kind]);
+  // The template's author must not appear as the author of the invoice.
+  const author = doc.issuer?.legal_name ?? "";
+  setCoreProp(zip, "dc:creator", author);
+  setCoreProp(zip, "cp:lastModifiedBy", author);
+  setSpanish(zip);
   return generate(zip);
 }

@@ -56,7 +56,11 @@ pub fn export_dotx(
         Some(id) => Some(templates::get(open_db(&state)?.conn(), &id)?),
         None => None,
     };
-    let path = output_dir(&app, &state)?.join(templates::dotx_file_name(template.as_ref()));
+    let path = templates::free_file_name(
+        &output_dir(&app, &state)?,
+        &templates::dotx_file_name(template.as_ref()),
+    )
+    .ok_or_else(|| CommandError::code("export_failed"))?;
     std::fs::write(&path, bytes).map_err(|e| {
         eprintln!("opendocx: cannot write {}: {e}", path.display());
         CommandError::code("io")

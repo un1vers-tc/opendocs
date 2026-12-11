@@ -115,6 +115,24 @@ describe("imported templates", () => {
     ]);
   });
 
+  it("names the issuer as author and marks the text as Spanish", () => {
+    const zip = new PizZip(fixture(TAGGED));
+    zip.file(
+      "docProps/core.xml",
+      `<?xml version="1.0" encoding="UTF-8"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator>Autora de la plantilla</dc:creator><cp:lastModifiedBy>Otra persona</cp:lastModifiedBy></cp:coreProperties>`,
+    );
+    zip.file(
+      "word/styles.xml",
+      `<?xml version="1.0" encoding="UTF-8"?><w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`,
+    );
+    const filled = fillTemplate(zip.generate({ type: "uint8array" }), invoice, { footer: "" });
+    const core = read(filled, "docProps/core.xml");
+    expect(core).toContain("<dc:creator>Ana Ejemplo Pérez</dc:creator>");
+    expect(core).toContain("<cp:lastModifiedBy>Ana Ejemplo Pérez</cp:lastModifiedBy>");
+    expect(core).toContain("<dc:title>Factura 2026-001</dc:title>");
+    expect(read(filled, "word/styles.xml")).toContain('<w:sz w:val="22"/><w:lang w:val="es-ES"/></w:rPr>');
+  });
+
   it("refuses files that are not a usable Word document", () => {
     const problem = (bytes: Uint8Array) => {
       try {

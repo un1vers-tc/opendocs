@@ -360,7 +360,32 @@ pub fn dotx_file_name(template: Option<&Template>) -> String {
         .collect();
     let clean = clean.trim().trim_end_matches('.').trim();
     let clean = if clean.is_empty() { "Plantilla" } else { clean };
-    format!("{clean}.dotx")
+    // Windows refuses device names as file names, even with an extension.
+    let device = clean
+        .split('.')
+        .next()
+        .unwrap_or(clean)
+        .trim()
+        .to_ascii_uppercase();
+    let is_device = matches!(device.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (device.len() == 4
+            && (device.starts_with("COM") || device.starts_with("LPT"))
+            && device.as_bytes()[3].is_ascii_digit());
+    if is_device {
+        format!("{clean} (plantilla).dotx")
+    } else {
+        format!("{clean}.dotx")
+    }
+}
+
+/// `name` in `dir`, or «name (2)», «name (3)»… when the file already exists.
+pub fn free_file_name(dir: &std::path::Path, name: &str) -> Option<std::path::PathBuf> {
+    let (stem, ext) = name.rsplit_once('.').unwrap_or((name, ""));
+    let dot = if ext.is_empty() { "" } else { "." };
+    std::iter::once(name.to_owned())
+        .chain((2..100).map(|n| format!("{stem} ({n}){dot}{ext}")))
+        .map(|candidate| dir.join(candidate))
+        .find(|path| !path.exists())
 }
 
 #[cfg(test)]
@@ -482,5 +507,28 @@ mod tests {
             missing: Vec::new(),
         };
         assert_eq!(dotx_file_name(Some(&template)), "Miplantilla 2026.dotx");
+        for device in ["CON", "nul", "Com1", "LPT9.x"] {
+            let named = Template {
+                name: device.into(),
+                ..template.clone()
+            };
+            assert_eq!(
+                dotx_file_name(Some(&named)),
+                format!("{device} (plantilla).dotx")
+            );
+        }
+        let dir = std::env::temp_dir().join(format!("opendocx-dotx-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Mía.dotx"), b"x").unwrap();
+        std::fs::write(dir.join("Mía (2).dotx"), b"x").unwrap();
+        assert_eq!(
+            free_file_name(&dir, "Mía.dotx"),
+            Some(dir.join("Mía (3).dotx"))
+        );
+        assert_eq!(
+            free_file_name(&dir, "Otra.dotx"),
+            Some(dir.join("Otra.dotx"))
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
