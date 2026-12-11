@@ -239,10 +239,9 @@ Cargo workspace: `crates/*` + `src-tauri`. Never committed: `/data`, `*.opendocx
 - 2.1 template model + style form (accent colour, font, logo position) applied to Typst and the built-in .docx
 - 2.2 import a pre-tagged .docx (documented tags `{numero}`, `{cliente_nombre}`, `{#lineas}…{/lineas}`, …; report of missing tags)
 - 2.3 fill the tagged template from the issued snapshot → .docx + test with the invented fixture
-- 2.4 assisted mapping: docx-preview render, select text → pick field → tag written into `document.xml` (merging split runs); table row → lines loop
+- 2.4 → moved to 5.11 (decided at the phase 2 review: pre-tagged templates plus the documented tags and example cover the need)
 - 2.5 .dotx export for built-in and imported templates (content-type rewrite) + test
-- 2.6 `.opendocx.json` export/import for documents and templates
-- 2.7 PDF for imported templates: styled Typst layout by default (the UI says the exact layout is the Word file); optional exact conversion when `soffice` is installed (desktop)
+- 2.6 → moved to 5.12 · 2.7 → moved to 5.13 (the built-in PDF already works for every document)
 - 2.8 payment tracking: paid date, overdue badge (text + icon), filters
 - 2.9 quarterly .xlsx: T1–T4 picker; número, fecha, cliente, NIF, base, IVA, IRPF, total, estado; rectificativas as negative rows; totals row; test
 - 2.10 "Exportar todos mis datos" + "Borrar datos de un cliente" with the retention warning + test
@@ -288,6 +287,9 @@ Cargo workspace: `crates/*` + `src-tauri`. Never committed: `/data`, `*.opendocx
 - 5.8 `release.yml` (deb, AppImage, NSIS, APK signed from secrets; fails unless the tag version is greater than the last release, so `versionCode` always grows; same identifier, so NSIS and .deb upgrade in place) [CI]; N → N+1 upgrade keeps data on Windows, Linux, Android [user]
 - 5.8b full third-party licence and NOTICE texts for shipped code generated into `src-tauri/resources/licenses/` and bundled; "Acerca de" buttons «Ver licencia» / «Ver licencias de terceros» open them offline (REVIEW-phase0 M2; before any installer or APK is shared)
 - 5.9 full WCAG 2.2 AA + compliance audit; ACCESIBILIDAD.md and PRIVACIDAD.md final; manual Orca / NVDA / TalkBack notes [user]
+- 5.11 assisted template mapping (was 2.4): docx-preview render, select text → pick field → tag written into `document.xml` (merging split runs); table row → lines loop
+- 5.12 `.opendocx.json` export/import for documents and templates (was 2.6)
+- 5.13 PDF for imported templates (was 2.7): styled Typst layout by default (the UI says the exact layout is the Word file); optional exact conversion when `soffice` is installed (desktop)
 - 5.10 README.md final, in Spanish: what it is, screenshots, build on Ubuntu / Windows / Android, release keystore (create once, back up, never lose), installing an update over the previous version, Verifactu notice, gestor questions
 - *Done when:* every COMPLIANCE.md line is `[x]` or `[~]` with the gap written down; release artifacts build [CI]; nothing in the repo or app claims certification.
 

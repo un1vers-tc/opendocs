@@ -1,6 +1,6 @@
 # PROGRESO — opendocx
 
-**Fase actual:** 2 (cierre) · Fases 0 y 1 terminadas y revisadas · **Fable calls: 1/5** (1 = plan, Fase 0)
+**Fase actual:** 3 (sin empezar) · Fases 0, 1 y 2 terminadas y revisadas · **Fable calls: 1/5** (1 = plan, Fase 0)
 
 ## Roles
 - Roles de las primeras instrucciones (`docs/SPEC.md` §2, petición del usuario): `architect` (opus) plan + revisión de cada fase; `expert` (opus) para lo difícil; sesión principal con `/model sonnet`
@@ -12,15 +12,16 @@
 - **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` · 1.4–1.5 numeración, emisión, rectificativas, inmutabilidad · 1.6 comandos Tauri + API tipada + errores en español · 1.7 kit de UI accesible · 1.8 asistente de primer uso · 1.9 inicio · 1.10 clientes · 1.11 catálogo · 1.12 formulario con totales en vivo y autoguardado · 1.13 emitir + vista de solo lectura · 1.14 lista con filtros · 1.17 PDF etiquetado (Typst + Liberation Sans, comando `export_pdf`) · 1.18 .docx integrado (`src/lib/export/docx.ts`, paquete `docx` MIT, títulos reales, fila de cabecera, es-ES; botón «Guardar Word» + comando `export_docx`) · 1.20 Ajustes (tus datos, impuestos/IRPF/ISP, plazo y pie, tamaño de texto 100/125/150 %, privacidad ampliada) · 1.21 PIN (`core::lock`: Argon2id, código de recuperación de 12 caracteres, espera de 30 s doblando tras 5 fallos; el backend rechaza todo con `locked` mientras está bloqueado; pantalla de bloqueo, bloqueo automático 0/1/5/15/30 min, «Bloquear ahora») · 1.19 carpeta de salida (propone «Mi unidad/opendocx» si hay Google Drive, si no Documentos/opendocx; aviso de que se sincroniza con Google; «Cambiar carpeta», «Abrir carpeta», volver a la propuesta; plugins dialog/opener usados solo desde Rust, sin permisos para la web) · 1.8b logotipo (se redibuja como PNG ≤600×300 en un canvas, almacén `core::blobs` por SHA-256 en `<datos>/blobs`, sale en PDF y .docx con texto alternativo) · 1.22 preguntas para el gestor (README + COMPLIANCE §7, 6 preguntas)
 
 ## En curso
-- **Fase 1 terminada.** Prueba del `.deb` (Xvfb + tauri-driver, datos inventados): asistente → cliente → factura → emitir `2026-001` → PDF y Word con 193,75 / 40,69 / −29,06 / 205,38 € ✔; arreglo de la carpeta sin XDG confirmado en el `.deb` nuevo; los datos siguen tras reiniciar. LOW hechos después: L2 (cada dato que falta lleva a su campo, «Editar cliente» en el formulario, la comprobación usa los datos actuales del cliente), L11 (carpeta y aviso de Drive en el asistente), L13 (`THIRD_PARTY_NOTICES.txt` en los instaladores). Quedan L4, L10
-- Fase 2 fusionada en main (2.1, 2.2/2.3/2.5, 2.8, 2.9, 2.10). Revisión `architect` → `docs/REVIEW-phase2.md` en marcha
+- **Fase 1 terminada.** Prueba del `.deb` (Xvfb + tauri-driver, datos inventados): asistente → cliente → factura → emitir `2026-001` → PDF y Word con 193,75 / 40,69 / −29,06 / 205,38 € ✔; arreglo de la carpeta sin XDG confirmado en el `.deb` nuevo; los datos siguen tras reiniciar. LOW hechos después: L2 (cada dato que falta lleva a su campo, «Editar cliente» en el formulario, la comprobación usa los datos actuales del cliente), L11 (carpeta y aviso de Drive en el asistente), L13 (`THIRD_PARTY_NOTICES.txt` en los instaladores). L4 de la Fase 1 hecho (la vista dice «Corregida con R-…» y avisa al rectificar otra vez). Queda L10
+- **Fase 2 terminada** (2.1, 2.2/2.3/2.5, 2.8, 2.9, 2.10). `docs/REVIEW-phase2.md`: 0 BLOCKER; corregidos H1 (plantilla sin datos obligatorios → no se ofrece y dice qué falta; migración 003 guarda las etiquetas), H2 (borrar cliente = borrado RGPD completo), M1 (plantillas con contenido externo o activo rechazadas), M2 (`{tipo}` obligatorio), M3 (`secure_delete`, WAL y copias previas a migraciones limpias), M4 (exportar datos: eliges carpeta, aviso si es Google Drive), M5, M6, L4, L9. Pruebas con LibreOffice 24.2 sin interfaz: plantilla de ejemplo rellenada → PDF con 241,25 / 50,66 / −36,19 / 255,72 €; el .dotx se abre (tipo de plantilla); el informe trimestral se abre en Calc con números y fechas reales. Quedan LOW L1–L3, L5–L8, L10–L14
 - Parados por el usuario, con commit wip en su rama: editor 4.1–4.6 (`worktree-agent-aa7ecd6329e48f77f`), hoja 5.1–5.3 (`worktree-agent-ad97d14784ae4899a`). Sync 3.1–3.5 y copia 3.6 sin guardar nada
 
 ## Siguiente paso exacto
-1. Corregir lo grave de `docs/REVIEW-phase2.md` → `✔ Fase 2 terminada`
-2. Fase 3 (sync + copia cifrada) con máx. 3 agentes; retomar editor/hoja solo si el usuario lo pide
+1. Fase 3 (sync + copia cifrada, `expert`) con máx. 3 agentes; retomar editor/hoja solo si el usuario lo pide
+2. LOW pendientes de REVIEW-phase2 cuando haya hueco
 
 ## Decisiones
+- 2.4 (mapeo asistido), 2.6 (`.opendocx.json`) y 2.7 (PDF de plantillas importadas) pasan a 5.11–5.13: las plantillas con etiquetas y el PDF integrado ya cubren la necesidad
 - Diseño completo en `docs/PLAN.md` (talonario único para series fiscales, sync Noise sobre TCP, copia cifrada con age, PDF con Typst)
 - **Firma (petición del usuario):** cada versión se instala encima de la anterior → APK siempre con el mismo keystore del usuario (fuera del repo), `versionCode` creciente, identificador fijo `es.opendocx.app`; tareas 3.15, 3.16, 5.8
 - Para emitir una factura se exige nombre, NIF y dirección del cliente (lectura más segura del RD 1619/2012)
