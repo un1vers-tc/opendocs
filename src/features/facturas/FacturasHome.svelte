@@ -3,7 +3,7 @@
   largest button; the other actions follow, then the latest documents.
 -->
 <script lang="ts" module>
-  export type HomeTarget = "clients" | "catalogue" | "documents";
+  export type HomeTarget = "clients" | "catalogue" | "documents" | "templates";
 </script>
 
 <script lang="ts">
@@ -72,6 +72,9 @@
       <button type="button" class="btn" onclick={() => onnavigate("documents")}>
         {f.allDocuments}
       </button>
+    </li>
+    <li>
+      <button type="button" class="btn" onclick={() => onnavigate("templates")}>{f.templates}</button>
     </li>
   </ul>
 

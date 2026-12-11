@@ -4,6 +4,7 @@
   an invoice, or corrects an invoice with a corrective invoice.
 -->
 <script lang="ts">
+  import { onMount } from "svelte";
   import { errorMessage, fieldMessage, toApiError } from "../../lib/api/errors";
   import {
     duplicateDocument,
@@ -16,6 +17,7 @@
     setPayment,
   } from "../../lib/api/facturas";
   import { openOutputFolder, readBlob } from "../../lib/api/files";
+  import { listTemplates, type Template } from "../../lib/api/templates";
   import type { DocKind, Document, Line } from "../../lib/api/types";
   import { displayDate, todayIso } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
@@ -58,6 +60,19 @@
   let payDate = $state("");
   let payError = $state<string | null>(null);
   const overdue = $derived(isOverdue(doc, todayIso()));
+
+  /** The user's Word template (the default one comes first in the list). */
+  let myTemplate = $state<Template | null>(null);
+
+  onMount(async () => {
+    try {
+      myTemplate =
+        (await listTemplates()).find((tpl) => tpl.kind === "docx_import" && tpl.tagged_blob) ??
+        null;
+    } catch {
+      myTemplate = null; // Outside the installed app: no templates.
+    }
+  });
 
   async function run(action: () => Promise<void>): Promise<void> {
     if (busy) return;
@@ -148,6 +163,20 @@
       // Issued documents print the footer frozen with them.
       const footer = doc.footer_text ?? settings.footer_note;
       const bytes = await buildDocx(doc, { footer, logo, style });
+      const path = await exportDocx(doc.id, bytes);
+      announce(t.wordSaved.replace("{ruta}", path), "ok");
+    });
+
+  const saveWithTemplate = () =>
+    run(async () => {
+      const hash = myTemplate?.tagged_blob;
+      if (!hash) return;
+      const [{ fillTemplate, footerOf }, settings, template] = await Promise.all([
+        import("../../lib/export/template"),
+        getInvoiceSettings(),
+        readBlob(hash),
+      ]);
+      const bytes = fillTemplate(template, doc, { footer: footerOf(doc, settings.footer_note) });
       const path = await exportDocx(doc.id, bytes);
       announce(t.wordSaved.replace("{ruta}", path), "ok");
     });
@@ -252,6 +281,11 @@
   <div class="actions">
     <Button variant="primary" {busy} onclick={savePdf}>{t.savePdf}</Button>
     <Button {busy} onclick={saveWord}>{t.saveWord}</Button>
+    {#if myTemplate}
+      <Button {busy} aria-describedby="view-template-note" onclick={saveWithTemplate}>
+        {t.saveWithTemplate}
+      </Button>
+    {/if}
     <Button {busy} onclick={() => run(openOutputFolder)}>{t.openFolder}</Button>
     {#if doc.kind === "factura"}
       {#if doc.payment_status === "pagada"}
@@ -268,6 +302,9 @@
     {/if}
     <Button {busy} onclick={toggleArchived}>{doc.archived ? t.unarchive : t.archive}</Button>
   </div>
+  {#if myTemplate}
+    <p id="view-template-note" class="muted">{t.templateNote.replace("{nombre}", myTemplate.name)}</p>
+  {/if}
 </section>
 
 <Dialog bind:open={payOpen} title={t.payTitle}>

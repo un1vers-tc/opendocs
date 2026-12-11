@@ -1,4 +1,4 @@
-//! Content-addressed files (the issuer's logo; imported templates later).
+//! Content-addressed files (the issuer's logo, imported Word templates).
 //! The bytes live in `<app data>/blobs/<sha256>`, outside the database and
 //! never in the repository; `blobs` has one row per file. A hash never
 //! changes its bytes, so issued invoices keep showing the logo they had.

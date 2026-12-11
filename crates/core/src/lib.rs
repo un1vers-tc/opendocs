@@ -17,6 +17,7 @@ pub mod money;
 pub mod numbering;
 pub mod privacy;
 pub mod settings;
+pub mod templates;
 pub mod validate;
 
 use serde::Serialize;
