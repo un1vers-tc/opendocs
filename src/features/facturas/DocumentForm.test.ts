@@ -48,11 +48,13 @@ const draft: Document = {
 };
 
 /** Fake backend; returns the inputs sent to `save_document`. */
-function backend(): DocumentInput[] {
+function backend(holds = true): DocumentInput[] {
   const saved: DocumentInput[] = [];
   mockIPC((command, raw) => {
     const args = raw as Record<string, unknown>;
     switch (command) {
+      case "setup_status":
+        return { installed: true, has_issuer: true, holds_numbering: holds, device_id: "d1" };
       case "get_document":
         return draft;
       case "list_clients":
@@ -150,6 +152,16 @@ describe("document form", () => {
       rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
     });
     expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it("without the talonario, marks the invoice ready instead of issuing it", async () => {
+    const saved = backend(false);
+    render(DocumentForm, { id: "doc-1", onclose: () => {}, saveDelay: 0 });
+    const ready = await screen.findByRole("checkbox", { name: t.readyToIssue });
+    expect(screen.queryByRole("button", { name: es.facturas.issue.factura })).toBeNull();
+    expect(ready.getAttribute("aria-describedby")).toBe("ready-hint");
+    await fireEvent.click(ready);
+    await waitFor(() => expect(saved.at(-1)?.ready_to_issue).toBe(true));
   });
 
   it("does not save a wrong number and says why", async () => {

@@ -64,6 +64,7 @@ export const es = {
       archivado: "Archivado",
       rectificada: "Corregida con {n}",
       vencida: "Vencida",
+      lista: "Lista para emitir",
     },
     columns: {
       number: "Número",
@@ -198,6 +199,9 @@ export const es = {
       saveFailed: "No se ha podido guardar.",
       missing: "Para emitirlo falta:",
       missingHint: "Pulsa cada punto para ir al dato que falta.",
+      readyToIssue: "Lista para emitir",
+      readyHint:
+        "Este dispositivo no tiene el talonario de facturas. Márcala como lista y emítela en el dispositivo que lo tiene: le llegará al sincronizar.",
       ready: "Todo listo para emitir.",
       remove: "Borrar borrador",
       removeDoc: "Borrar documento",

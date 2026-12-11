@@ -44,6 +44,7 @@ export function documentState(doc: DocumentSummary, today = todayIso()): string 
   const parts: string[] = [];
   if (doc.status === "borrador") {
     parts.push(f.states.borrador);
+    if (doc.ready_to_issue && (doc.kind === "factura" || doc.kind === "rectificativa")) parts.push(f.states.lista);
   } else if (doc.kind === "factura" || doc.kind === "rectificativa") {
     parts.push(f.states.emitida);
     if (doc.kind === "factura") {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isOverdue } from "./labels";
+import { documentState, isOverdue } from "./labels";
 
 describe("isOverdue", () => {
   const invoice = {
@@ -16,5 +16,26 @@ describe("isOverdue", () => {
 
   it("does not chase an invoice that was corrected or cancelled", () => {
     expect(isOverdue({ ...invoice, rectified_by: "R-2026-001" }, "2026-03-02")).toBe(false);
+  });
+});
+
+describe("documentState", () => {
+  it("says when a draft invoice is ready for the device with the talonario", () => {
+    const draft = {
+      id: "d1",
+      kind: "factura" as const,
+      status: "borrador" as const,
+      display_number: null,
+      issue_date: null,
+      due_date: null,
+      client_name: "Reformas Ejemplo SL",
+      total_cents: 0,
+      payment_status: "pendiente" as const,
+      archived: false,
+      ready_to_issue: true,
+      rectified_by: null,
+    };
+    expect(documentState(draft)).toBe("Borrador · Lista para emitir");
+    expect(documentState({ ...draft, kind: "presupuesto" })).toBe("Borrador");
   });
 });

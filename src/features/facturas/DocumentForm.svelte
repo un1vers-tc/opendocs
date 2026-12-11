@@ -18,6 +18,7 @@
     listCatalogue,
     listClients,
     saveDocument,
+    setupStatus,
   } from "../../lib/api/facturas";
   import type {
     CatalogueItem,
@@ -86,6 +87,11 @@
   let irpfBp = $state(0);
   let notes = $state("");
   let reason = $state("");
+  /** Marked for the device that holds the talonario to issue it. */
+  let ready = $state(false);
+  /** This device holds the talonario (it can issue facturas). */
+  let holds = $state(true);
+  const fiscal = $derived(doc?.kind === "factura" || doc?.kind === "rectificativa");
   let lines = $state<LineDraft[]>([]);
 
   let problems = $state<Problem[]>([]);
@@ -127,7 +133,7 @@
       lines: [],
       notes,
       rectification_reason: reason.trim() || null,
-      ready_to_issue: false,
+      ready_to_issue: ready,
     };
     let valid = true;
     for (const line of lines) {
@@ -174,12 +180,15 @@
 
   onMount(async () => {
     try {
-      const [loaded, clientList, items, taxSettings] = await Promise.all([
+      const [loaded, clientList, items, taxSettings, status] = await Promise.all([
         getDocument(id),
         listClients(),
         listCatalogue(),
         getTaxSettings(),
+        setupStatus().catch(() => null),
       ]);
+      holds = status?.holds_numbering ?? true;
+      ready = loaded.ready_to_issue;
       clients = clientList;
       catalogue = items;
       tax = taxSettings;
@@ -605,7 +614,14 @@
     {/if}
   </section>
 
-  {#if doc.status === "borrador"}
+  {#if doc.status === "borrador" && fiscal && !holds}
+    <!-- Without the talonario this device cannot number facturas: it marks them for the one that can. -->
+    <p id="ready-hint">{t.readyHint}</p>
+    <label class="ready">
+      <input type="checkbox" bind:checked={ready} aria-describedby="ready-hint" />
+      {t.readyToIssue}
+    </label>
+  {:else if doc.status === "borrador"}
     <p>
       <Button variant="primary" big busy={issuing} onclick={startIssue}>{f.issue[doc.kind]}</Button>
     </p>
@@ -758,6 +774,19 @@
   }
   .missing li {
     margin-bottom: var(--space-2);
+  }
+  .ready {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target);
+    font-size: 1.125rem;
+    font-weight: 700;
+    margin-bottom: var(--space-4);
+  }
+  .ready input {
+    width: 1.75rem;
+    height: 1.75rem;
   }
   .danger-zone {
     display: flex;
