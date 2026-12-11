@@ -31,6 +31,9 @@ const ISSUER: Issuer = {
   logo_blob: null,
 };
 
+/** What the folder picker of «Exportar todos mis datos» answers. */
+let exportFolder: { path: string; google_drive: boolean } | null = null;
+
 function backend(issuer: Issuer | null = ISSUER): Calls {
   const calls: Calls = [];
   let tax: TaxSettings = {
@@ -86,6 +89,8 @@ function backend(issuer: Issuer | null = ISSUER): Calls {
         return { path: "D:\\Trabajo", chosen: true, google_drive: false };
       case "open_output_folder":
         return null;
+      case "choose_export_folder":
+        return exportFolder;
       case "export_all_data":
         return "D:\\Trabajo\\opendocx-datos-2026-03-10";
       case "set_pin":
@@ -368,10 +373,29 @@ describe("Ajustes", () => {
 
   it("exports all the data after warning that the files are not encrypted", async () => {
     const calls = backend();
+    exportFolder = { path: "D:\\Trabajo", google_drive: false };
     render(Ajustes);
     expect(await screen.findByText(t.exportWarning)).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: t.exportButton }));
     await screen.findByText(t.exportDone.replace("{ruta}", "D:\\Trabajo\\opendocx-datos-2026-03-10"));
     expect(sent(calls, "export_all_data")).toBeTruthy();
+  });
+
+  it("asks before exporting into a Google Drive folder", async () => {
+    const calls = backend();
+    exportFolder = { path: "C:\\Users\\ana\\Mi unidad", google_drive: true };
+    render(Ajustes);
+    await fireEvent.click(await screen.findByRole("button", { name: t.exportButton }));
+    expect((await screen.findByRole("alert")).textContent).toContain(t.exportDrive);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: t.exportDriveNo })),
+    );
+    expect(sent(calls, "export_all_data")).toBeFalsy();
+    await fireEvent.click(screen.getByRole("button", { name: t.exportDriveNo }));
+    expect(sent(calls, "export_all_data")).toBeFalsy();
+
+    await fireEvent.click(screen.getByRole("button", { name: t.exportButton }));
+    await fireEvent.click(await screen.findByRole("button", { name: t.exportDriveYes }));
+    await waitFor(() => expect(sent(calls, "export_all_data")).toBeTruthy());
   });
 });

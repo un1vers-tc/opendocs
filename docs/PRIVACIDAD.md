@@ -59,9 +59,9 @@ Fuera de esos dos casos, opendocx no se conecta a Internet.
 Los datos son tuyos y están en tus dispositivos. Ya puedes:
 
 - **Exportar todos tus datos** (portabilidad): en Ajustes → Privacidad, «Exportar todos mis datos»
-  crea en la carpeta de los documentos una carpeta con un archivo `data.json` (tus datos,
-  ajustes, clientes, trabajos habituales y documentos) y tu logotipo. No va cifrado: guárdalo en
-  un sitio seguro.
+  crea, en la carpeta que elijas, una carpeta con un archivo `data.json` (tus datos, ajustes,
+  clientes, trabajos habituales y documentos) y tu logotipo. No va cifrado: guárdalo en un sitio
+  seguro. Si eliges una carpeta de Google Drive, opendocx te avisa antes de que se suba a Google.
 - **Borrar los datos personales de un cliente** (derecho de supresión): en la ficha del cliente,
   «Borrar cliente». Sus datos se borran del todo (también de la base de datos en disco y de las
   copias automáticas que opendocx hace antes de actualizarse), y también en borradores,

@@ -553,11 +553,15 @@ export const es = {
     lockNow: "Bloquear ahora",
     exportTitle: "Exportar todos mis datos",
     exportHelp:
-      "Crea una carpeta con todo lo que opendocx guarda: tus datos, clientes, trabajos habituales, impuestos, facturas, presupuestos y albaranes (en un archivo data.json) y tu logotipo. Se guarda en la carpeta de los documentos.",
+      "Crea una carpeta con todo lo que opendocx guarda: tus datos, clientes, trabajos habituales, impuestos, facturas, presupuestos y albaranes (en un archivo data.json) y tu logotipo. Tú eliges dónde se guarda.",
     exportWarning:
       "Los archivos no van cifrados: guárdalos en un sitio seguro y bórralos cuando ya no los necesites.",
     exportButton: "Exportar todos mis datos",
     exportDone: "Datos exportados en {ruta}",
+    exportDrive:
+      "Esta carpeta se sincroniza con Google: tus datos y los de tus clientes se subirán a Google Drive sin cifrar. ¿Guardarlos aquí de todas formas?",
+    exportDriveYes: "Sí, guardar aquí",
+    exportDriveNo: "No, elegir otra",
     folderTitle: "Carpeta de los documentos",
     folderHelp: "Aquí se guardan los PDF y los documentos de Word que creas.",
     folderProposed: "Es la carpeta propuesta por opendocx.",

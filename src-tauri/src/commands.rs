@@ -22,6 +22,8 @@ pub struct AppState {
     pub locked: AtomicBool,
     /// `<app data>/blobs`: the logo and other stored files.
     pub blobs_dir: PathBuf,
+    /// Folder the user picked for «Exportar todos mis datos».
+    pub export_dir: Mutex<Option<PathBuf>>,
 }
 
 /// Error sent to the UI. `code` picks the Spanish message (src/lib/api/errors.ts);
@@ -409,6 +411,7 @@ mod tests {
             db: Mutex::new(Db::open_in_memory().unwrap()),
             locked: AtomicBool::new(true),
             blobs_dir: PathBuf::new(),
+            export_dir: Mutex::new(None),
         };
         assert_eq!(open_db(&state).err().unwrap().code, "locked");
         state.locked.store(false, Ordering::SeqCst);

@@ -38,6 +38,7 @@ pub fn run() {
                 db: Mutex::new(db),
                 locked: AtomicBool::new(locked),
                 blobs_dir: dir.join("blobs"),
+                export_dir: Mutex::new(None),
             });
             Ok(())
         })
@@ -58,6 +59,7 @@ pub fn run() {
             commands::list_clients,
             commands::save_client,
             commands::delete_client,
+            files::choose_export_folder,
             files::export_all_data,
             commands::list_catalogue,
             commands::save_catalogue_item,

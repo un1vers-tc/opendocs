@@ -16,6 +16,14 @@ export const resetOutputFolder = () => call<OutputFolder>("reset_output_folder")
 export const openOutputFolder = () => call<void>("open_output_folder");
 
 /** Writes every piece of data into a new folder of the output folder; returns its path. */
+export interface ExportFolder {
+  path: string;
+  /** Google Drive keeps a copy of this folder. */
+  google_drive: boolean;
+}
+/** Asks where to put the full data export; null if the user closes the picker. */
+export const chooseExportFolder = () => call<ExportFolder | null>("choose_export_folder");
+/** Exports everything into the folder chosen last; returns the new folder. */
 export const exportAllData = () => call<string>("export_all_data");
 
 /** Stores the logo (PNG bytes) and returns its hash for `Issuer.logo_blob`. */

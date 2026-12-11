@@ -311,20 +311,70 @@ pub fn export_docx(
     Ok(path.to_string_lossy().into_owned())
 }
 
-/// Saves all the data as JSON plus the logo in a new folder inside the output
-/// folder ("Exportar todos mis datos") and returns the folder path. Nothing is
+/// Folder picked for the full data export.
+#[derive(Debug, Serialize)]
+pub struct ExportFolder {
+    path: String,
+    /// Google Drive keeps a copy of it: the UI asks first.
+    google_drive: bool,
+}
+
+/// Asks where «Exportar todos mis datos» goes, starting in Documents (never in
+/// Google Drive); `None` if the user closes the picker. On phones the output
+/// folder is used.
+#[tauri::command(async)]
+pub fn choose_export_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Option<ExportFolder>, CommandError> {
+    drop(open_db(&state)?); // refused while the app is locked
+    #[cfg(desktop)]
+    let dir = {
+        use tauri_plugin_dialog::DialogExt;
+        let start = app.path().document_dir().ok().or_else(|| {
+            app.path()
+                .home_dir()
+                .ok()
+                .and_then(|home| documents_fallback(&home).parent().map(Path::to_path_buf))
+        });
+        let mut dialog = app
+            .dialog()
+            .file()
+            .set_title("Dónde guardar todos tus datos");
+        if let Some(start) = start.filter(|dir| dir.is_dir()) {
+            dialog = dialog.set_directory(start);
+        }
+        let Some(picked) = dialog.blocking_pick_folder() else {
+            return Ok(None);
+        };
+        picked.into_path().map_err(|_| failed("io"))?
+    };
+    #[cfg(mobile)]
+    let dir = output_dir(&app, &state)?;
+    let folder = ExportFolder {
+        path: dir.to_string_lossy().into_owned(),
+        google_drive: is_google_drive(&dir),
+    };
+    *state.export_dir.lock().map_err(|_| failed("internal"))? = Some(dir);
+    Ok(Some(folder))
+}
+
+/// Saves all the data as JSON plus the logo in a new folder inside the folder
+/// picked with [`choose_export_folder`] and returns its path. Nothing is
 /// encrypted: the UI warns about it first.
 #[tauri::command]
-pub fn export_all_data(app: AppHandle, state: State<'_, AppState>) -> Result<String, CommandError> {
-    let base = output_dir(&app, &state)?;
+pub fn export_all_data(state: State<'_, AppState>) -> Result<String, CommandError> {
+    let base = state
+        .export_dir
+        .lock()
+        .map_err(|_| failed("internal"))?
+        .take()
+        .ok_or_else(|| failed("io"))?;
     let name = format!("opendocx-datos-{}", opendocx_core::dates::today_local());
-    let mut target = base.join(&name);
-    for n in 2..100 {
-        if !target.exists() {
-            break;
-        }
-        target = base.join(format!("{name}-{n}"));
-    }
+    let target = std::iter::once(base.join(&name))
+        .chain((2..100).map(|n| base.join(format!("{name}-{n}"))))
+        .find(|dir| !dir.exists())
+        .ok_or_else(|| failed("io"))?;
     let db = open_db(&state)?;
     privacy::export_all(db.conn(), &state.blobs_dir, &target)?;
     Ok(target.to_string_lossy().into_owned())
