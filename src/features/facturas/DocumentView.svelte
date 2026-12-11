@@ -29,6 +29,7 @@
   import Table, { type Column } from "../../lib/ui/Table.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import { documentName, isOverdue } from "./labels";
+  import { missingFor } from "../../lib/export/templateNeeds";
 
   interface Props {
     doc: Document;
@@ -63,6 +64,19 @@
 
   /** The user's Word template (the default one comes first in the list). */
   let myTemplate = $state<Template | null>(null);
+
+  /** «Tu plantilla … no muestra …», or null if it shows all this document needs. */
+  function gapsMessage(template: Template, tags: readonly string[]): string | null {
+    const gaps = missingFor(doc, tags);
+    if (gaps.length === 0) return null;
+    const names = new Intl.ListFormat("es", { type: "conjunction" }).format(
+      gaps.map((tag) => t.tagNames[tag] ?? `{${tag}}`),
+    );
+    return t.templateGaps.replace("{nombre}", template.name).replace("{datos}", names);
+  }
+  const templateGaps = $derived(
+    myTemplate?.tags ? gapsMessage(myTemplate, myTemplate.tags) : null,
+  );
 
   onMount(async () => {
     try {
@@ -171,11 +185,17 @@
     run(async () => {
       const hash = myTemplate?.tagged_blob;
       if (!hash) return;
-      const [{ fillTemplate, footerOf }, settings, template] = await Promise.all([
+      const [{ fillTemplate, footerOf, prepareTemplate }, settings, template] = await Promise.all([
         import("../../lib/export/template"),
         getInvoiceSettings(),
         readBlob(hash),
       ]);
+      // Templates imported before their tags were kept: read them now.
+      const gaps = myTemplate && gapsMessage(myTemplate, myTemplate.tags ?? prepareTemplate(template).tags);
+      if (gaps) {
+        announce(gaps, "error");
+        return;
+      }
       const bytes = fillTemplate(template, doc, { footer: footerOf(doc, settings.footer_note) });
       const path = await exportDocx(doc.id, bytes, true);
       announce(t.wordSaved.replace("{ruta}", path), "ok");
@@ -288,7 +308,7 @@
   <div class="actions">
     <Button variant="primary" {busy} onclick={savePdf}>{t.savePdf}</Button>
     <Button {busy} onclick={saveWord}>{t.saveWord}</Button>
-    {#if myTemplate}
+    {#if myTemplate && !templateGaps}
       <Button {busy} aria-describedby="view-template-note" onclick={saveWithTemplate}>
         {t.saveWithTemplate}
       </Button>
@@ -309,7 +329,9 @@
     {/if}
     <Button {busy} onclick={toggleArchived}>{doc.archived ? t.unarchive : t.archive}</Button>
   </div>
-  {#if myTemplate}
+  {#if templateGaps}
+    <p class="overdue-note"><span aria-hidden="true">⚠</span> {templateGaps}</p>
+  {:else if myTemplate}
     <p id="view-template-note" class="muted">{t.templateNote.replace("{nombre}", myTemplate.name)}</p>
   {/if}
 </section>

@@ -12,6 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/001_init.sql"),
     include_str!("migrations/002_footer.sql"),
+    include_str!("migrations/003_template_tags.sql"),
 ];
 
 /// How many pre-migration snapshots are kept next to the database.

@@ -241,6 +241,9 @@
     {#snippet cell(template, column)}
       {#if column.key === "name"}
         {template.name}
+        {#if template.missing.length > 0}
+          <span class="lacks"><span aria-hidden="true">⚠</span> {t.lacksData}</span>
+        {/if}
       {:else if column.key === "use"}
         {#if template.is_default}
           <span class="in-use"><span aria-hidden="true">✔</span> {t.inUse}</span>
@@ -312,6 +315,11 @@
     overflow-wrap: anywhere;
   }
   .in-use {
+    font-weight: 600;
+  }
+  .lacks {
+    display: block;
+    color: var(--warn);
     font-weight: 600;
   }
   .row-actions {

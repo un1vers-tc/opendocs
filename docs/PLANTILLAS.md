@@ -72,7 +72,7 @@ Ejemplo de fila (cuatro celdas):
 | `{#lineas}{descripcion}` | `{cantidad} {unidad}` | `{precio}` | `{importe}{/lineas}` |
 |---|---|---|---|
 
-Deja encima una fila de títulos (Descripción, Cantidad, Precio, Importe) y
+Deja encima una fila de títulos (Descripción, Cantidad, Precio unitario (sin IVA), Importe) y
 márcala en Word como «Repetir como fila de encabezado»: así la tabla se lee
 bien con lectores de pantalla y en varias páginas.
 
@@ -95,13 +95,15 @@ ponle un texto alternativo (clic derecho → «Editar texto alternativo»).
 - **Faltan datos que una factura debe mostrar:** según el RD 1619/2012 una
   factura lleva número, fechas, nombre, NIF y dirección de las dos partes,
   descripción, cantidad y precio de cada trabajo, base, tipo y cuota de IVA,
-  retención, total y las menciones legales. Esos datos son: `{numero}`,
+  retención, total y las menciones legales. Esos datos son: `{tipo}` (para que un
+  presupuesto o una rectificativa no salgan con el título «Factura»), `{numero}`,
   `{fecha}`, `{fecha_operacion}`, `{emisor_nombre}`, `{emisor_nif}`,
   `{emisor_direccion}`, `{emisor_poblacion}`, `{cliente_nombre}`,
   `{cliente_nif}`, `{cliente_direccion}`, `{cliente_poblacion}`, `{lineas}`
   con `{descripcion}`, `{cantidad}`, `{precio}` e `{importe}`, `{base}`,
   `{iva_porcentaje}`, `{iva}`, `{irpf}`, `{total}` y `{texto_legal}`.
-  Puedes usar la plantilla igualmente, pero revisa cada documento.
+  La plantilla se guarda, pero «Guardar con mi plantilla» no se ofrece en los
+  documentos que necesitan un dato que no muestra: dice cuál falta.
 - **Datos que opendocx no conoce:** quedan en blanco. Revisa cómo están escritos.
 - **Datos de la tabla fuera de `{#lineas}…{/lineas}`:** quedan en blanco.
 - **Llaves mal escritas** (una llave sin cerrar, `{/lineas}` sin `{#lineas}`…):

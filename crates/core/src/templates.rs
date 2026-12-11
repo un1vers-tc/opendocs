@@ -69,6 +69,7 @@ pub const LINE_TAGS: &[&str] = &["descripcion", "cantidad", "unidad", "precio", 
 /// base, rate, tax, withholding, total and the legal mentions (ISP, the
 /// invoice a corrective one rectifies).
 pub const REQUIRED_TAGS: &[&str] = &[
+    "tipo",
     "numero",
     "fecha",
     "fecha_operacion",
@@ -101,6 +102,11 @@ pub struct Template {
     pub tagged_blob: Option<String>,
     /// The Word template used by «Guardar con mi plantilla».
     pub is_default: bool,
+    /// Tag paths found when it was imported; `None` if imported before they
+    /// were stored (the UI then reads them from the file).
+    pub tags: Option<Vec<String>>,
+    /// Required data the template does not show (empty if `tags` is `None`).
+    pub missing: Vec<String>,
 }
 
 /// Problems found in the tags of an imported template. Tag names without braces.
@@ -185,9 +191,16 @@ fn clean_name(name: &str) -> Result<String> {
     Ok(name.to_owned())
 }
 
-const COLUMNS: &str = "id, name, kind, source_blob, tagged_blob, is_default";
+const COLUMNS: &str = "id, name, kind, source_blob, tagged_blob, is_default, tags_json";
 
 fn from_row(row: &Row<'_>) -> rusqlite::Result<Template> {
+    let tags: Option<Vec<String>> = row
+        .get::<_, Option<String>>(6)?
+        .and_then(|json| serde_json::from_str(&json).ok());
+    let missing = tags
+        .as_deref()
+        .map(|tags| check_tags(tags).missing)
+        .unwrap_or_default();
     Ok(Template {
         id: row.get(0)?,
         name: row.get(1)?,
@@ -195,6 +208,8 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Template> {
         source_blob: row.get(3)?,
         tagged_blob: row.get(4)?,
         is_default: row.get(5)?,
+        tags,
+        missing,
     })
 }
 
@@ -269,8 +284,9 @@ pub fn import_docx(
     let stamp = tx.stamp()?;
     let id = new_id();
     tx.execute(
-        "INSERT INTO templates (id, name, kind, source_blob, tagged_blob, is_default, hlc, local_seq)
-         VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)",
+        "INSERT INTO templates (id, name, kind, source_blob, tagged_blob, is_default, hlc, local_seq,
+                                tags_json)
+         VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8)",
         (
             &id,
             &name,
@@ -279,6 +295,7 @@ pub fn import_docx(
             is_default,
             &stamp.hlc,
             stamp.seq,
+            serde_json::to_string(tags)?,
         ),
     )?;
     Ok(Imported {
@@ -405,6 +422,9 @@ mod tests {
             .unwrap();
         assert!(!second.template.is_default);
         assert!(second.report.missing.contains(&"total".to_owned()));
+        // The template remembers what it lacks.
+        assert_eq!(second.template.missing, second.report.missing);
+        assert!(first.template.missing.is_empty());
 
         db.write(|tx| set_default(tx, &second.template.id)).unwrap();
         let all = list(db.conn()).unwrap();
@@ -458,6 +478,8 @@ mod tests {
             source_blob: None,
             tagged_blob: None,
             is_default: false,
+            tags: None,
+            missing: Vec::new(),
         };
         assert_eq!(dotx_file_name(Some(&template)), "Miplantilla 2026.dotx");
     }

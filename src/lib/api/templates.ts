@@ -9,6 +9,10 @@ export interface Template {
   tagged_blob: string | null;
   /** The Word template used by «Guardar con mi plantilla». */
   is_default: boolean;
+  /** Tag paths found at import; null if imported before they were kept. */
+  tags: string[] | null;
+  /** Required data the template does not show. */
+  missing: string[];
 }
 
 /** Tag names (without braces) that need the user's attention. */

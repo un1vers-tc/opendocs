@@ -16,6 +16,7 @@ import type { DocKind, Document, Unit } from "../api/types";
 import { displayDate } from "../dates";
 import { formatEuros } from "../money";
 import { formatMilli, formatPercent } from "../numbers";
+import { normalizeTag } from "./templateNeeds";
 
 const CONTENT_TYPES = "[Content_Types].xml";
 const CORE_PROPS = "docProps/core.xml";
@@ -62,15 +63,7 @@ const KIND_TITLE: Record<DocKind, string> = {
 const UNIT_LABEL: Record<Unit, string> = { m2: "m²", ml: "ml", h: "h", ud: "ud" };
 const ISP_RATE = "inversión del sujeto pasivo";
 
-/** `{ Número }` → `numero`; `{cliente nombre}` → `cliente_nombre`. */
-export function normalizeTag(tag: string): string {
-  return tag
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .trim()
-    .toLowerCase()
-    .replace(/[\s-]+/g, "_");
-}
+export { normalizeTag };
 
 function percent(bp: number): string {
   return `${formatPercent(bp)}${NBSP}%`;

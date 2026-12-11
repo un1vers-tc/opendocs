@@ -18,6 +18,8 @@ const stored = (id: string, name: string, is_default: boolean): Template => ({
   source_blob: "a".repeat(64),
   tagged_blob: "a".repeat(64),
   is_default,
+  tags: [],
+  missing: [],
 });
 
 function backend(templates: Template[]): Calls {

@@ -10,7 +10,8 @@ import DocumentView from "./DocumentView.svelte";
 const v = es.facturas.view;
 type Calls = [string, Record<string, unknown> | undefined][];
 
-async function backend(withTemplate: boolean): Promise<Calls> {
+/** `tags`: null for a template imported before its tags were kept. */
+async function backend(withTemplate: boolean, tags: string[] | null = null): Promise<Calls> {
   const calls: Calls = [];
   const template = Array.from(await buildExampleTemplate());
   mockIPC((command, raw) => {
@@ -18,7 +19,18 @@ async function backend(withTemplate: boolean): Promise<Calls> {
     switch (command) {
       case "list_templates":
         return withTemplate
-          ? [{ id: "t1", name: "Mi plantilla", kind: "docx_import", source_blob: "h", tagged_blob: "h", is_default: true }]
+          ? [
+              {
+                id: "t1",
+                name: "Mi plantilla",
+                kind: "docx_import",
+                source_blob: "h",
+                tagged_blob: "h",
+                is_default: true,
+                tags,
+                missing: [],
+              },
+            ]
           : [];
       case "read_blob":
         return template;
@@ -60,6 +72,14 @@ describe("saving with the user's Word template", () => {
     expect(xml).toContain("2026-001");
     expect(xml).not.toContain("{numero}");
     expect(screen.getByText(/Mi plantilla/)).toBeTruthy();
+  });
+
+  it("refuses a template that does not show mandatory data, and says which", async () => {
+    const calls = await backend(true, ["tipo", "numero", "fecha", "total"]);
+    render(DocumentView, props);
+    expect(await screen.findByText(/no muestra .*el NIF del cliente/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: v.saveWithTemplate })).toBeNull();
+    expect(calls.map(([c]) => c)).not.toContain("export_docx");
   });
 
   it("has no button without an imported template", async () => {
