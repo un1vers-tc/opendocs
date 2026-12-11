@@ -26,6 +26,13 @@ export function isOverdue(
   );
 }
 
+/** Icon shown before the state (decorative: the words say it all). */
+export function stateIcon(doc: DocumentSummary, today = todayIso()): string {
+  if (isOverdue(doc, today)) return "⚠";
+  if (doc.kind !== "factura" || doc.status !== "emitida") return "";
+  return doc.payment_status === "pagada" ? "✔" : "⏳";
+}
+
 /** State in words (never shown by colour alone). */
 export function documentState(doc: DocumentSummary, today = todayIso()): string {
   const parts: string[] = [];

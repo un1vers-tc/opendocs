@@ -5,7 +5,7 @@
   import { es } from "../../lib/i18n/es";
   import { formatEuros } from "../../lib/money";
   import Table, { type Column } from "../../lib/ui/Table.svelte";
-  import { documentName, documentState, isOverdue } from "./labels";
+  import { documentName, documentState, isOverdue, stateIcon } from "./labels";
 
   interface Props {
     caption: string;
@@ -41,7 +41,11 @@
     {:else if column.key === "total"}
       {formatEuros(doc.total_cents)}
     {:else}
-      {#if isOverdue(doc, today)}<span class="overdue" aria-hidden="true">⚠</span>{/if}
+      {#if stateIcon(doc, today)}<span
+          class:overdue={isOverdue(doc, today)}
+          class="icon"
+          aria-hidden="true">{stateIcon(doc, today)}</span
+        >{/if}
       {documentState(doc, today)}
     {/if}
   {/snippet}
@@ -49,6 +53,9 @@
 
 
 <style>
+  .icon {
+    margin-inline-end: 0.25em;
+  }
   .overdue {
     font-weight: 700;
     color: var(--warn);
