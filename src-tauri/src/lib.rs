@@ -1,5 +1,6 @@
 //! Thin Tauri layer: every command delegates to the `opendocx-*` crates.
 
+mod backup;
 mod commands;
 mod files;
 mod lock;
@@ -40,6 +41,7 @@ pub fn run() {
                 blobs_dir: dir.join("blobs"),
                 export_dir: Mutex::new(None),
             });
+            app.manage(backup::BackupState::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -97,6 +99,12 @@ pub fn run() {
             lock::set_pin,
             lock::remove_pin,
             lock::set_auto_lock,
+            backup::last_backup,
+            backup::export_backup,
+            backup::choose_backup_file,
+            backup::inspect_backup,
+            backup::merge_backup,
+            backup::restore_backup,
         ])
         .run(tauri::generate_context!())
         .expect("error while running opendocx");

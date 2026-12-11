@@ -25,11 +25,14 @@ describe("every error of the core has a Spanish message", () => {
   const errorRs = readFileSync(join(coreDir, "error.rs"), "utf8");
   const codeFn = errorRs.slice(errorRs.indexOf("pub fn code"), errorRs.indexOf("impl fmt::Display"));
   const triggers = errorRs.slice(errorRs.indexOf("TRIGGER_RULES"));
+  const backupRs = readFileSync(join(coreDir, "../../sync/src/backup.rs"), "utf8");
+  const backupCodeFn = backupRs.slice(backupRs.indexOf("pub fn code"), backupRs.indexOf("impl fmt::Display"));
 
   const codes = new Set([
     ...matches(source, /Rule\("([a-z_]+)"\)/g),
     ...matches(codeFn, /=> "([a-z_]+)"/g),
     ...matches(triggers.slice(0, triggers.indexOf("];")), /"([a-z_]+)"/g),
+    ...matches(backupCodeFn, /=> "([a-z_]+)"/g),
   ]);
   const reasons = new Set([
     ...matches(source, /code: "([a-z_]+)"/g),

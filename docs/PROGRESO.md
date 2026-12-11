@@ -1,6 +1,6 @@
 # PROGRESO — opendocx
 
-**Fase actual:** 3 (sin empezar) · Fases 0, 1 y 2 terminadas y revisadas · **Fable calls: 1/5** (1 = plan, Fase 0)
+**Fase actual:** 3 (en curso) · Fases 0, 1 y 2 terminadas y revisadas · **Fable calls: 1/5** (1 = plan, Fase 0)
 
 ## Roles
 - Roles de las primeras instrucciones (`docs/SPEC.md` §2, petición del usuario): `architect` (opus) plan + revisión de cada fase; `expert` (opus) para lo difícil; sesión principal con `/model sonnet`
@@ -14,11 +14,11 @@
 ## En curso
 - **Fase 1 terminada.** Prueba del `.deb` (Xvfb + tauri-driver, datos inventados): asistente → cliente → factura → emitir `2026-001` → PDF y Word con 193,75 / 40,69 / −29,06 / 205,38 € ✔; arreglo de la carpeta sin XDG confirmado en el `.deb` nuevo; los datos siguen tras reiniciar. LOW hechos después: L2 (cada dato que falta lleva a su campo, «Editar cliente» en el formulario, la comprobación usa los datos actuales del cliente), L11 (carpeta y aviso de Drive en el asistente), L13 (`THIRD_PARTY_NOTICES.txt` en los instaladores). L4 de la Fase 1 hecho (la vista dice «Corregida con R-…» y avisa al rectificar otra vez). Queda L10
 - **Fase 2 terminada** (2.1, 2.2/2.3/2.5, 2.8, 2.9, 2.10). `docs/REVIEW-phase2.md`: 0 BLOCKER; corregidos H1 (plantilla sin datos obligatorios → no se ofrece y dice qué falta; migración 003 guarda las etiquetas), H2 (borrar cliente = borrado RGPD completo), M1 (plantillas con contenido externo o activo rechazadas), M2 (`{tipo}` obligatorio), M3 (`secure_delete`, WAL y copias previas a migraciones limpias), M4 (exportar datos: eliges carpeta, aviso si es Google Drive), M5, M6, L4, L9. Pruebas con LibreOffice 24.2 sin interfaz: plantilla de ejemplo rellenada → PDF con 241,25 / 50,66 / −36,19 / 255,72 €; el .dotx se abre (tipo de plantilla); el informe trimestral se abre en Calc con números y fechas reales. Quedan LOW L1–L3, L5–L8, L10–L14
-- **Fase 3:** 3.6 copia cifrada hecha y fusionada (`crates/sync/src/backup.rs`: age + scrypt 2^16; exportar, restaurar, fusionar; el dispositivo restaurado recibe una etiqueta de serie nueva con `settings::register_device`; 5 pruebas). 3.1–3.5 sincronización hecha y fusionada (`crates/sync`: identidad, código de vinculación + QR, Noise XXpsk3/KKpsk2, cambios y reglas de fusión, traspaso y recuperación del talonario; 14 pruebas por loopback). No se emite una factura mientras haya un conflicto de sincronización sin leer
+- **Fase 3:** 3.6 copia cifrada hecha y fusionada (`crates/sync/src/backup.rs`: age + scrypt 2^16; exportar, restaurar, fusionar; el dispositivo restaurado recibe una etiqueta de serie nueva con `settings::register_device`; 5 pruebas). 3.1–3.5 sincronización hecha y fusionada (`crates/sync`: identidad, código de vinculación + QR, Noise XXpsk3/KKpsk2, cambios y reglas de fusión, traspaso y recuperación del talonario; 14 pruebas por loopback). No se emite una factura mientras haya un conflicto de sincronización sin leer. 3.11 hecha: tarjeta «Copia de seguridad» en Ajustes (contraseña ≥10 con aviso de que no se recupera, guardar en Documentos, aviso tras 30 días; Elegir copia → Comprobar → Fusionar o Restaurar escribiendo RESTAURAR; tras restaurar avisa de que no tiene el talonario). Falta en el núcleo la opción «No he emitido ninguna factura después de esta copia» (PLAN §5). En móvil «Guardar copia» aún da `not_supported` (llega con 3.13)
 - Parados por el usuario, con commit wip en su rama: editor 4.1–4.6 (`worktree-agent-aa7ecd6329e48f77f`), hoja 5.1–5.3 (`worktree-agent-ad97d14784ae4899a`). Sync 3.1–3.5 y copia 3.6 sin guardar nada
 
 ## Siguiente paso exacto
-1. Fase 3: pantallas 3.11 (copia), 3.7/3.10 (vincular, talonario), 3.8 (escucha + descubrimiento, `expert`), 3.9 (móvil); luego 3.12–3.16 (Android, firma, CI) y revisión. Retomar editor/hoja solo si el usuario lo pide
+1. Fase 3: fusionar la rama del `expert` (3.8 + comandos de sync), luego pantallas 3.7/3.10 (vincular, talonario), 3.8 (escucha + descubrimiento, `expert`), 3.9 (móvil); luego 3.12–3.16 (Android, firma, CI) y revisión. Retomar editor/hoja solo si el usuario lo pide
 2. LOW pendientes de REVIEW-phase2 cuando haya hueco
 
 ## Decisiones
