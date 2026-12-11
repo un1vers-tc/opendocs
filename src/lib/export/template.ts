@@ -25,7 +25,7 @@ const DOTX_MAIN = "application/vnd.openxmlformats-officedocument.wordprocessingm
 const NBSP = "\u00a0";
 
 /** Why a file cannot be used as a template. */
-export type TemplateFileProblem = "not_docx" | "macros" | "external" | "syntax";
+export type TemplateFileProblem = "not_docx" | "macros" | "external" | "syntax" | "too_big";
 
 export class TemplateFileError extends Error {
   readonly code: TemplateFileProblem;
@@ -158,6 +158,8 @@ function mainType(zip: PizZip): "docx" | "dotx" {
 
 /** Most parts a real template has; more looks like a "zip bomb". */
 const MAX_PARTS = 2000;
+/** Most bytes once unzipped (a "zip bomb" would fill the phone's memory). */
+const MAX_INFLATED = 100 * 1024 * 1024;
 const EXTERNAL = /TargetMode\s*=\s*["']External["']/i;
 const HYPERLINK = /Type\s*=\s*["'][^"']*\/hyperlink["']/i;
 const ALT_CHUNK = /Type\s*=\s*["'][^"']*\/aFChunk["']/i;
@@ -170,7 +172,13 @@ const ACTIVE_FIELD = /\b(DDE|DDEAUTO|INCLUDE|INCLUDETEXT|INCLUDEPICTURE|IMPORT|L
  */
 function checkPackage(zip: PizZip): void {
   const names = Object.keys(zip.files);
-  if (names.length > MAX_PARTS) throw new TemplateFileError("not_docx");
+  if (names.length > MAX_PARTS) throw new TemplateFileError("too_big");
+  // Sizes from the zip directory, read before anything is unzipped.
+  const inflated = names.reduce((sum, name) => {
+    const entry = zip.files[name] as unknown as { _data?: { uncompressedSize?: number } };
+    return sum + (entry._data?.uncompressedSize ?? 0);
+  }, 0);
+  if (inflated > MAX_INFLATED) throw new TemplateFileError("too_big");
   const refuse = (): never => {
     throw new TemplateFileError("external");
   };
@@ -266,10 +274,22 @@ class TagCollector {
   readonly name = "TagCollector";
   private file: string | null = null;
   private readonly parsed = new Map<string, unknown[]>();
+  /** `{@…}` tags: they insert raw XML, so a «&» or «<» in the data breaks the file. */
+  readonly raw: string[] = [];
 
   set(event: { inspect?: { filePath?: string; postparsed?: unknown[] } }): void {
     if (event.inspect?.filePath) this.file = event.inspect.filePath;
-    if (event.inspect?.postparsed && this.file) this.parsed.set(this.file, event.inspect.postparsed);
+    if (event.inspect?.postparsed && this.file) {
+      this.parsed.set(this.file, event.inspect.postparsed);
+      this.findRaw(event.inspect.postparsed);
+    }
+  }
+
+  private findRaw(parts: unknown[]): void {
+    for (const part of parts as { module?: string; value?: unknown; subparsed?: unknown[] }[]) {
+      if (/(^|\/)rawxml$/.test(part.module ?? "") && typeof part.value === "string") this.raw.push(`{@${part.value}}`);
+      if (Array.isArray(part.subparsed)) this.findRaw(part.subparsed);
+    }
   }
 
   tags(): TagTree {
@@ -288,10 +308,11 @@ export interface PreparedTemplate {
 
 /** Checks a file picked by the user and lists its tags (rules: core `check_tags`). */
 export function prepareTemplate(file: Uint8Array): PreparedTemplate {
+  checkPackage(load(file)); // before anything is unzipped or rewritten
   const bytes = toDocx(file);
-  checkPackage(load(bytes));
   const collector = new TagCollector();
   compile(bytes, [collector]);
+  if (collector.raw.length > 0) throw new TemplateFileError("syntax", [...new Set(collector.raw)].slice(0, 10));
   return { bytes, tags: [...new Set(paths(collector.tags()))] };
 }
 

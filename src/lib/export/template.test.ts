@@ -148,6 +148,12 @@ describe("imported templates", () => {
     const [code, tags] = problem(fixture(para(run("Número: {numero")))) as [string, string[]];
     expect(code).toBe("syntax");
     expect(tags.join(" ")).toContain("numero");
+    // Raw XML tags would break the file with a «&» in the data.
+    expect(problem(fixture(para(run("{@cliente.nombre}"))))).toEqual(["syntax", ["{@cliente.nombre}"]]);
+    // A "zip bomb": 120 MiB of zeros that compress to almost nothing.
+    const bomb = new PizZip(fixture(para(run("{numero}"))));
+    bomb.file("word/media/relleno.bin", new Uint8Array(120 * 1024 * 1024));
+    expect(problem(bomb.generate({ type: "uint8array", compression: "DEFLATE" }))).toEqual(["too_big", []]);
   });
 
   it("turns .docx into .dotx and back by rewriting only the content type", () => {
@@ -183,7 +189,8 @@ describe("example template", () => {
     const example = await buildExampleTemplate();
     const { tags } = prepareTemplate(example);
     const segments = new Set(tags.flatMap((t) => t.split(".")));
-    for (const tag of rustList("TAGS")) expect(segments).toContain(tag);
+    // {motivo_rectificacion} repeats the end of {texto_legal}: only for templates without it.
+    for (const tag of rustList("TAGS").filter((t) => t !== "motivo_rectificacion")) expect(segments).toContain(tag);
     for (const tag of rustList("LINE_TAGS")) expect(tags).toContain(`lineas.${tag}`);
     expect(tags.filter((t) => t.split(".").some((s) => s.includes(" ")))).toEqual([]);
 

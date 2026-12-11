@@ -184,7 +184,7 @@ describe("Ajustes", () => {
 
     await fireEvent.input(color, { target: { value: "not a colour" } });
     await fireEvent.click(screen.getByRole("button", { name: t.saveStyle }));
-    expect(await screen.findByText(/no tiene un formato válido/)).toBeTruthy();
+    expect(await screen.findByText(/Escribe el color como #1D4ED8/)).toBeTruthy();
     expect(calls.filter(([c]) => c === "save_style")).toHaveLength(1);
 
     await fireEvent.input(color, { target: { value: "#1d4ed8" } });

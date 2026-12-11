@@ -130,10 +130,9 @@ export async function buildExampleTemplate(): Promise<Uint8Array> {
     text("{/con_irpf}"),
     totalLine("Total", "{total}", true),
     new Paragraph({ children: [] }),
+    // {texto_legal} already ends with the reason of a rectificativa, so the
+    // example leaves out {motivo_rectificacion} (for templates without it).
     text("{texto_legal}"),
-    text("{#motivo_rectificacion}"),
-    labelled("Motivo de la rectificación:", "{motivo_rectificacion}"),
-    text("{/motivo_rectificacion}"),
     text("{#iban}"),
     heading("Forma de pago", 2),
     text("Transferencia bancaria a la cuenta (IBAN) {iban}"),

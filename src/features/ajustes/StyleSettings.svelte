@@ -12,6 +12,7 @@
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
   import Field from "../../lib/ui/Field.svelte";
+  import { focusLater } from "../../lib/ui/focusLater";
   import { announce } from "../../lib/ui/toast.svelte";
 
   const t = es.ajustes;
@@ -44,6 +45,7 @@
     if (!valid) {
       error = fieldMessage("accent", "format");
       announce(error, "error");
+      void focusLater('input[name="accent"]');
       return;
     }
     busy = true;
@@ -57,6 +59,7 @@
       if (failure.code === "invalid" && failure.field && failure.reason) {
         error = fieldMessage(failure.field, failure.reason);
         announce(error, "error");
+        void focusLater('input[name="accent"]');
       } else {
         announce(errorMessage(failure), "error");
       }

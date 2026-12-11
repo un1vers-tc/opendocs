@@ -719,6 +719,18 @@ pub fn set_payment(
     status: PaymentStatus,
     paid_at: Option<&str>,
 ) -> Result<Document> {
+    set_payment_on(tx, id, status, paid_at, &dates::today_local())
+}
+
+/// [`set_payment`] with today's date given: the payment date can be neither
+/// before the invoice date nor after `today`.
+pub fn set_payment_on(
+    tx: &WriteTx<'_>,
+    id: &str,
+    status: PaymentStatus,
+    paid_at: Option<&str>,
+    today: &str,
+) -> Result<Document> {
     let doc = get(tx, id)?;
     if doc.kind != DocKind::Factura || doc.status != DocStatus::Emitida {
         return Err(Error::Rule("not_an_issued_invoice"));
@@ -735,6 +747,12 @@ pub fn set_payment(
                 return Err(Error::Invalid {
                     field: "paid_at",
                     code: "before_issue_date",
+                });
+            }
+            if date > today {
+                return Err(Error::Invalid {
+                    field: "paid_at",
+                    code: "after_today",
                 });
             }
             Some(date.to_owned())

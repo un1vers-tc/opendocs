@@ -784,6 +784,16 @@ fn payment_date_cannot_be_before_the_issue_date() {
         .write(|tx| documents::set_payment(tx, &invoice.id, PaymentStatus::Pagada, Some(TODAY)))
         .unwrap();
     assert_eq!(same_day.paid_at.as_deref(), Some(TODAY));
+    let future = db.write(|tx| {
+        documents::set_payment_on(
+            tx,
+            &invoice.id,
+            PaymentStatus::Pagada,
+            Some("2026-03-11"),
+            TODAY,
+        )
+    });
+    assert_eq!(invalid(future), ("paid_at", "after_today"));
 }
 
 #[test]

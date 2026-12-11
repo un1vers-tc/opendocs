@@ -180,12 +180,17 @@ describe("document screen", () => {
     await fireEvent.click(screen.getByRole("button", { name: f.view.payConfirm }));
     await screen.findByText(es.errors.reasons.before_issue_date.replace("{campo}", es.errors.fields.paid_at).replace(/^./, (c) => c.toUpperCase()));
     expect(calls.map(([c]) => c)).not.toContain("set_payment");
+    // Nor a date after today.
     await fireEvent.input(date, { target: { value: "2099-01-01" } });
+    await fireEvent.click(screen.getByRole("button", { name: f.view.payConfirm }));
+    await screen.findByText(es.errors.reasons.after_today.replace("{campo}", es.errors.fields.paid_at).replace(/^./, (c) => c.toUpperCase()));
+    expect(calls.map(([c]) => c)).not.toContain("set_payment");
+    await fireEvent.input(date, { target: { value: "2026-03-12" } });
     await fireEvent.click(screen.getByRole("button", { name: f.view.payConfirm }));
     await screen.findByRole("button", { name: f.view.markPending });
     expect(calls.find(([c]) => c === "set_payment")?.[1]).toMatchObject({
       status: "pagada",
-      paidAt: "2099-01-01",
+      paidAt: "2026-03-12",
     });
 
     await fireEvent.click(screen.getByRole("button", { name: f.view.rectify }));

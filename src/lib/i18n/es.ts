@@ -283,6 +283,8 @@ export const es = {
           "Esta plantilla carga contenido de Internet o tiene partes activas. Ábrela en Word, quita los vínculos externos y guárdala como «Documento de Word (.docx)».",
         syntax:
           "Hay llaves mal escritas: {lista}. Cada dato va entre una llave de abrir y otra de cerrar, por ejemplo {numero}.",
+        too_big:
+          "Esta plantilla es demasiado grande. Quita las imágenes grandes en Word y vuelve a importarla.",
         syntaxNoList:
           "Hay llaves mal escritas. Cada dato va entre una llave de abrir y otra de cerrar, por ejemplo {numero}.",
       },
@@ -347,7 +349,8 @@ export const es = {
         texto_legal:
           "Las menciones legales (inversión del sujeto pasivo, factura que se rectifica…)",
         notas: "Las notas del documento",
-        motivo_rectificacion: "El motivo de una factura rectificativa",
+        motivo_rectificacion:
+          "El motivo de una factura rectificativa ({texto_legal} ya lo incluye: úsalo solo si no pones {texto_legal})",
         pie: "El pie de página de tus documentos",
       },
     },
@@ -496,7 +499,8 @@ export const es = {
     style: "Estilo de los documentos",
     styleHelp: "Cómo se ven tus facturas, presupuestos y albaranes en PDF y en Word.",
     styleColor: "Color de los títulos y las líneas (código, por ejemplo #6d28d9)",
-    styleColorHint: "Tiene que ser un color oscuro para que se lea bien en papel.",
+    styleColorHint:
+      "Tiene que ser un color oscuro para que se lea bien en papel. Escríbelo como #1D4ED8 o elígelo con el selector.",
     stylePicker: "Elegir un color",
     styleFont: "Tipo de letra",
     styleFonts: { sans: "Sin serifa", serif: "Con serifa" },
@@ -689,6 +693,7 @@ export const es = {
       before_last_issue:
         "{campo} es anterior a la de la última factura. Las facturas deben ir en orden de fecha.",
       before_issue_date: "{campo} no puede ser anterior a la fecha del documento.",
+      after_today: "{campo} no puede ser posterior a hoy.",
       wrong_year: "{campo} debe ser del mismo año que el número del documento.",
       description_required: "Hay una línea sin descripción.",
       quantity_required: "Hay una línea con cantidad 0.",
@@ -705,6 +710,7 @@ export const es = {
     },
     /** Clearer wording for some field + reason pairs. */
     specific: {
+      "accent.format": "Escribe el color como #1D4ED8 o elígelo con el selector.",
       "recovery_code.format":
         "El código de recuperación tiene 12 letras y números, por ejemplo ABCD-2345-EFGH. Revísalo.",
       "client.required": "Elige un cliente.",

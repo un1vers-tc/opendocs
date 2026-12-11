@@ -50,7 +50,7 @@ Las mayúsculas y las tildes dan igual: `{Número}` es lo mismo que `{numero}`.
 | `{total}` | El total |
 | `{texto_legal}` | Las menciones legales (inversión del sujeto pasivo, factura que se rectifica…) |
 | `{notas}` | Las notas del documento |
-| `{motivo_rectificacion}` | El motivo de una factura rectificativa |
+| `{motivo_rectificacion}` | El motivo de una factura rectificativa. `{texto_legal}` ya lo incluye: úsalo solo si tu plantilla no lleva `{texto_legal}` |
 | `{pie}` | El pie de página de tus documentos |
 
 ### Tabla de trabajos

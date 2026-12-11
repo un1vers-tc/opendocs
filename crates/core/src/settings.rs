@@ -201,7 +201,13 @@ pub fn contrast_on_white(hex: &str) -> Option<f64> {
 }
 
 pub fn style(conn: &Connection) -> Result<DocumentStyle> {
-    Ok(get(conn, KEY_STYLE)?.unwrap_or_default())
+    let style: DocumentStyle = get(conn, KEY_STYLE)?.unwrap_or_default();
+    // A stored accent that is not valid (a manual edit, a future sync) would
+    // make every PDF fail: fall back to the default look instead.
+    match contrast_on_white(&style.accent) {
+        Some(ratio) if ratio >= 4.5 => Ok(style),
+        _ => Ok(DocumentStyle::default()),
+    }
 }
 
 /// Validates and saves the document look. The accent is used as text colour
@@ -391,6 +397,14 @@ mod tests {
         }
         // Black is the extreme valid case.
         assert!(contrast_on_white("#000000").unwrap() > 20.0);
+
+        // A bad value stored without `set_style` falls back to the default look.
+        let stored = DocumentStyle {
+            accent: "#ffff00".into(),
+            ..good.clone()
+        };
+        db.write(|tx| set(tx, KEY_STYLE, &stored)).unwrap();
+        assert_eq!(style(db.conn()).unwrap(), DocumentStyle::default());
     }
 
     #[test]

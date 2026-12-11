@@ -116,6 +116,10 @@
         payError = fieldMessage("paid_at", "before_issue_date");
         return;
       }
+      if (payDate > todayIso()) {
+        payError = fieldMessage("paid_at", "after_today");
+        return;
+      }
       try {
         onchange(await setPayment(doc.id, "pagada", payDate));
       } catch (error) {
@@ -342,6 +346,7 @@
     hint={t.payHint}
     type="date"
     min={doc.issue_date ?? undefined}
+    max={todayIso()}
     required
     bind:value={payDate}
     error={payError}
