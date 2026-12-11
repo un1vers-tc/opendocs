@@ -11,6 +11,7 @@ pub mod identity;
 pub mod pairing;
 pub mod rows;
 pub mod server;
+pub mod session;
 
 pub use error::{Error, Result};
 

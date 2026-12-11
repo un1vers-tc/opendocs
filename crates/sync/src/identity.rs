@@ -2,9 +2,6 @@
 //! (docs/PLAN.md §6). Both live in local tables (`secrets`, `devices`) that
 //! are never synced, exported or backed up.
 
-// Crate-private helpers are used by pairing and sessions (tasks 3.2, 3.3).
-#![allow(dead_code)]
-
 use crate::error::{Error, Result};
 use opendocx_core::db::{now_ms, Db};
 use rusqlite::{Connection, OptionalExtension};

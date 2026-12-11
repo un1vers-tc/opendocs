@@ -316,7 +316,7 @@ pub fn pair_on(
     me: &DeviceInfo,
     mut stream: TcpStream,
 ) -> Result<Peer> {
-    channel::prepare(&stream)?;
+    channel::prepare(&stream, channel::HANDSHAKE_TIMEOUT)?;
     let prologue = channel::send_prelude(&mut stream, Mode::Pair, identity.device_id())?;
     let psk = pairing_psk(&offer.token)?;
     let state = snow::Builder::new(PAIRING_PARAMS.parse()?)

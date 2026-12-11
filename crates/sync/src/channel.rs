@@ -69,10 +69,10 @@ pub(crate) fn read_frame(stream: &mut impl Read) -> Result<Vec<u8>> {
 }
 
 /// Prepares a TCP stream for the handshake (no Nagle delay, short timeouts).
-pub(crate) fn prepare(stream: &TcpStream) -> Result<()> {
+pub(crate) fn prepare(stream: &TcpStream, timeout: Duration) -> Result<()> {
     stream.set_nodelay(true)?;
-    stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT))?;
-    stream.set_write_timeout(Some(HANDSHAKE_TIMEOUT))?;
+    stream.set_read_timeout(Some(timeout))?;
+    stream.set_write_timeout(Some(timeout))?;
     Ok(())
 }
 
