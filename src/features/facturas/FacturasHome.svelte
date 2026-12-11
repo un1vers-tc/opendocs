@@ -121,4 +121,10 @@
     min-height: 3.5rem;
     font-size: 1.125rem;
   }
+  @media (max-width: 40rem) {
+    .new {
+      width: 100%;
+      padding-inline: var(--space-3);
+    }
+  }
 </style>

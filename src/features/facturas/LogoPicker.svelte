@@ -116,6 +116,7 @@
   }
   input {
     min-height: var(--target);
+    max-width: 100%;
   }
   img {
     max-width: 18rem;

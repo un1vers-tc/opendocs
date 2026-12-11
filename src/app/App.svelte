@@ -113,4 +113,23 @@
   main:focus {
     outline: none;
   }
+
+  /* Phone: name and theme switch on one row, the tabs below across the width. */
+  @media (max-width: 40rem) {
+    .app-header {
+      align-items: center;
+      column-gap: var(--space-2);
+      padding: var(--space-1) var(--space-2) 0;
+    }
+    .header-tools {
+      order: 1;
+    }
+    .app-header > :global(.tabs) {
+      order: 2;
+      flex-basis: 100%;
+    }
+    main {
+      padding-inline: var(--space-2);
+    }
+  }
 </style>

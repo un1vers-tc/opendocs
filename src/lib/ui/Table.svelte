@@ -1,7 +1,10 @@
 <!--
   Data table with a caption and real header cells (scope="col"; the first
-  column can be the row header). On narrow screens it scrolls inside its own
-  focusable region instead of the whole page (WCAG 1.4.10).
+  column can be the row header). When there is little room (a phone, or large
+  text) each row becomes a card with the column name before each value; the
+  explicit table roles keep it a table for screen readers, which otherwise drop
+  the semantics once the cells are no longer laid out as a table. If even that
+  does not fit, it scrolls inside its own focusable region (WCAG 1.4.10).
 -->
 <script lang="ts" module>
   export interface Column {
@@ -47,23 +50,35 @@
   <!-- A scrollable region must be focusable so it can be scrolled with the keyboard. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div class="scroll" role="region" aria-labelledby="{uid}-caption" tabindex="0">
-    <table>
+    <!-- svelte-ignore a11y_no_redundant_roles -->
+    <table role="table">
       <caption id="{uid}-caption" class:sr-only={hideCaption}>{caption}</caption>
-      <thead>
-        <tr>
+      <!-- svelte-ignore a11y_no_redundant_roles -->
+      <thead role="rowgroup">
+        <!-- svelte-ignore a11y_no_redundant_roles -->
+        <tr role="row">
           {#each columns as column (column.key)}
-            <th scope="col" class:num={column.numeric}>{column.label}</th>
+            <!-- svelte-ignore a11y_no_redundant_roles -->
+            <th scope="col" role="columnheader" class:num={column.numeric}>{column.label}</th>
           {/each}
         </tr>
       </thead>
-      <tbody>
+      <!-- svelte-ignore a11y_no_redundant_roles -->
+      <tbody role="rowgroup">
         {#each rows as row (row.id)}
-          <tr>
+          <!-- svelte-ignore a11y_no_redundant_roles -->
+          <tr role="row">
             {#each columns as column, i (column.key)}
               {#if i === 0 && rowHeader}
-                <th scope="row" class:num={column.numeric}>{@render cell(row, column)}</th>
+                <th scope="row" role="rowheader" class:num={column.numeric}>
+                  {@render cell(row, column)}
+                </th>
               {:else}
-                <td class:num={column.numeric}>{@render cell(row, column)}</td>
+                <!-- svelte-ignore a11y_no_redundant_roles -->
+                <td role="cell" class:num={column.numeric}>
+                  {#if column.label}<span class="label" aria-hidden="true">{column.label}:</span>{/if}
+                  {@render cell(row, column)}
+                </td>
               {/if}
             {/each}
           </tr>
@@ -77,7 +92,12 @@
   .scroll {
     overflow-x: auto;
     max-width: 100%;
+    container-type: inline-size;
   }
+  .label {
+    display: none;
+  }
+
   table {
     border-collapse: collapse;
     width: 100%;
@@ -105,4 +125,43 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-</style>
+  @container (max-width: 36rem) {
+    table,
+    tbody,
+    tr,
+    th,
+    td {
+      display: block;
+    }
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    tbody tr {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: var(--space-2);
+      padding-block: var(--space-2);
+    }
+    tbody th,
+    tbody td {
+      border-bottom: 0;
+      padding-block: var(--space-1);
+    }
+    tbody th {
+      font-size: 1.125rem;
+    }
+    .num {
+      text-align: left;
+      white-space: normal;
+    }
+    .label {
+      display: inline;
+      font-weight: 600;
+      margin-inline-end: var(--space-2);
+    }
+  }</style>
