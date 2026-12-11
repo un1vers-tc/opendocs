@@ -163,7 +163,7 @@ fn restore_gives_back_identical_invoices_under_a_new_identity() {
     let last = info.manifest.last_invoice.as_ref().unwrap();
     assert_eq!(last.display_number, "2026-002");
 
-    let report = backup::restore(&mut phone_db, &phone.blobs(), &file, PASSWORD).unwrap();
+    let report = backup::restore(&mut phone_db, &phone.blobs(), &file, PASSWORD, None).unwrap();
     for invoice in &invoices {
         assert_eq!(
             &documents::get(phone_db.conn(), &invoice.id).unwrap(),
@@ -229,7 +229,7 @@ fn wrong_password_and_damaged_files_are_refused() {
         "otra contraseña larga"
     )));
     assert!(matches!(
-        backup::restore(&mut db, &pc.blobs(), &file, "otra contraseña larga"),
+        backup::restore(&mut db, &pc.blobs(), &file, "otra contraseña larga", None),
         Err(BackupError::WrongPasswordOrDamaged)
     ));
     assert_eq!(db.device_id(), device, "a refused copy changes nothing");
@@ -301,7 +301,7 @@ fn merge_is_refused_across_installations_and_follows_sync_rules_within_one() {
     // adds a client and records a payment; the PC merges its copy back.
     let phone = Folder::new();
     let mut phone_db = Db::open(&phone.db()).unwrap();
-    backup::restore(&mut phone_db, &phone.blobs(), &pc_file, PASSWORD).unwrap();
+    backup::restore(&mut phone_db, &phone.blobs(), &pc_file, PASSWORD, None).unwrap();
     phone_db
         .write(|tx| {
             clients::save_client(
@@ -320,10 +320,21 @@ fn merge_is_refused_across_installations_and_follows_sync_rules_within_one() {
             )
         })
         .unwrap();
-    // Both number a quote P-2026-001: same number, different document.
+    // Each device numbers its own quotes. A copy of the PC's number written
+    // behind the app's back must be quarantined, not merged.
     let pc_quote = quote(&mut pc_db);
     let phone_quote = quote(&mut phone_db);
-    assert_eq!(pc_quote.display_number, phone_quote.display_number);
+    assert_ne!(pc_quote.display_number, phone_quote.display_number);
+    phone_db
+        .conn()
+        .execute(
+            "INSERT INTO documents (id, kind, status, series_code, year, number,
+               display_number, issue_date, hlc, local_seq)
+             VALUES (?1, 'presupuesto', 'emitida', 'P', 2026, 1, 'P-2026-001', '2026-03-12',
+               '1773000000000-0000-invented', 999999)",
+            [opendocx_core::db::new_id()],
+        )
+        .unwrap();
     let phone_file = export(&phone_db, &phone);
 
     let report = backup::merge(&mut pc_db, &pc.blobs(), &phone_file, PASSWORD).unwrap();
@@ -336,6 +347,10 @@ fn merge_is_refused_across_installations_and_follows_sync_rules_within_one() {
     assert_eq!(
         documents::get(pc_db.conn(), &pc_quote.id).unwrap(),
         pc_quote
+    );
+    assert_eq!(
+        documents::get(pc_db.conn(), &phone_quote.id).unwrap(),
+        phone_quote
     );
     assert!(report.added >= 1 && report.updated >= 1, "{report:?}");
     let names: Vec<String> = clients::list_clients(pc_db.conn())
@@ -356,4 +371,47 @@ fn merge_is_refused_across_installations_and_follows_sync_rules_within_one() {
     let again = backup::merge(&mut pc_db, &pc.blobs(), &phone_file, PASSWORD).unwrap();
     assert_eq!((again.added, again.updated, again.quarantined), (0, 0, 1));
     assert_eq!(count(&pc_db, "SELECT COUNT(*) FROM sync_quarantine"), 1);
+}
+
+#[test]
+fn a_restored_device_numbers_quotes_with_a_new_tag() {
+    // PC (tag "") → copy restored on a phone → the phone's copy restored on a tablet.
+    let pc = Folder::new();
+    let (pc_db, _) = installation(&pc, "PC de pruebas", 1);
+    let phone = Folder::new();
+    let mut phone_db = Db::open(&phone.db()).unwrap();
+    let report = backup::restore(
+        &mut phone_db,
+        &phone.blobs(),
+        &export(&pc_db, &pc),
+        PASSWORD,
+        Some("Móvil de pruebas"),
+    )
+    .unwrap();
+    assert_eq!(report.device_tag, "B");
+    let phone_quote = quote(&mut phone_db);
+    assert_eq!(phone_quote.display_number.as_deref(), Some("PB-2026-001"));
+
+    let tablet = Folder::new();
+    let mut tablet_db = Db::open(&tablet.db()).unwrap();
+    let report = backup::restore(
+        &mut tablet_db,
+        &tablet.blobs(),
+        &export(&phone_db, &phone),
+        PASSWORD,
+        None,
+    )
+    .unwrap();
+    let phone_tag = settings::device_tag(tablet_db.conn(), phone_db.device_id()).unwrap();
+    assert_eq!(phone_tag, "B");
+    assert!(!["", "A", "P", "R", phone_tag.as_str()].contains(&report.device_tag.as_str()));
+    let registry = settings::device_registry(tablet_db.conn()).unwrap();
+    let entry = &registry[tablet_db.device_id()];
+    assert_eq!(entry.name, "Móvil de pruebas (restaurado)");
+    assert_eq!(entry.tag, report.device_tag);
+    let tablet_quote = quote(&mut tablet_db);
+    assert_eq!(
+        tablet_quote.display_number,
+        Some(format!("P{}-2026-001", report.device_tag))
+    );
 }

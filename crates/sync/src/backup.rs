@@ -193,6 +193,9 @@ pub struct RestoreReport {
     pub snapshot: PathBuf,
     /// The new identity of this device.
     pub device_id: String,
+    /// Its new series tag for quotes and delivery notes (never "" and never
+    /// the tag of the device that made the copy, which may still be in use).
+    pub device_tag: String,
 }
 
 /// What "Fusionar" did.
@@ -570,17 +573,38 @@ fn with_attached<T>(db: &Db, path: &Path, f: impl FnOnce(&Connection) -> Result<
 /// "Restaurar": replaces the data of this device with the copy. A snapshot of
 /// the current database is taken first, this device gets a new identity (so
 /// peers never confuse it with the device that made the copy) and the
-/// talonario is not granted. Device keys, pairings and sync state start empty;
+/// talonario is not granted. The new identity is registered with a new series
+/// tag, named `device_name` or, if `None`, after the device that made the copy
+/// plus " (restaurado)". Device keys, pairings and sync state start empty;
 /// this device's preferences, PIN, recent files and unread sync alerts stay.
-pub fn restore(db: &mut Db, blobs_dir: &Path, src: &Path, password: &str) -> Result<RestoreReport> {
+pub fn restore(
+    db: &mut Db,
+    blobs_dir: &Path,
+    src: &Path,
+    password: &str,
+    device_name: Option<&str>,
+) -> Result<RestoreReport> {
     let path = db.path().ok_or(BackupError::NeedsFile)?.to_path_buf();
     let unpacked = unpack(db, src, password)?;
     let mut restored = open_checked(&unpacked)?;
     let device_id = restored.device_id().to_owned();
     let previous_device = db.device_id().to_owned();
     let created_at = unpacked.manifest.created_at;
-    restored.write(|tx| {
+    let source = &unpacked.manifest.device_id;
+    let device_tag = restored.write(|tx| {
         continue_clock(tx)?;
+        let name = match device_name {
+            Some(name) if !name.trim().is_empty() => name.trim().to_owned(),
+            _ => {
+                let source = settings::device_registry(tx)?
+                    .remove(source)
+                    .map(|entry| entry.name)
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or_else(|| "Dispositivo".to_owned());
+                format!("{source} (restaurado)")
+            }
+        };
+        let tag = settings::register_device(tx, tx.device_id(), &name)?;
         audit::record(
             tx,
             "backup_restored",
@@ -588,8 +612,10 @@ pub fn restore(db: &mut Db, blobs_dir: &Path, src: &Path, password: &str) -> Res
             serde_json::json!({
                 "backup_created_at": created_at,
                 "previous_device": previous_device,
+                "device_tag": tag,
             }),
-        )
+        )?;
+        Ok(tag)
     })?;
     // Rollback journal while it is attached below, so every write lands in
     // the file that is moved into place.
@@ -619,6 +645,7 @@ pub fn restore(db: &mut Db, blobs_dir: &Path, src: &Path, password: &str) -> Res
         manifest: unpacked.manifest.clone(),
         snapshot,
         device_id,
+        device_tag,
     })
 }
 
