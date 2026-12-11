@@ -97,17 +97,28 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Document> {
         issued_by_device: row.get(32)?,
         content_hash: row.get(33)?,
         footer_text: row.get(34)?,
+        rectified_by: None,
     })
 }
 
+/// Number of the first issued rectificativa of document `id`, if any.
+const RECTIFIED_BY: &str = "SELECT r.display_number FROM documents r
+     WHERE r.rectifies_id = ?1 AND r.status = 'emitida' AND r.deleted = 0
+     ORDER BY r.number LIMIT 1";
+
 pub fn get(conn: &Connection, id: &str) -> Result<Document> {
-    conn.query_row(
-        &format!("SELECT {COLUMNS} FROM documents WHERE id = ?1 AND deleted = 0"),
-        [id],
-        from_row,
-    )
-    .optional()?
-    .ok_or(Error::NotFound("document"))
+    let mut doc = conn
+        .query_row(
+            &format!("SELECT {COLUMNS} FROM documents WHERE id = ?1 AND deleted = 0"),
+            [id],
+            from_row,
+        )
+        .optional()?
+        .ok_or(Error::NotFound("document"))?;
+    doc.rectified_by = conn
+        .query_row(RECTIFIED_BY, [id], |row| row.get(0))
+        .optional()?;
+    Ok(doc)
 }
 
 /// Documents for the list screen: drafts first, then newest first.
@@ -254,6 +265,7 @@ fn blank(kind: DocKind) -> Document {
         issued_by_device: None,
         content_hash: None,
         footer_text: None,
+        rectified_by: None,
     }
 }
 

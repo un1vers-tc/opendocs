@@ -262,6 +262,7 @@ mod tests {
             issued_by_device: None,
             content_hash: None,
             footer_text: None,
+            rectified_by: None,
         }
     }
 

@@ -12,15 +12,21 @@ export function documentName(doc: Pick<DocumentSummary, "kind" | "display_number
     : f.draftNumber.replace("{tipo}", kind);
 }
 
-/** An issued invoice not paid after its due date. `today` is `YYYY-MM-DD`. */
+/**
+ * An issued invoice not paid after its due date. `today` is `YYYY-MM-DD`.
+ * A rectified (corrected or cancelled) invoice is not chased.
+ */
 export function isOverdue(
-  doc: Pick<DocumentSummary, "kind" | "status" | "payment_status" | "due_date">,
+  doc: Pick<DocumentSummary, "kind" | "status" | "payment_status" | "due_date"> & {
+    rectified_by?: string | null;
+  },
   today: string,
 ): boolean {
   return (
     doc.kind === "factura" &&
     doc.status === "emitida" &&
     doc.payment_status === "pendiente" &&
+    !doc.rectified_by &&
     !!doc.due_date &&
     doc.due_date < today
   );

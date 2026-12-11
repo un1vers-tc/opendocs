@@ -656,7 +656,16 @@ fn corrective_invoices_have_their_own_series_and_name_the_original() {
     // The invoice count is not affected, and the original stays as it was.
     let next = issued(&mut db, DocKind::Factura, &input(&client), "2026-03-15");
     assert_eq!(number(&next), "2026-002");
-    assert_eq!(documents::get(db.conn(), &original.id).unwrap(), original);
+    // ...apart from naming its rectificativa.
+    let reread = documents::get(db.conn(), &original.id).unwrap();
+    assert_eq!(reread.rectified_by.as_deref(), Some("R-2026-001"));
+    assert_eq!(
+        Document {
+            rectified_by: None,
+            ..reread
+        },
+        original
+    );
 
     let list = documents::list(
         db.conn(),

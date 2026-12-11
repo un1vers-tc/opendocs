@@ -167,6 +167,8 @@ export interface Document {
   content_hash: string | null;
   /** Footer frozen when the document was issued; null before. */
   footer_text?: string | null;
+  /** Number of the issued rectificativa of this document (read-only). */
+  rectified_by?: string | null;
 }
 
 export interface DocumentSummary {

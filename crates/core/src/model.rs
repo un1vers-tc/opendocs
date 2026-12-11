@@ -360,6 +360,10 @@ pub struct Document {
     /// Footer frozen when the document was issued; None before.
     #[serde(default)]
     pub footer_text: Option<String>,
+    /// Number of the issued rectificativa of this document. Read-only: it is
+    /// looked up when the document is read, never stored.
+    #[serde(default)]
+    pub rectified_by: Option<String>,
 }
 
 /// One row of the documents list.

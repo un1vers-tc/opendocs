@@ -188,6 +188,9 @@
 
 <h2 tabindex="-1">{documentName(doc)}</h2>
 {#if fiscal}<p class="locked">{t.locked}</p>{/if}
+{#if doc.rectified_by}
+  <p><strong>{es.facturas.states.rectificada.replace("{n}", doc.rectified_by)}.</strong></p>
+{/if}
 {#if overdue}
   <p class="overdue-note"><span aria-hidden="true">⚠</span> <strong>{es.facturas.filters.overdueBadge}.</strong> {t.overdueNote}</p>
 {/if}
@@ -327,6 +330,12 @@
 </Dialog>
 
 <Dialog bind:open={rectifyOpen} title={t.rectify}>
+  {#if doc.rectified_by}
+    <p class="overdue-note">
+      <span aria-hidden="true">⚠</span>
+      {t.alreadyRectified.replace("{n}", doc.rectified_by)}
+    </p>
+  {/if}
   <p>{t.rectifyHelp}</p>
   <Field
     label={f.form.reason}
