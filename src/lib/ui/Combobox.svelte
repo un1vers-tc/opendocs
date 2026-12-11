@@ -63,6 +63,12 @@
     expanded = true;
   }
 
+  // Keep the active option in view while moving with the arrows (WCAG 2.4.11).
+  $effect(() => {
+    if (!expanded || active < 0) return;
+    document.getElementById(`${uid}-opt-${active}`)?.scrollIntoView?.({ block: "nearest" });
+  });
+
   function pick(option: ComboOption): void {
     query = option.label;
     expanded = false;

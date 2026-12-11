@@ -24,6 +24,8 @@
   let includeArchived = $state(false);
   let rows = $state<DocumentSummary[]>([]);
   let loaded = $state(false);
+  /** Only the newest request may fill the table (a slow one could arrive last). */
+  let request = 0;
 
   $effect(() => {
     const filter = {
@@ -32,8 +34,10 @@
       payment: payment === "vencidas" ? "pendiente" : payment || null,
       include_archived: includeArchived,
     };
+    const mine = ++request;
     listDocuments(filter)
       .then((list) => {
+        if (mine !== request) return;
         rows = list;
         loaded = true;
       })
