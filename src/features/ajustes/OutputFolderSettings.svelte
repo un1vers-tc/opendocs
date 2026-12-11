@@ -15,6 +15,12 @@
   import Button from "../../lib/ui/Button.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
 
+  interface Props {
+    /** First-use wizard: only the proposal and «Cambiar carpeta». */
+    inWizard?: boolean;
+  }
+
+  let { inWizard = false }: Props = $props();
   const t = es.ajustes;
 
   let folder = $state<OutputFolder | null>(null);
@@ -43,6 +49,7 @@
   }
 </script>
 
+{#if folder || !inWizard}
 <div class="card">
   <h3>{t.folderTitle}</h3>
   <p class="muted">{t.folderHelp}</p>
@@ -54,15 +61,18 @@
     {/if}
     <div class="actions">
       <Button {busy} onclick={() => run(chooseOutputFolder, t.folderSaved)}>{t.changeFolder}</Button>
-      <Button {busy} onclick={() => run(openOutputFolder)}>{t.openFolder}</Button>
+      {#if !inWizard}
+        <Button {busy} onclick={() => run(openOutputFolder)}>{t.openFolder}</Button>
+      {/if}
       {#if folder.chosen}
         <Button {busy} onclick={() => run(resetOutputFolder, t.folderSaved)}>{t.resetFolder}</Button>
       {/if}
     </div>
-  {:else}
+  {:else if !inWizard}
     <p>{es.facturas.loading}</p>
   {/if}
 </div>
+{/if}
 
 <style>
   h3 {

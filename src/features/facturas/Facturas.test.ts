@@ -18,6 +18,9 @@ function backend(setupReply: () => unknown): Calls {
       return { installed: false, has_issuer: false, holds_numbering: false, device_id: "d1" };
     }
     if (command === "complete_setup") return setupReply();
+    if (command === "output_folder") {
+      return { path: "/home/demo/Mi unidad/opendocx", chosen: false, google_drive: true };
+    }
     throw { code: "unknown" };
   });
   return calls;
@@ -48,6 +51,9 @@ describe("first-run wizard", () => {
     backend(() => ({}));
     render(Facturas);
     await screen.findByRole("heading", { name: t.title });
+    // Where the files will go, and that Google Drive syncs it.
+    expect(await screen.findByText(es.ajustes.folderDrive, { exact: false })).toBeTruthy();
+    expect(screen.getByRole("button", { name: es.ajustes.changeFolder })).toBeTruthy();
     const results = await axe.run(document.body, {
       rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
     });

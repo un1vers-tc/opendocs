@@ -11,6 +11,7 @@
   import Button from "../../lib/ui/Button.svelte";
   import Field from "../../lib/ui/Field.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
+  import OutputFolderSettings from "../ajustes/OutputFolderSettings.svelte";
   import IssuerFields from "./IssuerFields.svelte";
   import { checkIssuer, emptyIssuer, ISSUER_ORDER } from "./issuer";
 
@@ -94,6 +95,8 @@
       bind:value={deviceName}
       error={errors.device_name}
     />
+
+    <OutputFolderSettings inWizard />
 
     <p class="muted">{t.numberingNote}</p>
     <Button type="submit" variant="primary" big {busy}>{t.save}</Button>
