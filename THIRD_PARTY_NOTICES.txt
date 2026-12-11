@@ -6248,7 +6248,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-cobs 0.3.0, crc32fast 1.5.6, ctor 1.0.14, detect-libc 2.1.2, dpi 0.1.2, fallible-iterator 0.3.0, fallible-streaming-iterator 0.1.9, foreign-types 0.5.0, foreign-types-macros 0.2.4, foreign-types-shared 0.3.1, hex 0.4.3, jni-sys 0.3.1, jni-sys 0.4.1, json-patch 5.0.0, link-section 0.19.4, quick-error 2.0.1, serde_spanned 0.6.9, tao 0.38.0, toml 0.8.23, toml_datetime 0.6.11, toml_edit 0.22.27, toml_write 0.1.2, winapi 0.3.9
+cobs 0.3.0, crc32fast 1.5.6, ctor 1.0.14, detect-libc 2.1.2, dpi 0.1.2, fallible-iterator 0.3.0, fallible-streaming-iterator 0.1.9, foreign-types 0.5.0, foreign-types-macros 0.2.4, foreign-types-shared 0.3.1, hex 0.4.3, jni-sys 0.3.1, jni-sys 0.4.1, json-patch 5.0.0, jsqr 1.4.0, link-section 0.19.4, quick-error 2.0.1, serde_spanned 0.6.9, tao 0.38.0, toml 0.8.23, toml_datetime 0.6.11, toml_edit 0.22.27, toml_write 0.1.2, winapi 0.3.9
 ==============================================================================
 
 Apache License

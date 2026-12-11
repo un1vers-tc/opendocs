@@ -10,7 +10,7 @@ Fonts: Arial is not bundled. Liberation Sans and Liberation Serif 2.x (SIL OFL-1
 © 2012 Red Hat, Inc., © 2010 Google Corporation) are embedded in the PDF exporter as
 metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 
-## npm packages (116)
+## npm packages (117)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -81,6 +81,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | is-reference | 3.0.3 | MIT |
 | js-tokens | 4.0.0 | MIT |
 | jsdom | 31.0.1 | MIT |
+| jsqr | 1.4.0 | Apache-2.0 |
 | lightningcss | 1.33.0 | MPL-2.0 |
 | lightningcss-linux-x64-gnu | 1.33.0 | MPL-2.0 |
 | lightningcss-linux-x64-musl | 1.33.0 | MPL-2.0 |

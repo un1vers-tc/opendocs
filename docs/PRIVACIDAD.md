@@ -23,6 +23,14 @@ Carpeta de datos de la aplicación:
 - Linux: `~/.local/share/es.opendocx.app`
 - Android: almacenamiento privado de la aplicación
 
+En Android, la copia automática de Google (Auto Backup) y el traspaso a un móvil nuevo están
+desactivados: tus datos no se suben a Google Drive. Para llevarlos a otro móvil, usa «Copia de
+seguridad» (cifrada) o vincúlalo con el PC.
+
+Permisos en Android: **Internet** (solo para sincronizar por tu wifi) y **cámara** (solo para leer
+el código QR al vincular el móvil; la imagen no se guarda ni se envía, y puedes pegar el texto en
+su lugar).
+
 ## Qué no hace opendocx
 
 - No recoge datos de uso, no tiene analíticas ni publicidad.

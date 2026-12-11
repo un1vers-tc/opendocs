@@ -31,15 +31,20 @@
   import Button from "../../lib/ui/Button.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
   import Field from "../../lib/ui/Field.svelte";
+  import { focusLater } from "../../lib/ui/focusLater";
   import { announce } from "../../lib/ui/toast.svelte";
   import PairDialog from "./PairDialog.svelte";
+  import QrScanner from "./QrScanner.svelte";
+  import { canScan, isPairingCode, type CameraProblem } from "./qr";
 
   interface Props {
     /** Phone layout and pairing by code (detected from the web view by default). */
     phone?: boolean;
+    /** Offer «Escanear el código QR» (when the web view can open a camera). */
+    camera?: boolean;
   }
 
-  let { phone = isPhone() }: Props = $props();
+  let { phone = isPhone(), camera = canScan() }: Props = $props();
 
   const t = es.sync;
   const tt = es.sync.talonario;
@@ -61,6 +66,7 @@
   let code = $state("");
   let deviceName = $state(t.deviceNameDefault);
   let codeError = $state<string | null>(null);
+  let scanning = $state(false);
 
   let unlinking = $state<DeviceView | null>(null);
   let unlinkOpen = $state(false);
@@ -162,6 +168,31 @@
       }
     });
   };
+
+  function startScan(): void {
+    codeError = null;
+    scanning = true;
+    void focusLater('[data-pair="stop-scan"]');
+  }
+
+  function scanned(text: string): void {
+    scanning = false;
+    if (!isPairingCode(text)) {
+      codeError = t.scan.notOpendocx;
+      void focusLater('[data-pair="scan"]');
+      return;
+    }
+    code = text.trim();
+    codeError = null;
+    announce(t.scan.read, "ok");
+    void focusLater('[data-pair="submit"]');
+  }
+
+  function scanStopped(problem: CameraProblem | null): void {
+    scanning = false;
+    if (problem) codeError = t.scan.problems[problem] ?? t.scan.problems.failed ?? null;
+    void focusLater(problem ? '[name="pair_code"]' : '[data-pair="scan"]');
+  }
 
   const readAlert = (alert: SyncAlert) =>
     work(async () => {
@@ -291,14 +322,22 @@
   <PairDialog bind:open={pairOpen} onpaired={() => void load()} />
 {/if}
 
-<Dialog bind:open={phoneOpen} title={t.pairPhone}>
+<Dialog bind:open={phoneOpen} title={t.pairPhone} onclose={() => (scanning = false)}>
   <form id="pair-phone-form" onsubmit={pairPhone} novalidate>
     <p>{t.pairPhoneHelp}</p>
+    {#if camera}
+      {#if scanning}
+        <QrScanner onresult={scanned} onstop={scanStopped} />
+      {:else}
+        <p class="muted">{t.scan.help}</p>
+        <p><Button data-pair="scan" onclick={startScan}>{t.scan.start}</Button></p>
+      {/if}
+    {/if}
     <Field label={t.codeField} name="pair_code" multiline required error={codeError} bind:value={code} />
     <Field label={t.deviceName} name="device_name" bind:value={deviceName} />
   </form>
   {#snippet actions()}
-    <Button type="submit" form="pair-phone-form" variant="primary" {busy}>{t.pairPhoneButton}</Button>
+    <Button type="submit" form="pair-phone-form" variant="primary" data-pair="submit" {busy}>{t.pairPhoneButton}</Button>
   {/snippet}
 </Dialog>
 
