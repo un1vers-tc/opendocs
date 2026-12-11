@@ -153,7 +153,7 @@ describe("buildDocx", () => {
     expect(styleOf(document, "Notas")).toBe("Heading2");
     const headerRows = document.getElementsByTagNameNS(W, "tblHeader");
     expect(headerRows).toHaveLength(1);
-    expect(headerRows[0]?.parentElement?.parentElement?.textContent).toBe("DescripciónCantidadPrecioImporte");
+    expect(headerRows[0]?.parentElement?.parentElement?.textContent).toBe("DescripciónCantidadPrecio unitario (sin IVA)Importe");
     const pgSz = document.getElementsByTagNameNS(W, "pgSz")[0];
     expect([pgSz?.getAttributeNS(W, "w"), pgSz?.getAttributeNS(W, "h")]).toEqual(["11906", "16838"]);
 

@@ -82,7 +82,7 @@ function linesTable(): Table {
     margins: { top: 80, bottom: 80, left: 100, right: 100 },
     borders: { top: none, left: none, right: none, insideVertical: none, bottom: none, insideHorizontal: none },
     rows: [
-      row(["Descripción", "Cantidad", "Precio", "Importe"], true),
+      row(["Descripción", "Cantidad", "Precio unitario (sin IVA)", "Importe"], true),
       row(["{#lineas}{descripcion}", "{cantidad} {unidad}", "{precio}", "{importe}{/lineas}"], false),
     ],
   });

@@ -515,7 +515,9 @@
       <dl>
         <dt>{t.base}</dt>
         <dd>{formatEuros(built.sums.base_cents)}</dd>
-        <dt>{t.ivaAmount.replace("{p}", formatPercent(built.ivaBp))}</dt>
+        <dt>
+          {ivaMode === "isp" ? t.ivaAmountIsp : t.ivaAmount.replace("{p}", formatPercent(built.ivaBp))}
+        </dt>
         <dd>{formatEuros(built.sums.iva_cents)}</dd>
         {#if built.irpf > 0}
           <dt>{t.irpfAmount.replace("{p}", formatPercent(built.irpf))}</dt>

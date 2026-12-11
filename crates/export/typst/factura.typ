@@ -77,7 +77,7 @@
   align: (left, right, right, right),
   stroke: (x, y) => if y == 0 { (bottom: 1.2pt + accent) } else { (bottom: 0.4pt + luma(170)) },
   inset: 6pt,
-  table.header([*Descripción*], [*Cantidad*], [*Precio*], [*Importe*]),
+  table.header([*Descripción*], [*Cantidad*], [*Precio unitario (sin IVA)*], [*Importe*]),
   ..d.lines.map(l => (l.description, l.quantity, l.price, l.amount)).flatten(),
 )
 

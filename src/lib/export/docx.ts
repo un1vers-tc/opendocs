@@ -65,7 +65,7 @@ const TEXT = {
   detail: "Detalle",
   description: "Descripción",
   quantity: "Cantidad",
-  price: "Precio",
+  price: "Precio unitario (sin IVA)",
   amount: "Importe",
   base: "Base imponible",
   ivaIsp: "IVA (inversión del sujeto pasivo)",

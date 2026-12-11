@@ -256,7 +256,11 @@
   <dl class="pairs totals">
     <dt>{f.form.base}</dt>
     <dd>{formatEuros(doc.base_cents)}</dd>
-    <dt>{f.form.ivaAmount.replace("{p}", formatPercent(doc.iva_bp))}</dt>
+    <dt>
+      {doc.iva_mode === "isp"
+        ? f.form.ivaAmountIsp
+        : f.form.ivaAmount.replace("{p}", formatPercent(doc.iva_bp))}
+    </dt>
     <dd>{formatEuros(doc.iva_cents)}</dd>
     {#if doc.irpf_bp > 0}
       <dt>{f.form.irpfAmount.replace("{p}", formatPercent(doc.irpf_bp))}</dt>
