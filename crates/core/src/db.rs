@@ -138,6 +138,11 @@ impl Db {
         snapshot_files(path)
     }
 
+    /// Database file; `None` in memory.
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
     /// Identifier of this installation of the app on this device.
     pub fn device_id(&self) -> &str {
         &self.device_id

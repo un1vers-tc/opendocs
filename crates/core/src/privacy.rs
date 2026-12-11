@@ -26,7 +26,7 @@ pub struct ErasureReport {
 const FISCAL_ISSUED: &str = "status = 'emitida' AND kind IN ('factura', 'rectificativa')";
 
 /// Anonymises client `?1` (`?2` = name, `?3` = time) without touching sync columns.
-const ANONYMISE_CLIENT: &str = "UPDATE clients SET name = ?2, nif = NULL, address = NULL,
+pub const ANONYMISE_CLIENT: &str = "UPDATE clients SET name = ?2, nif = NULL, address = NULL,
     postal_code = NULL, city = NULL, province = NULL, country = 'ES', email = NULL,
     phone = NULL, notes = NULL, erased_at = COALESCE(erased_at, ?3)
     WHERE id = ?1";
