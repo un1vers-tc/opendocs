@@ -12,6 +12,7 @@
   import type { DocKind, DocumentSummary } from "../../lib/api/types";
   import { todayIso } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
+  import TalonarioLine from "../sync/TalonarioLine.svelte";
   import DocumentTable from "./DocumentTable.svelte";
   import { isOverdue } from "./labels";
 
@@ -87,6 +88,7 @@
     </p>
   {/if}
 
+  <TalonarioLine />
   <p class="muted">{f.intro}</p>
 
   <h3>{f.recent}</h3>

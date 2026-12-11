@@ -2,6 +2,7 @@
   import { es } from "../../lib/i18n/es";
   import { getAppInfo, type AppInfo } from "../../lib/api/app";
   import ThemeToggle from "../../lib/ui/ThemeToggle.svelte";
+  import SyncSettings from "../sync/SyncSettings.svelte";
   import BackupSettings from "./BackupSettings.svelte";
   import IssuerSettings from "./IssuerSettings.svelte";
   import LockSettings from "./LockSettings.svelte";
@@ -30,6 +31,7 @@
   <StyleSettings />
   <OutputFolderSettings />
   <LockSettings />
+  <SyncSettings />
   <BackupSettings />
 
   <div class="card">
