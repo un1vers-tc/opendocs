@@ -257,7 +257,12 @@
           <Button {busy} aria-label={named(t.saveDotxLabel, template.name)} onclick={() => saveDotx(template)}>
             {t.saveDotx}
           </Button>
-          <Button variant="danger" aria-label={named(t.removeLabel, template.name)} onclick={() => askRemove(template)}>
+          <Button
+            variant="danger"
+            {busy}
+            aria-label={named(t.removeLabel, template.name)}
+            onclick={() => askRemove(template)}
+          >
             {t.remove}
           </Button>
         </div>
@@ -293,7 +298,9 @@
   <p>{removing ? named(t.confirmRemove, removing.name) : ""}</p>
   {#snippet actions()}
     <Button variant="danger" {busy} onclick={remove}>{f.clientsScreen.confirmYes}</Button>
-    <Button onclick={() => (confirmOpen = false)}>{f.clientsScreen.confirmNo}</Button>
+    <!-- The safe choice gets the focus, so Enter does not delete (WCAG 3.3.4). -->
+    <!-- svelte-ignore a11y_autofocus -->
+    <Button autofocus onclick={() => (confirmOpen = false)}>{f.clientsScreen.confirmNo}</Button>
   {/snippet}
 </Dialog>
 
