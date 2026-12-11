@@ -4,7 +4,7 @@
 //! snapshot, amounts). Corrective invoices keep their own sign: one that
 //! cancels an invoice has negative amounts, so the totals row nets them out.
 
-use opendocx_core::model::{DocKind, DocStatus, Document, PaymentStatus};
+use opendocx_core::model::{DocKind, DocStatus, Document, IvaMode, PaymentStatus};
 use rust_xlsxwriter::{
     DocProperties, ExcelDateTime, Format, FormatBorder, Formula, Workbook, XlsxError,
 };
@@ -15,20 +15,39 @@ pub const MONEY_FORMAT: &str = "#,##0.00 \"€\"";
 pub const DATE_FORMAT: &str = "dd/mm/yyyy";
 
 /// Column titles and widths (in characters).
-const COLUMNS: [(&str, f64); 9] = [
+/// «Tipo de IVA» lets the gestor split the bases by rate (modelo 303);
+/// «Retención IRPF» is shown positive and subtracted: Total = Base + IVA − IRPF.
+const COLUMNS: [(&str, f64); 10] = [
     ("Número", 14.0),
     ("Fecha", 12.0),
     ("Cliente", 38.0),
     ("NIF", 14.0),
+    ("Tipo de IVA", 12.0),
     ("Base", 14.0),
     ("IVA", 13.0),
-    ("IRPF", 13.0),
+    ("Retención IRPF", 16.0),
     ("Total", 14.0),
     ("Estado", 12.0),
 ];
 /// Letters of the money columns (Base, IVA, IRPF, Total) for the SUM formulas.
-const MONEY_LETTERS: [&str; 4] = ["E", "F", "G", "H"];
-const FIRST_MONEY_COLUMN: u16 = 4;
+const MONEY_LETTERS: [&str; 4] = ["F", "G", "H", "I"];
+const IVA_TYPE_COLUMN: u16 = 4;
+const FIRST_MONEY_COLUMN: u16 = 5;
+const STATE_COLUMN: u16 = 9;
+
+/// «21 %», «10 %» or «ISP» (inversión del sujeto pasivo).
+fn iva_type(doc: &Document) -> String {
+    match doc.iva_mode {
+        IvaMode::Isp => "ISP".to_owned(),
+        IvaMode::General | IvaMode::Reducido => {
+            let whole = doc.iva_bp / 100;
+            match doc.iva_bp % 100 {
+                0 => format!("{whole} %"),
+                rest => format!("{whole},{rest:02} %").replace("0 %", " %"),
+            }
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct ReportError(pub String);
@@ -170,6 +189,7 @@ pub fn quarter_report(docs: &[Document], year: i32, quarter: u8) -> Result<Vec<u
         };
         sheet.write_string(row, 2, client.map_or("", |c| c.name.trim()))?;
         sheet.write_string(row, 3, client.map_or("", |c| c.nif.trim()))?;
+        sheet.write_string(row, IVA_TYPE_COLUMN, iva_type(doc))?;
         let amounts = [
             doc.base_cents,
             doc.iva_cents,
@@ -180,11 +200,13 @@ pub fn quarter_report(docs: &[Document], year: i32, quarter: u8) -> Result<Vec<u
             sheet.write_number_with_format(row, column, euros(amount), &money)?;
             *sum += amount;
         }
-        let state = match doc.payment_status {
-            PaymentStatus::Pagada => "Pagada",
-            PaymentStatus::Pendiente => "Pendiente",
+        // A rectificativa is not paid or collected by itself.
+        let state = match (doc.kind, doc.payment_status) {
+            (DocKind::Rectificativa, _) => "—",
+            (_, PaymentStatus::Pagada) => "Pagada",
+            (_, PaymentStatus::Pendiente) => "Pendiente",
         };
-        sheet.write_string(row, 8, state)?;
+        sheet.write_string(row, STATE_COLUMN, state)?;
     }
 
     // Excel row numbers (1-based) of the first and last data rows; with no
@@ -194,7 +216,7 @@ pub fn quarter_report(docs: &[Document], year: i32, quarter: u8) -> Result<Vec<u
     if rows.is_empty() {
         sheet.write_string(1, 0, "No hay facturas emitidas en este trimestre.")?;
     } else {
-        sheet.autofilter(0, 0, last_data - 1, 8)?;
+        sheet.autofilter(0, 0, last_data - 1, STATE_COLUMN)?;
     }
     let totals_row = last_data;
     sheet.write_string_with_format(totals_row, 0, "Total", &bold)?;
@@ -206,7 +228,7 @@ pub fn quarter_report(docs: &[Document], year: i32, quarter: u8) -> Result<Vec<u
             .set_result(euros_text(sum));
         sheet.write_formula_with_format(totals_row, column, formula, &bold_money)?;
     }
-    sheet.write_blank(totals_row, 8, &bold)?;
+    sheet.write_blank(totals_row, STATE_COLUMN, &bold)?;
 
     Ok(workbook.save_to_buffer()?)
 }
@@ -399,13 +421,24 @@ mod tests {
         // Bold header row, frozen.
         assert!(sheet.contains("<pane ySplit=\"1\" topLeftCell=\"A2\""));
         assert!(styles.contains("<b/>"));
-        let headers: Vec<String> = ["A1", "B1", "C1", "D1", "E1", "F1", "G1", "H1", "I1"]
+        let headers: Vec<String> = ["A1", "B1", "C1", "D1", "E1", "F1", "G1", "H1", "I1", "J1"]
             .iter()
             .map(|r| text(&sheet, &strings, r))
             .collect();
         assert_eq!(
             headers,
-            ["Número", "Fecha", "Cliente", "NIF", "Base", "IVA", "IRPF", "Total", "Estado"]
+            [
+                "Número",
+                "Fecha",
+                "Cliente",
+                "NIF",
+                "Tipo de IVA",
+                "Base",
+                "IVA",
+                "Retención IRPF",
+                "Total",
+                "Estado"
+            ]
         );
         assert!(sheet.contains("<cols>"));
 
@@ -416,17 +449,24 @@ mod tests {
         assert_eq!(numbers, ["2026-001", "2026-002", "2026-003", "R-2026-001"]);
         assert_eq!(text(&sheet, &strings, "C2"), "Reformas Ejemplo SL");
         assert_eq!(text(&sheet, &strings, "D2"), "B00000000");
-        assert_eq!(text(&sheet, &strings, "I2"), "Pendiente");
-        assert_eq!(text(&sheet, &strings, "I3"), "Pagada");
-        assert_eq!(between(cell(&sheet, "G3"), "<v>", "</v>"), "75");
+        assert_eq!(text(&sheet, &strings, "J2"), "Pendiente");
+        assert_eq!(text(&sheet, &strings, "J3"), "Pagada");
         assert_eq!(
-            between(cell(&sheet, "F4"), "<v>", "</v>"),
+            text(&sheet, &strings, "J5"),
+            "—",
+            "a rectificativa has no payment state"
+        );
+        assert_eq!(text(&sheet, &strings, "E2"), "21 %");
+        assert_eq!(text(&sheet, &strings, "E4"), "ISP");
+        assert_eq!(between(cell(&sheet, "H3"), "<v>", "</v>"), "75");
+        assert_eq!(
+            between(cell(&sheet, "G4"), "<v>", "</v>"),
             "0",
             "ISP: no VAT"
         );
-        assert_eq!(between(cell(&sheet, "E4"), "<v>", "</v>"), "800.5");
-        assert_eq!(between(cell(&sheet, "E5"), "<v>", "</v>"), "-1000");
-        assert_eq!(between(cell(&sheet, "H5"), "<v>", "</v>"), "-1210");
+        assert_eq!(between(cell(&sheet, "F4"), "<v>", "</v>"), "800.5");
+        assert_eq!(between(cell(&sheet, "F5"), "<v>", "</v>"), "-1000");
+        assert_eq!(between(cell(&sheet, "I5"), "<v>", "</v>"), "-1210");
         assert_eq!(cell(&sheet, "A7"), "", "excluded documents are not listed");
 
         // Real dates: 15/01/2026 is serial 46037, shown as dd/mm/yyyy.
@@ -435,7 +475,7 @@ mod tests {
         assert!(styles.contains(&format!("formatCode=\"{MONEY_FORMAT}\"")));
         // Date and money cells use those formats (style ids differ from plain cells).
         assert!(cell(&sheet, "B2").contains(" s=\""));
-        assert!(cell(&sheet, "E2").contains(" s=\""));
+        assert!(cell(&sheet, "F2").contains(" s=\""));
 
         // Totals row with formulas and cached values.
         assert_eq!(text(&sheet, &strings, "A6"), "Total");
@@ -446,10 +486,10 @@ mod tests {
                 between(c, "<v>", "</v>").to_owned(),
             )
         };
-        assert_eq!(total("E6"), ("SUM(E2:E5)".to_owned(), "1300.50".to_owned()));
-        assert_eq!(total("F6"), ("SUM(F2:F5)".to_owned(), "105.00".to_owned()));
-        assert_eq!(total("G6"), ("SUM(G2:G5)".to_owned(), "75.00".to_owned()));
-        assert_eq!(total("H6"), ("SUM(H2:H5)".to_owned(), "1330.50".to_owned()));
+        assert_eq!(total("F6"), ("SUM(F2:F5)".to_owned(), "1300.50".to_owned()));
+        assert_eq!(total("G6"), ("SUM(G2:G5)".to_owned(), "105.00".to_owned()));
+        assert_eq!(total("H6"), ("SUM(H2:H5)".to_owned(), "75.00".to_owned()));
+        assert_eq!(total("I6"), ("SUM(I2:I5)".to_owned(), "1330.50".to_owned()));
     }
 
     #[test]
@@ -457,7 +497,7 @@ mod tests {
         let bytes = quarter_report(&[], 2026, 4).unwrap();
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
         let sheet = part(&mut zip, "xl/worksheets/sheet1.xml");
-        assert!(between(cell(&sheet, "E3"), "<f>", "</f>") == "SUM(E2:E2)");
+        assert!(between(cell(&sheet, "F3"), "<f>", "</f>") == "SUM(F2:F2)");
         assert!(quarter_report(&[], 2026, 5).is_err());
         assert_eq!(quarter_file_name(2026, 1), "Facturas T1 2026.xlsx");
         assert!(in_quarter("2026-03-31", 2026, 1));
