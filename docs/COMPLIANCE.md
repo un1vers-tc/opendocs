@@ -39,6 +39,7 @@ Legend: `[ ]` pending · `[x]` done and verified · `[~]` partial (note the gap)
 - [~] Untrusted imported files (Word templates): macros refused; external links / active content and inflated size not checked yet (REVIEW-phase2 M1, L2)
 - [ ] AI: clear notice + explicit consent before any text leaves the device; API key stored locally only
 - [x] Privacy notice: `docs/PRIVACIDAD.md` + screen in Ajustes
+- [~] Android: Auto Backup and device-to-device transfer off (`allowBackup="false"`, data-extraction and full-backup rules exclude every domain); permissions INTERNET + CAMERA only (QR read in the web view with jsQR, no Google ML Kit); `scripts/check-apk.sh` checks the built APK — unverified until CI/device [CI][user]
 
 ## 4. USA
 - [x] No data collection of any kind (no CCPA/CPRA obligations from tracking)
@@ -50,6 +51,7 @@ Legend: `[ ]` pending · `[x]` done and verified · `[~]` partial (note the gap)
 - [~] `THIRD_PARTY_LICENSES.md` generated; licence check script fails on incompatible licences — passes in CI (Linux); fails open on Windows paths (M1); full licence texts and NOTICE files in `THIRD_PARTY_NOTICES.txt`, shipped in the installers with LICENSE (M2, L13)
 - [x] Arial not bundled; Liberation Sans/Serif embedded in the PDF; .docx names Arial / Times New Roman only
 - [x] No secrets, personal data, real invoices or logos in the repository (`.gitignore`; scanned at Phase 1)
+- [~] APK release signing: one user-owned key forever (created once with `keytool` outside the repo and backed up; `*.jks`, `*.keystore`, `keystore.properties` git-ignored); `scripts/sign-apk.sh` (zipalign + apksigner, refuses a keystore inside the repo, an unignored settings file or, with `certSha256`, any other key; passwords never printed); CI job `android.yml` signs from secrets; versionCode derived from the version (`scripts/android-version.mjs`) — unverified until CI runs [CI][user]
 
 ## 6. Accessibility — WCAG 2.2 AA
 - [~] 2.1.1 / 2.1.2 Everything operable by keyboard, no traps — shell + Facturas + Ajustes

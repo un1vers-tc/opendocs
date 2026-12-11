@@ -1,0 +1,102 @@
+name: Android
+
+# Builds the APK, checks its manifest and, when the release-key secrets exist,
+# signs it with that key (always the same one) and uploads it as an artifact.
+#
+# Secrets (Settings → Secrets and variables → Actions), see README «Firmar el APK»:
+#   ANDROID_KEYSTORE_BASE64   base64 -w0 of the release keystore (.jks)
+#   ANDROID_KEYSTORE_PASSWORD keystore password
+#   ANDROID_KEY_ALIAS         key alias (opendocx)
+#   ANDROID_KEY_PASSWORD      key password (empty: same as the keystore's)
+# Variable (not secret): ANDROID_CERT_SHA256, the certificate digest printed by
+# scripts/sign-apk.sh; when set, a build signed with any other key fails.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      HAS_RELEASE_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      APK_UNSIGNED: src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+      - name: Android SDK and NDK (preinstalled on the runner)
+        run: |
+          test -n "$ANDROID_HOME" && test -d "$ANDROID_NDK_LATEST_HOME"
+          echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - name: Version and versionCode
+        run: |
+          code="$(node scripts/android-version.mjs)" # fails unless the version is a plain X.Y.Z
+          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "APP_VERSION=$(node -p 'require("./src-tauri/tauri.conf.json").version')" >> "$GITHUB_ENV"
+      - name: Build the APK (arm64)
+        run: pnpm tauri android build --apk --target aarch64 --ci
+      - name: Check id, versionCode, Auto Backup off and permissions
+        run: scripts/check-apk.sh "$APK_UNSIGNED" "$VERSION_CODE"
+      - name: Sign with the release key
+        if: env.HAS_RELEASE_KEY == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          umask 077
+          signed="target/apk/opendocx_${APP_VERSION}.apk"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          {
+            printf 'storeFile=%s\n' "$RUNNER_TEMP/release.jks"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'storePassword=%s\n' "$STORE_PASSWORD"
+            printf 'keyPassword=%s\n' "${KEY_PASSWORD:-$STORE_PASSWORD}"
+            if [ -n "$CERT_SHA256" ]; then printf 'certSha256=%s\n' "$CERT_SHA256"; fi
+          } > "$RUNNER_TEMP/keystore.properties"
+          OPENDOCX_KEYSTORE_PROPERTIES="$RUNNER_TEMP/keystore.properties" scripts/sign-apk.sh "$APK_UNSIGNED" "$signed"
+          scripts/check-apk.sh "$signed" "$VERSION_CODE"
+      - name: Forget the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/keystore.properties"
+      - name: No release key
+        if: env.HAS_RELEASE_KEY != 'true'
+        run: |
+          echo "::notice::No ANDROID_KEYSTORE_BASE64 secret (or a fork pull request). The APK was built and checked but not signed, so it is not uploaded."
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_RELEASE_KEY == 'true'
+        with:
+          name: opendocx_${{ env.APP_VERSION }}_android
+          path: target/apk/opendocx_${{ env.APP_VERSION }}.apk
+          if-no-files-found: error
+          retention-days: 30
