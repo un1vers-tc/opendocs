@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MAX_VISIBLE, VISIBLE_MS, announce, dismiss, getToasts, pause, resume } from "./toast.svelte";
+import {
+  MAX_VISIBLE,
+  VISIBLE_MS,
+  announce,
+  dismiss,
+  dismissAll,
+  getToasts,
+  pause,
+  resume,
+} from "./toast.svelte";
 
 describe("toasts", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -7,6 +16,13 @@ describe("toasts", () => {
     for (const toast of [...getToasts()]) dismiss(toast.id);
     resume();
     vi.useRealTimers();
+  });
+
+  it("removes every message at once, errors included", () => {
+    announce("Factura guardada.", "ok");
+    announce("No se ha podido guardar.", "error");
+    dismissAll();
+    expect(getToasts()).toHaveLength(0);
   });
 
   it("info messages expire, errors stay until dismissed", () => {

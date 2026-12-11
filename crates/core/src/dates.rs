@@ -23,6 +23,18 @@ pub fn year(date: &str) -> i32 {
     parse(date).map_or(0, |d| d.year())
 }
 
+/// `date` plus `days` (a valid date is expected; an invalid one is returned as is).
+pub fn add_days(date: &str, days: u32) -> String {
+    parse(date).map_or_else(
+        || date.to_owned(),
+        |d| {
+            (d + chrono::Days::new(u64::from(days)))
+                .format("%Y-%m-%d")
+                .to_string()
+        },
+    )
+}
+
 /// Today in the device's time zone.
 pub fn today_local() -> String {
     Local::now().date_naive().format("%Y-%m-%d").to_string()

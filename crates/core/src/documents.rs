@@ -625,7 +625,14 @@ pub fn issue_with_hook(
     recompute(&mut doc)?;
     doc.issuer = settings::issuer(tx)?;
     doc.legal_text = legal_text(tx, &doc)?;
-    doc.footer_text = Some(settings::invoice(tx)?.footer_note);
+    let invoice_settings = settings::invoice(tx)?;
+    // The payment term in Ajustes proposes the due date when none was typed.
+    if doc.due_date.is_none() && doc.kind.is_fiscal() {
+        doc.due_date = invoice_settings
+            .payment_terms_days
+            .map(|days| dates::add_days(&issue_date, days));
+    }
+    doc.footer_text = Some(invoice_settings.footer_note);
     doc.status = DocStatus::Emitida;
     doc.display_number = Some(numbering::display_number(&series, year, number));
     doc.series_code = Some(series);

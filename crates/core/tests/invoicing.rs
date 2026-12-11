@@ -334,11 +334,14 @@ fn the_footer_is_frozen_when_issued() {
     let (mut db, client) = setup();
     let mut invoice_settings = settings::invoice(db.conn()).unwrap();
     invoice_settings.footer_note = "Inscrita en el Registro Mercantil de Ejemplo".into();
+    invoice_settings.payment_terms_days = Some(30);
     db.write(|tx| settings::set_invoice(tx, &invoice_settings))
         .unwrap();
     let doc = draft(&mut db, DocKind::Factura, &input(&client));
     assert_eq!(doc.footer_text, None);
     let invoice = issue(&mut db, &doc.id, TODAY).unwrap();
+    // The payment term proposes the due date when none was typed.
+    assert_eq!(invoice.due_date.as_deref(), Some("2026-04-09"));
     assert_eq!(
         invoice.footer_text.as_deref(),
         Some("Inscrita en el Registro Mercantil de Ejemplo")

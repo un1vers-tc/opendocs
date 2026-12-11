@@ -2,6 +2,7 @@
  * Lock state of the whole app (PIN lock, src-tauri/src/lock.rs). App.svelte
  * shows the lock screen instead of the app while `appLock.locked` is true.
  */
+import { dismissAll } from "./ui/toast.svelte";
 import { tick } from "svelte";
 import { settled } from "./api/client";
 import { lockNow, lockStatus, type AppLock } from "./api/lock";
@@ -42,6 +43,7 @@ export async function loadLock(): Promise<void> {
 export async function lockApp(): Promise<void> {
   if (!appLock.enabled || appLock.locked) return;
   appLock.locked = true;
+  dismissAll();
   await tick();
   await settled();
   try {

@@ -43,6 +43,11 @@ export function dismiss(id: number): void {
   if (index >= 0) toasts.splice(index, 1);
 }
 
+/** Removes every message, e.g. before the lock screen (they may name clients). */
+export function dismissAll(): void {
+  for (const toast of [...toasts]) dismiss(toast.id);
+}
+
 /** Stops the expiry timers (pointer or focus is on the messages). */
 export function pause(): void {
   paused = true;
