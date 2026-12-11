@@ -141,9 +141,15 @@ describe("clients screen", () => {
     expect(warning).toContain("gestor");
     expect(warning).toContain("copias de seguridad");
     expect(calls.map(([c]) => c)).not.toContain("erase_client");
-    // Declining keeps everything.
+    // Focus goes to the safe choice, and back to the button when declining.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: t.confirmNo })),
+    );
     await fireEvent.click(screen.getByRole("button", { name: t.confirmNo }));
     expect(calls.map(([c]) => c)).not.toContain("erase_client");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: t.erase })),
+    );
     await fireEvent.click(screen.getByRole("button", { name: t.erase }));
     await fireEvent.click(screen.getByRole("button", { name: t.eraseYes }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Ana Inventada" })).toBeNull());

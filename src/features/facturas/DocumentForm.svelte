@@ -5,6 +5,7 @@
   what is still missing to issue it.
 -->
 <script lang="ts">
+  import { focusLater } from "../../lib/ui/focusLater";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { errorMessage, fieldMessage } from "../../lib/api/errors";
   import {
@@ -38,6 +39,10 @@
   import { announce } from "../../lib/ui/toast.svelte";
   import ClientForm from "./ClientForm.svelte";
   import { documentName } from "./labels";
+
+  /** Focus targets when a delete asks for confirmation (WCAG 2.4.3). */
+  const KEEP = '[data-confirm="no"]';
+  const START = '[data-confirm="start"]';
 
   interface Props {
     id: string;
@@ -545,9 +550,15 @@
     {#if confirming}
       <span role="alert" class="confirm">{t.confirmRemove}</span>
       <Button variant="danger" onclick={removeDraft}>{f.clientsScreen.confirmYes}</Button>
-      <Button onclick={() => (confirming = false)}>{f.clientsScreen.confirmNo}</Button>
+      <Button data-confirm="no" onclick={() => ((confirming = false), void focusLater(START))}>
+        {f.clientsScreen.confirmNo}
+      </Button>
     {:else}
-      <Button variant="danger" onclick={() => (confirming = true)}>
+      <Button
+        variant="danger"
+        data-confirm="start"
+        onclick={() => ((confirming = true), void focusLater(KEEP))}
+      >
         {doc.status === "borrador" ? t.remove : t.removeDoc}
       </Button>
     {/if}

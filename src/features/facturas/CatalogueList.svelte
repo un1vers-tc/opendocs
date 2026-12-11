@@ -3,6 +3,7 @@
   quickly. Prices are typed Spanish style ("15,50") and stored in cents.
 -->
 <script lang="ts">
+  import { focusLater } from "../../lib/ui/focusLater";
   import { onMount, tick } from "svelte";
   import { errorMessage, fieldMessage, toApiError } from "../../lib/api/errors";
   import { deleteCatalogueItem, listCatalogue, saveCatalogueItem } from "../../lib/api/facturas";
@@ -15,6 +16,10 @@
   import Field from "../../lib/ui/Field.svelte";
   import Table, { type Column } from "../../lib/ui/Table.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
+
+  /** Focus targets when a delete asks for confirmation (WCAG 2.4.3). */
+  const KEEP = '[data-confirm="no"]';
+  const START = '[data-confirm="start"]';
 
   const f = es.facturas;
   const t = f.catalogueScreen;
@@ -195,10 +200,16 @@
   {#snippet actions()}
     {#if draft?.id && confirming}
       <Button variant="danger" {busy} onclick={remove}>{f.clientsScreen.confirmYes}</Button>
-      <Button onclick={() => (confirming = false)}>{f.clientsScreen.confirmNo}</Button>
+      <Button data-confirm="no" onclick={() => ((confirming = false), void focusLater(START))}>
+        {f.clientsScreen.confirmNo}
+      </Button>
     {:else}
       {#if draft?.id}
-        <Button variant="danger" onclick={() => (confirming = true)}>{t.remove}</Button>
+        <Button
+          variant="danger"
+          data-confirm="start"
+          onclick={() => ((confirming = true), void focusLater(KEEP))}>{t.remove}</Button
+        >
       {/if}
       <Button type="submit" form="catalogue-form" variant="primary" {busy}>{t.save}</Button>
     {/if}

@@ -1,5 +1,6 @@
 <!-- Clients: search, add, edit and delete. Editing happens in a dialog. -->
 <script lang="ts">
+  import { focusLater } from "../../lib/ui/focusLater";
   import { onMount } from "svelte";
   import { errorMessage } from "../../lib/api/errors";
   import { deleteClient, eraseClient, listClients } from "../../lib/api/facturas";
@@ -12,6 +13,9 @@
   import Table, { type Column } from "../../lib/ui/Table.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import ClientForm from "./ClientForm.svelte";
+
+  /** Focus targets when a delete asks for confirmation (WCAG 2.4.3). */
+  const KEEP = '[data-confirm="no"]';
 
   const t = es.facturas.clientsScreen;
   const FORM_ID = "client-form";
@@ -149,11 +153,26 @@
       <Button variant="danger" {busy} onclick={confirming === "erase" ? erase : remove}>
         {confirming === "erase" ? t.eraseYes : t.confirmYes}
       </Button>
-      <Button onclick={() => (confirming = null)}>{t.confirmNo}</Button>
+      <Button
+        data-confirm="no"
+        onclick={() => {
+          const was = confirming;
+          confirming = null;
+          void focusLater(`[data-confirm="${was}"]`);
+        }}>{t.confirmNo}</Button
+      >
     {:else}
       {#if editing?.id}
-        <Button variant="danger" onclick={() => (confirming = "remove")}>{t.remove}</Button>
-        <Button variant="danger" onclick={() => (confirming = "erase")}>{t.erase}</Button>
+        <Button
+          variant="danger"
+          data-confirm="remove"
+          onclick={() => ((confirming = "remove"), void focusLater(KEEP))}>{t.remove}</Button
+        >
+        <Button
+          variant="danger"
+          data-confirm="erase"
+          onclick={() => ((confirming = "erase"), void focusLater(KEEP))}>{t.erase}</Button
+        >
       {/if}
       <Button type="submit" form={FORM_ID} variant="primary" {busy}>{t.save}</Button>
     {/if}
