@@ -10,7 +10,7 @@ Fonts: Arial is not bundled. Liberation Sans 2.x (SIL OFL-1.1, © 2012 Red Hat, 
 © 2010 Google Corporation) is embedded in the PDF exporter as the metric-compatible
 font; its licence text is in crates/export/fonts/OFL.txt.
 
-## npm packages (112)
+## npm packages (116)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -44,6 +44,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | @types/node | 22.20.7, 26.6.12 | MIT |
 | @vitest/mocker | 5.1.2 | MIT |
 | @vitest/spy | 5.1.2 | MIT |
+| @xmldom/xmldom | 0.9.12 | MIT |
 | acorn | 8.19.0 | MIT |
 | ansi-regex | 5.0.1 | MIT |
 | ansi-styles | 5.2.0 | MIT |
@@ -62,6 +63,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | detect-libc | 2.1.2 | Apache-2.0 |
 | devalue | 6.0.4 | MIT |
 | docx | 9.16.2 | MIT |
+| docxtemplater | 3.71.2 | MIT |
 | dom-accessibility-api | 0.5.16 | MIT |
 | entities | 9.0.0 | BSD-2-Clause |
 | es-module-lexer | 2.3.2 | MIT |
@@ -89,10 +91,12 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | mri | 1.2.0 | MIT |
 | nanoid | 3.3.20, 6.0.2 | MIT |
 | obug | 3.0.0 | MIT |
+| pako | 2.2.0 | (MIT AND Zlib) |
 | parse5 | 8.1.1 | MIT |
 | parse5-parser-stream | 8.1.1 | MIT |
 | picocolors | 1.1.1 | ISC |
 | picomatch | 4.0.7 | MIT |
+| pizzip | 3.3.0 | (MIT OR GPL-3.0) |
 | postcss | 8.5.34 | MIT |
 | pretty-format | 27.5.1 | MIT |
 | punycode | 2.3.1 | MIT |
@@ -127,7 +131,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | xmlchars | 2.2.0 | MIT |
 | zimmerframe | 1.1.5 | MIT |
 
-## Cargo crates (656)
+## Cargo crates (665)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -191,6 +195,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | cc | 1.13.0 | MIT OR Apache-2.0 |
 | cesu8 | 1.1.0 | Apache-2.0/MIT |
 | cfb | 0.14.0 | MIT |
+| cfg_aliases | 0.2.2 | MIT |
 | cfg-expr | 0.20.11 | MIT OR Apache-2.0 |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
 | chinese-number | 0.7.8 | MIT |
@@ -210,6 +215,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | comemo-macros | 0.5.1 | MIT OR Apache-2.0 |
 | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT |
 | const-oid | 0.10.3 | Apache-2.0 OR MIT |
+| constant_time_eq | 0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
 | cookie | 0.18.3 | MIT OR Apache-2.0 |
 | core_maths | 0.1.1 | MIT |
 | core-foundation | 0.10.1 | MIT OR Apache-2.0 |
@@ -434,6 +440,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | ndk-context | 0.1.1 | MIT OR Apache-2.0 |
 | ndk-sys | 0.6.0+11769913 | MIT OR Apache-2.0 |
 | new_debug_unreachable | 1.0.6 | MIT |
+| nix | 0.32.0 | MIT |
 | num_enum | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 |
 | num_enum_derive | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 |
 | num-bigint | 0.4.8 | MIT OR Apache-2.0 |
@@ -537,6 +544,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | rsqlite-vfs | 0.2.0 | MIT |
 | rusqlite | 0.43.0 | MIT |
 | rust_decimal | 1.43.0 | MIT |
+| rust_xlsxwriter | 0.105.0 | MIT OR Apache-2.0 |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 |
 | rustc-hash | 2.1.4 | Apache-2.0 OR MIT |
 | rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
@@ -654,6 +662,7 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 |
 | two-face | 0.4.5 | MIT OR Apache-2.0 |
 | typed-arena | 2.0.2 | MIT |
+| typed-path | 0.13.0 | MIT OR Apache-2.0 |
 | typeid | 1.0.3 | MIT OR Apache-2.0 |
 | typenum | 1.20.1 | MIT OR Apache-2.0 |
 | typst | 0.15.1 | Apache-2.0 |
@@ -777,11 +786,15 @@ font; its licence text is in crates/export/fonts/OFL.txt.
 | zerocopy-derive | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | zerofrom | 0.1.8 | Unicode-3.0 |
 | zerofrom-derive | 0.1.8 | Unicode-3.0 |
+| zeroize | 1.9.2 | Apache-2.0 OR MIT |
+| zeroize_derive | 1.5.0 | Apache-2.0 OR MIT |
 | zerotrie | 0.2.5 | Unicode-3.0 |
 | zerovec | 0.11.9 | Unicode-3.0 |
 | zerovec-derive | 0.11.7 | Unicode-3.0 |
+| zip | 9.9.0 | MIT |
 | zlib-rs | 0.6.9 | Zlib |
 | zmij | 1.0.23 | MIT |
+| zopfli | 0.8.4 | Apache-2.0 |
 | zune-core | 0.5.4 | MIT OR Apache-2.0 OR Zlib |
 | zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib |
 | zvariant | 5.15.1 | MIT |
