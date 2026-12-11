@@ -178,10 +178,13 @@ mod tests {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let _silent = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         let (stream, _) = listener.accept().unwrap();
-        let mut state = ServerState::new(DeviceInfo {
-            name: "PC".into(),
-            platform: "linux".into(),
-        });
+        let mut state = ServerState::new(
+            DeviceInfo {
+                name: "PC".into(),
+                platform: "linux".into(),
+            },
+            crate::protocol::SyncOptions::new(None),
+        );
         state.handshake_timeout = Duration::from_millis(200);
         let started = Instant::now();
         let outcome = server::serve(&mut db, &identity, &mut state, stream, &mut |_| true);

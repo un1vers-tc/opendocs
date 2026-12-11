@@ -5,6 +5,7 @@ use crate::channel::{self, Mode};
 use crate::error::{Error, Result};
 use crate::identity::{Identity, Peer};
 use crate::pairing::{self, DeviceInfo, PairRequest, PairingCode};
+use crate::protocol::{self, SyncOptions, SyncReport};
 use crate::session;
 use opendocx_core::db::Db;
 use std::net::TcpStream;
@@ -49,12 +50,14 @@ pub struct ServerState {
     pub throttle: Throttle,
     /// Handshake time limit ([`channel::HANDSHAKE_TIMEOUT`]; shorter in tests).
     pub handshake_timeout: Duration,
+    pub options: SyncOptions,
 }
 
 impl ServerState {
-    pub fn new(device: DeviceInfo) -> Self {
+    pub fn new(device: DeviceInfo, options: SyncOptions) -> Self {
         ServerState {
             device,
+            options,
             pairing: None,
             throttle: Throttle::default(),
             handshake_timeout: channel::HANDSHAKE_TIMEOUT,
@@ -66,9 +69,10 @@ impl ServerState {
 #[derive(Debug)]
 pub enum Served {
     Paired(Peer),
-    /// An authenticated session with this paired device ended.
-    Session {
+    /// A sync session with this paired device ended.
+    Synced {
         peer: String,
+        report: SyncReport,
     },
 }
 
@@ -115,9 +119,8 @@ fn serve_inner(
         }
         Mode::Sync => {
             let accepted = session::accept(db, identity, incoming)?;
-            Ok(Served::Session {
-                peer: accepted.peer,
-            })
+            let (peer, report) = protocol::serve(db, accepted, &state.options)?;
+            Ok(Served::Synced { peer, report })
         }
     }
 }

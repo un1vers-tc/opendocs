@@ -528,7 +528,7 @@ fn legal_text(conn: &Connection, doc: &Document) -> Result<String> {
 
 /// SHA-256 of the fiscal content of an issued invoice. It lets sync detect a
 /// corrupted or diverging copy. It is not chained and is not a compliance feature.
-fn content_hash(doc: &Document) -> Result<String> {
+pub fn content_hash(doc: &Document) -> Result<String> {
     #[derive(Serialize)]
     struct Fiscal<'a> {
         id: &'a str,
@@ -599,6 +599,20 @@ pub fn preview_number(conn: &Connection, doc: &Document, today: &str) -> Result<
     Ok(Some(numbering::display_number(&series, year, number)))
 }
 
+/// Sync quarantine reasons that stop invoices from being issued until the
+/// user has read them (docs/PLAN.md §6): a diverging copy of an issued
+/// invoice, or the same number on two different invoices.
+pub const BLOCKING_SYNC_REASONS: [&str; 2] = ["content_hash_mismatch", "number_collision"];
+
+/// Number of unread sync conflicts that block issuing.
+pub fn unread_sync_conflicts(conn: &Connection) -> Result<i64> {
+    Ok(conn.query_row(
+        "SELECT count(*) FROM sync_quarantine WHERE seen = 0 AND reason IN (?1, ?2)",
+        BLOCKING_SYNC_REASONS,
+        |row| row.get(0),
+    )?)
+}
+
 fn device_id(conn: &Connection) -> Result<String> {
     Ok(conn.query_row(
         "SELECT value FROM local_meta WHERE key = 'device_id'",
@@ -631,6 +645,9 @@ pub fn issue_with_hook(
             return Err(Error::LeaseNotHeld {
                 holder: lease.holder_device,
             });
+        }
+        if unread_sync_conflicts(tx)? > 0 {
+            return Err(Error::Rule("sync_conflict_unread"));
         }
         numbering::series_code(doc.kind, &lease.series_suffix, "")
     } else {

@@ -8,10 +8,14 @@
 pub mod channel;
 pub mod error;
 pub mod identity;
+pub mod merge;
 pub mod pairing;
+pub mod protocol;
 pub mod rows;
 pub mod server;
 pub mod session;
+#[cfg(test)]
+pub(crate) mod testutil;
 
 pub use error::{Error, Result};
 

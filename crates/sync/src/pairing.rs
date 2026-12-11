@@ -616,7 +616,10 @@ mod tests {
         forged.server_key = *phone_id.public_key();
 
         let server = std::thread::spawn(move || {
-            let mut state = ServerState::new(device("PC de casa", "linux"));
+            let mut state = ServerState::new(
+                device("PC de casa", "linux"),
+                crate::protocol::SyncOptions::new(None),
+            );
             state.pairing = Some(code);
             let mut answers = Vec::new();
             for _ in 0..2 {
