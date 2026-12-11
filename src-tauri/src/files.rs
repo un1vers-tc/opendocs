@@ -276,6 +276,7 @@ pub fn export_docx(
     state: State<'_, AppState>,
     id: String,
     bytes: Vec<u8>,
+    with_template: Option<bool>,
 ) -> Result<String, CommandError> {
     if bytes.len() > MAX_DOCX_BYTES || !bytes.starts_with(b"PK\x03\x04") {
         return Err(failed("export_failed"));
@@ -284,7 +285,12 @@ pub fn export_docx(
         let db = open_db(&state)?;
         documents::get(db.conn(), &id)?
     };
-    let path = output_dir(&app, &state)?.join(opendocx_export::file_name(&doc, "docx"));
+    let mut name = opendocx_export::file_name(&doc, "docx");
+    if with_template == Some(true) {
+        // Kept apart from «Guardar Word», so neither file replaces the other.
+        name = format!("{} (mi plantilla).docx", name.trim_end_matches(".docx"));
+    }
+    let path = output_dir(&app, &state)?.join(name);
     std::fs::write(&path, bytes).map_err(|e| {
         eprintln!("opendocx: cannot write {}: {e}", path.display());
         failed("io")

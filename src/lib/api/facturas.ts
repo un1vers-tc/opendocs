@@ -72,5 +72,5 @@ export const getStyle = () => call<DocumentStyle>("get_style");
 export const saveStyle = (style: DocumentStyle) => call<DocumentStyle>("save_style", { style });
 export const exportPdf = (id: string) => call<string>("export_pdf", { id });
 /** Saves a .docx built in the UI; bytes travel as a plain number array. */
-export const exportDocx = (id: string, bytes: Uint8Array) =>
-  call<string>("export_docx", { id, bytes: Array.from(bytes) });
+export const exportDocx = (id: string, bytes: Uint8Array, withTemplate = false) =>
+  call<string>("export_docx", { id, bytes: Array.from(bytes), withTemplate });

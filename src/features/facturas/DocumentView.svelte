@@ -177,7 +177,7 @@
         readBlob(hash),
       ]);
       const bytes = fillTemplate(template, doc, { footer: footerOf(doc, settings.footer_note) });
-      const path = await exportDocx(doc.id, bytes);
+      const path = await exportDocx(doc.id, bytes, true);
       announce(t.wordSaved.replace("{ruta}", path), "ok");
     });
 

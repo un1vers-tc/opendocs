@@ -49,8 +49,13 @@ describe("saving with the user's Word template", () => {
     render(DocumentView, props);
     await fireEvent.click(await screen.findByRole("button", { name: v.saveWithTemplate }));
     await waitFor(() => expect(calls.map(([c]) => c)).toContain("export_docx"));
-    const args = calls.find(([c]) => c === "export_docx")?.[1] as { id: string; bytes: number[] };
+    const args = calls.find(([c]) => c === "export_docx")?.[1] as {
+      id: string;
+      bytes: number[];
+      withTemplate: boolean;
+    };
     expect(args.id).toBe(invoice.id);
+    expect(args.withTemplate).toBe(true);
     const xml = new PizZip(new Uint8Array(args.bytes)).file("word/document.xml")?.asText() ?? "";
     expect(xml).toContain("2026-001");
     expect(xml).not.toContain("{numero}");
