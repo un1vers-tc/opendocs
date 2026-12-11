@@ -9,6 +9,7 @@
 use crate::channel::Channel;
 use crate::error::{Error, Result};
 use crate::identity::{self, Identity};
+use crate::lease;
 use crate::merge::{self, Applied, BATCH_ROWS};
 use crate::rows::Change;
 use crate::session::{self, Accepted};
@@ -28,6 +29,9 @@ pub struct SyncOptions {
     /// skips file transfer.
     pub blobs_dir: Option<PathBuf>,
     pub app_version: String,
+    /// "Traer el talonario a este dispositivo": ask the peer for the lease
+    /// once all changes are exchanged.
+    pub want_lease: bool,
 }
 
 impl SyncOptions {
@@ -35,8 +39,23 @@ impl SyncOptions {
         SyncOptions {
             blobs_dir,
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
+            want_lease: false,
         }
     }
+}
+
+/// What happened to the talonario in a session.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LeaseMove {
+    #[default]
+    None,
+    /// This device now holds it.
+    Received,
+    /// This device handed it to the peer.
+    Given,
+    /// Asked for it, but the peer does not hold it.
+    Refused,
 }
 
 /// What a sync did, for the status line and the log.
@@ -48,6 +67,7 @@ pub struct SyncReport {
     pub received: Applied,
     /// Files fetched from the peer.
     pub blobs_received: usize,
+    pub lease: LeaseMove,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -81,6 +101,16 @@ enum Msg {
         hash: String,
     },
     BlobsDone,
+    LeaseRequest,
+    LeaseSkip,
+    /// The holder already committed the transfer when it sends this.
+    LeaseGrant {
+        lease: Change,
+        counters: Vec<Change>,
+    },
+    LeaseRefused {
+        code: String,
+    },
     Bye,
     Error {
         code: String,
@@ -196,6 +226,10 @@ fn converse(
         report.received = receive_changes(db, channel, peer)?;
         report.blobs_received = fetch_blobs(db.conn(), channel, options)?;
         answer_blobs(db.conn(), channel, options)?;
+        report.lease = request_lease(db, channel, peer, options.want_lease)?;
+        if answer_lease(db, channel, peer)? {
+            report.lease = LeaseMove::Given;
+        }
         channel.send_json(&Msg::Bye)?;
         expect_bye(channel)?;
     } else {
@@ -203,6 +237,11 @@ fn converse(
         report.sent = send_changes(db, channel, peer)?;
         answer_blobs(db.conn(), channel, options)?;
         report.blobs_received = fetch_blobs(db.conn(), channel, options)?;
+        let given = answer_lease(db, channel, peer)?;
+        report.lease = request_lease(db, channel, peer, options.want_lease)?;
+        if given {
+            report.lease = LeaseMove::Given;
+        }
         expect_bye(channel)?;
         channel.send_json(&Msg::Bye)?;
     }
@@ -213,6 +252,49 @@ fn expect_bye(channel: &mut Channel) -> Result<()> {
     match recv(channel)? {
         Msg::Bye => Ok(()),
         _ => Err(Error::Protocol("expected_bye")),
+    }
+}
+
+/// Asks the peer for the talonario if wanted (and not already held here).
+fn request_lease(db: &mut Db, channel: &mut Channel, peer: &str, want: bool) -> Result<LeaseMove> {
+    if !want || lease::holds(db.conn(), db.device_id())? {
+        channel.send_json(&Msg::LeaseSkip)?;
+        return Ok(LeaseMove::None);
+    }
+    channel.send_json(&Msg::LeaseRequest)?;
+    match recv(channel)? {
+        Msg::LeaseGrant { lease, counters } => {
+            // Counters first, then the lease, in one transaction.
+            let mut rows = counters;
+            rows.push(lease);
+            crate::write(db, |tx| merge::apply_batch(tx, peer, &rows))?;
+            if lease::holds(db.conn(), db.device_id())? {
+                Ok(LeaseMove::Received)
+            } else {
+                Err(Error::Protocol("bad_lease_grant"))
+            }
+        }
+        Msg::LeaseRefused { .. } => Ok(LeaseMove::Refused),
+        _ => Err(Error::Protocol("expected_lease_answer")),
+    }
+}
+
+/// Answers the peer's lease request. True if the talonario was handed over.
+fn answer_lease(db: &mut Db, channel: &mut Channel, peer: &str) -> Result<bool> {
+    match recv(channel)? {
+        Msg::LeaseSkip => Ok(false),
+        Msg::LeaseRequest => match lease::grant(db, peer) {
+            Ok((lease, counters)) => {
+                channel.send_json(&Msg::LeaseGrant { lease, counters })?;
+                Ok(true)
+            }
+            Err(Error::Refused(code)) => {
+                channel.send_json(&Msg::LeaseRefused { code: code.into() })?;
+                Ok(false)
+            }
+            Err(other) => Err(other),
+        },
+        _ => Err(Error::Protocol("expected_lease_request")),
     }
 }
 
@@ -391,6 +473,7 @@ mod tests {
     use opendocx_core::error::Error as CoreError;
     use opendocx_core::model::{ClientInput, DocKind, PaymentStatus};
     use opendocx_core::{clients, documents, numbering, privacy};
+    use std::net::TcpStream;
 
     /// Every synced row (without the device's own sequence numbers), sorted.
     fn contents(conn: &Connection) -> Vec<(String, String)> {
@@ -478,5 +561,86 @@ mod tests {
                 "issued invoices keep their data"
             );
         }
+    }
+
+    #[test]
+    fn a_dropped_link_during_transfer_never_gives_two_holders() {
+        use crate::pairing::DeviceInfo;
+        use crate::server::{self, ServerState};
+        use std::net::{Ipv4Addr, TcpListener};
+
+        let (mut pc, client_id) = testutil::pc();
+        let mut phone = Device::new();
+        testutil::pair(&mut pc, &mut phone);
+        let first = testutil::draft(&mut pc, DocKind::Factura, &client_id);
+        testutil::issue(&mut pc, &first.id).unwrap();
+        testutil::sync(&mut phone, &mut pc);
+
+        // The phone asks for the talonario and the link drops right after.
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (pc_id, phone_id) = (pc.id(), phone.id());
+        let device = DeviceInfo {
+            name: "PC".into(),
+            platform: "linux".into(),
+        };
+        let mut state = ServerState::new(device, pc.options());
+        std::thread::scope(|scope| {
+            let server = scope.spawn(|| {
+                let (stream, _) = listener.accept().unwrap();
+                server::serve(&mut pc.db, &pc.identity, &mut state, stream, &mut |_| false)
+            });
+            let stream = TcpStream::connect(addr).unwrap();
+            let mut channel = session::open(&phone.db, &phone.identity, &pc_id, stream).unwrap();
+            channel
+                .send_json(&Msg::Hello {
+                    device_id: phone_id.clone(),
+                    installation_id: settings::installation_id(phone.db.conn()).unwrap(),
+                    schema_version: SCHEMA_VERSION,
+                    app_version: "prueba".into(),
+                })
+                .unwrap();
+            assert!(matches!(recv(&mut channel).unwrap(), Msg::Hello { .. }));
+            channel
+                .send_json(&Msg::Changes {
+                    rows: Vec::new(),
+                    upto: 0,
+                    done: true,
+                })
+                .unwrap();
+            assert!(matches!(recv(&mut channel).unwrap(), Msg::Ack { .. }));
+            loop {
+                let Msg::Changes { upto, done, .. } = recv(&mut channel).unwrap() else {
+                    panic!("expected changes");
+                };
+                channel.send_json(&Msg::Ack { watermark: upto }).unwrap();
+                if done {
+                    break;
+                }
+            }
+            channel.send_json(&Msg::BlobsDone).unwrap();
+            assert!(matches!(recv(&mut channel).unwrap(), Msg::BlobsDone));
+            channel.send_json(&Msg::LeaseRequest).unwrap();
+            drop(channel);
+            assert!(server.join().unwrap().is_err());
+        });
+
+        // The PC committed the transfer, the phone never saw it: nobody issues.
+        assert!(!lease::holds(pc.db.conn(), &pc_id).unwrap());
+        assert!(!lease::holds(phone.db.conn(), &phone_id).unwrap());
+        for device in [&mut pc, &mut phone] {
+            let draft = testutil::draft(device, DocKind::Factura, &client_id);
+            assert!(matches!(
+                testutil::issue(device, &draft.id),
+                Err(CoreError::LeaseNotHeld { .. })
+            ));
+        }
+        // The next sync delivers it: exactly one holder, numbering continues.
+        testutil::sync(&mut phone, &mut pc);
+        assert!(lease::holds(phone.db.conn(), &phone_id).unwrap());
+        assert!(!lease::holds(pc.db.conn(), &pc_id).unwrap());
+        let next = testutil::draft(&mut phone, DocKind::Factura, &client_id);
+        let next = testutil::issue(&mut phone, &next.id).unwrap();
+        assert_eq!(next.display_number.as_deref(), Some("2026-002"));
     }
 }

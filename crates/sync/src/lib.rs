@@ -8,6 +8,7 @@
 pub mod channel;
 pub mod error;
 pub mod identity;
+pub mod lease;
 pub mod merge;
 pub mod pairing;
 pub mod protocol;

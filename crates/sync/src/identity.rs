@@ -211,13 +211,19 @@ pub(crate) fn save_peer(conn: &Connection, peer: &NewPeer, psk: &[u8; KEY_LEN]) 
 /// Returns false if the device was not paired.
 pub fn revoke(conn: &Connection, device_id: &str) -> Result<bool> {
     let tx = conn.unchecked_transaction()?;
-    let changed = tx.execute(
+    let changed = revoke_in(&tx, device_id)?;
+    tx.commit()?;
+    Ok(changed)
+}
+
+/// [`revoke`] inside the caller's transaction.
+pub(crate) fn revoke_in(conn: &Connection, device_id: &str) -> Result<bool> {
+    let changed = conn.execute(
         "UPDATE devices SET revoked_at = COALESCE(revoked_at, ?2), static_pubkey = X''
          WHERE device_id = ?1",
         rusqlite::params![device_id, now_ms() as i64],
     )?;
-    tx.execute("DELETE FROM secrets WHERE name = ?1", [psk_name(device_id)])?;
-    tx.commit()?;
+    conn.execute("DELETE FROM secrets WHERE name = ?1", [psk_name(device_id)])?;
     Ok(changed > 0)
 }
 

@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use std::net::{IpAddr, SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 /// A pairing code is valid for five minutes and for one successful handshake.
 pub const TOKEN_TTL: Duration = Duration::from_secs(5 * 60);
@@ -455,13 +455,15 @@ pub(crate) fn accept(
         .prologue(&prologue)?
         .build_responder()?;
     let state = channel::handshake(&mut stream, state, |_| Ok(()))?;
-    // The token proved itself: it is never accepted again.
-    code.used = true;
     let client_key: [u8; KEY_LEN] = state
         .get_remote_static()
         .and_then(|key| key.try_into().ok())
         .ok_or(Error::Handshake)?;
     let session_key = session_psk(state.get_handshake_hash(), &code.token)?;
+    // The token proved itself: it is wiped and never accepted again.
+    code.used = true;
+    code.token.zeroize();
+    code.uri.zeroize();
     let mut channel = Channel::new(stream, state)?;
     let request: PairRequest = channel.recv_json()?;
     if request.device_id != prelude.device_id {
@@ -676,5 +678,60 @@ mod tests {
             settings::device_tag(phone.conn(), phone.device_id()).unwrap(),
             "B"
         );
+    }
+
+    #[test]
+    fn joining_rule_adopts_or_refuses_another_installation() {
+        use crate::testutil::{self, Device};
+        use opendocx_core::clients;
+        use opendocx_core::model::{ClientInput, DocKind};
+
+        let (mut pc, _) = testutil::pc();
+        // A phone that finished its own wizard but numbered nothing joins,
+        // adopts the PC's installation and talonario, and keeps its clients.
+        let mut phone = Device::new();
+        let phone_client = phone
+            .db
+            .write(|tx| {
+                settings::initialize_installation(tx, "Móvil")?;
+                clients::save_client(
+                    tx,
+                    None,
+                    &ClientInput {
+                        name: "Cliente del Móvil".into(),
+                        ..ClientInput::default()
+                    },
+                )
+            })
+            .unwrap();
+        testutil::pair(&mut pc, &mut phone);
+        assert_eq!(
+            settings::installation_id(phone.db.conn()).unwrap(),
+            settings::installation_id(pc.db.conn()).unwrap()
+        );
+        assert!(!crate::lease::holds(phone.db.conn(), &phone.id()).unwrap());
+        testutil::sync(&mut phone, &mut pc);
+        assert_eq!(
+            clients::get_client(pc.db.conn(), &phone_client.id)
+                .unwrap()
+                .data
+                .name,
+            "Cliente del Móvil"
+        );
+
+        // A device that already issued invoices elsewhere is refused; nothing changes.
+        let (mut other, other_client) = testutil::pc();
+        let draft = testutil::draft(&mut other, DocKind::Factura, &other_client);
+        testutil::issue(&mut other, &draft.id).unwrap();
+        let installation = settings::installation_id(other.db.conn()).unwrap();
+        let (mine, theirs) = testutil::try_pair(&mut pc, &mut other);
+        assert_eq!(mine.unwrap_err().code(), "join_refused");
+        assert_eq!(theirs.unwrap_err().code(), "join_refused");
+        assert_eq!(
+            settings::installation_id(other.db.conn()).unwrap(),
+            installation
+        );
+        assert!(identity::peer(pc.db.conn(), &other.id()).unwrap().is_none());
+        assert!(identity::peers(other.db.conn()).unwrap().is_empty());
     }
 }

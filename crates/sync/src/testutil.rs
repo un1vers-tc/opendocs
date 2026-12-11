@@ -1,9 +1,10 @@
 //! Helpers for tests: invented devices paired and synced over loopback.
 
-use crate::identity::Identity;
+use crate::identity::{Identity, Peer};
 use crate::pairing::{self, DeviceInfo, PairingCode, PairingOffer};
 use crate::protocol::{self, SyncOptions, SyncReport};
 use crate::server::{self, Served, ServerState};
+use crate::Result;
 use opendocx_core::db::{new_id, Db};
 use opendocx_core::model::{
     ClientInput, DocKind, Document, DocumentInput, Issuer, IvaMode, LineInput, Unit,
@@ -125,7 +126,7 @@ pub fn issue(device: &mut Device, id: &str) -> opendocx_core::error::Result<Docu
 }
 
 /// Pairs `client` with `server` through the real QR flow over loopback.
-pub fn pair(server: &mut Device, client: &mut Device) {
+pub fn try_pair(server: &mut Device, client: &mut Device) -> (Result<Peer>, Result<Served>) {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
     let code =
@@ -144,24 +145,35 @@ pub fn pair(server: &mut Device, client: &mut Device) {
                 &mut |_| true,
             )
         });
-        pairing::pair(
+        let mine = pairing::pair(
             &mut client.db,
             &client.identity,
             &offer,
             &info("Móvil", "android"),
-        )
-        .unwrap();
-        handle.join().unwrap().unwrap();
-    });
+        );
+        (mine, handle.join().unwrap())
+    })
 }
 
-/// One sync session started by `client`. Returns both sides' reports.
-pub fn sync(client: &mut Device, server: &mut Device) -> (SyncReport, SyncReport) {
+pub fn pair(server: &mut Device, client: &mut Device) {
+    let (mine, theirs) = try_pair(server, client);
+    mine.unwrap();
+    theirs.unwrap();
+}
+
+/// One sync session started by `client`, which asks for the talonario if
+/// `want_lease`. Returns both sides' outcomes.
+pub fn try_sync(
+    client: &mut Device,
+    server: &mut Device,
+    want_lease: bool,
+) -> (Result<SyncReport>, Result<Served>) {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let addr = listener.local_addr().unwrap();
     let server_id = server.id();
     let mut state = ServerState::new(info("PC de casa", "linux"), server.options());
-    let client_options = client.options();
+    let mut client_options = client.options();
+    client_options.want_lease = want_lease;
     std::thread::scope(|scope| {
         let handle = scope.spawn(|| {
             let (stream, _) = listener.accept().unwrap();
@@ -180,12 +192,24 @@ pub fn sync(client: &mut Device, server: &mut Device) -> (SyncReport, SyncReport
             &server_id,
             stream,
             &client_options,
-        )
-        .unwrap();
-        let theirs = match handle.join().unwrap().unwrap() {
-            Served::Synced { report, .. } => report,
-            other => panic!("unexpected {other:?}"),
-        };
-        (mine, theirs)
+        );
+        (mine, handle.join().unwrap())
     })
+}
+
+/// A successful sync: both sides' reports.
+pub fn sync_wanting(
+    client: &mut Device,
+    server: &mut Device,
+    want_lease: bool,
+) -> (SyncReport, SyncReport) {
+    let (mine, theirs) = try_sync(client, server, want_lease);
+    match theirs.unwrap() {
+        Served::Synced { report, .. } => (mine.unwrap(), report),
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+pub fn sync(client: &mut Device, server: &mut Device) -> (SyncReport, SyncReport) {
+    sync_wanting(client, server, false)
 }
