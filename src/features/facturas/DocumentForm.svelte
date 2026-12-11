@@ -98,6 +98,9 @@
   let nextNumber = $state<string | null>(null);
   let missingTitle: HTMLElement | undefined = $state();
   let linesBox: HTMLElement | undefined = $state();
+  let clientBox: HTMLElement | undefined = $state();
+  let datesBox: HTMLElement | undefined = $state();
+  let editClientOpen = $state(false);
   let nextKey = 0;
 
   const corrective = $derived(doc?.kind === "rectificativa");
@@ -297,9 +300,47 @@
 
   async function clientSaved(client: Client): Promise<void> {
     newClientOpen = false;
+    editClientOpen = false;
     clients = await listClients();
     clientId = client.id;
     clientQuery = client.name;
+    if (problems.length > 0) problems = await issueProblems(id);
+  }
+
+  const selectedClient = $derived(clients.find((c) => c.id === clientId) ?? null);
+
+  /** The control that fixes `problem`, if it is on this form (WCAG 3.3.3). */
+  function problemTarget(problem: Problem): HTMLElement | null {
+    const one = (box: HTMLElement | undefined, selector: string): HTMLElement | null =>
+      box?.querySelector<HTMLElement>(selector) ?? null;
+    switch (problem.field) {
+      case "client":
+      case "client_nif":
+      case "client_address":
+        return one(clientBox, "input");
+      case "rectification_reason":
+        return one(clientBox, '[name="rectification_reason"]');
+      case "issue_date":
+      case "due_date":
+        return one(datesBox, `[name="${problem.field}"]`);
+      case "lines": {
+        const index =
+          problem.code === "description_required"
+            ? lines.findIndex((l) => !l.description.trim())
+            : problem.code === "quantity_required"
+              ? lines.findIndex((l) => {
+                  const q = parseMilli(l.quantity);
+                  return !l.quantity.trim() || (q.ok && q.value === 0);
+                })
+              : 0;
+        const key = lines[Math.max(index, 0)]?.key;
+        return key === undefined
+          ? one(linesBox, "[data-add-line]")
+          : one(linesBox, `[data-line-description="${key}"]`);
+      }
+      default:
+        return null;
+    }
   }
 
   /** Saves now whatever is pending. False if the form has wrong numbers or saving failed. */
@@ -382,7 +423,7 @@
     {saveText}
   </p>
 
-  <section aria-labelledby="client-title">
+  <section aria-labelledby="client-title" bind:this={clientBox}>
     <h3 id="client-title">{t.client}</h3>
     {#if corrective}
       <p>{doc.client?.name ?? f.noClient}</p>
@@ -400,15 +441,27 @@
         <span aria-hidden="true">➕</span>
         {t.newClient}
       </Button>
+      {#if selectedClient}
+        <Button onclick={() => (editClientOpen = true)}>
+          <span aria-hidden="true">✏️</span>
+          {t.editClient}
+        </Button>
+      {/if}
     {/if}
   </section>
 
-  <section aria-labelledby="dates-title">
+  <section aria-labelledby="dates-title" bind:this={datesBox}>
     <h3 id="dates-title">{t.dates}</h3>
     <div class="row">
-      <Field label={t.issueDate} hint={t.issueDateHint} type="date" bind:value={issueDate} />
-      <Field label={t.operationDate} type="date" bind:value={operationDate} />
-      <Field label={t.dueDate} type="date" bind:value={dueDate} />
+      <Field
+        label={t.issueDate}
+        hint={t.issueDateHint}
+        type="date"
+        name="issue_date"
+        bind:value={issueDate}
+      />
+      <Field label={t.operationDate} type="date" name="operation_date" bind:value={operationDate} />
+      <Field label={t.dueDate} type="date" name="due_date" bind:value={dueDate} />
     </div>
   </section>
 
@@ -532,9 +585,19 @@
   <section aria-labelledby="missing-title" class="missing">
     {#if problems.length > 0}
       <h3 id="missing-title" tabindex="-1" bind:this={missingTitle}>{t.missing}</h3>
+      <p class="muted">{t.missingHint}</p>
       <ul>
         {#each problems as problem (`${problem.field}.${problem.code}`)}
-          <li>{fieldMessage(problem.field, problem.code)}</li>
+          {@const target = problemTarget(problem)}
+          <li>
+            {#if target}
+              <Button onclick={() => problemTarget(problem)?.focus()}>
+                {fieldMessage(problem.field, problem.code)}
+              </Button>
+            {:else}
+              {fieldMessage(problem.field, problem.code)}
+            {/if}
+          </li>
         {/each}
       </ul>
     {:else}
@@ -572,6 +635,34 @@
     <p><strong>{f.form.total}: {formatEuros(doc.total_cents)}</strong></p>
     {#snippet actions()}
       <Button variant="primary" busy={issuing} onclick={confirmIssue}>{f.issue.confirm}</Button>
+    {/snippet}
+  </Dialog>
+
+  <Dialog bind:open={editClientOpen} title={t.editClient}>
+    {#if editClientOpen && selectedClient}
+      <ClientForm
+        formId="edit-client-form"
+        id={selectedClient.id}
+        initial={{
+          name: selectedClient.name,
+          nif: selectedClient.nif,
+          address: selectedClient.address,
+          postal_code: selectedClient.postal_code,
+          city: selectedClient.city,
+          province: selectedClient.province,
+          country: selectedClient.country,
+          email: selectedClient.email,
+          phone: selectedClient.phone,
+          notes: selectedClient.notes,
+        }}
+        onsaved={clientSaved}
+        bind:busy={clientBusy}
+      />
+    {/if}
+    {#snippet actions()}
+      <Button type="submit" form="edit-client-form" variant="primary" busy={clientBusy}>
+        {f.clientsScreen.save}
+      </Button>
     {/snippet}
   </Dialog>
 
@@ -664,6 +755,9 @@
   .missing {
     border-left: 4px solid var(--border);
     padding-left: var(--space-3);
+  }
+  .missing li {
+    margin-bottom: var(--space-2);
   }
   .danger-zone {
     display: flex;

@@ -382,6 +382,26 @@ fn a_spanish_client_needs_postal_code_and_town() {
         invalid(issue(&mut db, &doc.id, TODAY)),
         ("client_address", "incomplete")
     );
+
+    // Completing the client is enough: the draft does not need saving again.
+    db.write(|tx| {
+        clients::save_client(
+            tx,
+            Some(&partial.id),
+            &ClientInput {
+                name: "Obras Inventadas SL".into(),
+                nif: "B12345674".into(),
+                address: "Calle Imaginaria 3".into(),
+                postal_code: "28002".into(),
+                city: "Madrid".into(),
+                ..ClientInput::default()
+            },
+        )
+    })
+    .unwrap();
+    assert!(documents::problems_now(db.conn(), &doc.id, TODAY)
+        .unwrap()
+        .is_empty());
 }
 
 #[test]

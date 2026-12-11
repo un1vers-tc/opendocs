@@ -376,6 +376,16 @@ fn missing(text: &str) -> bool {
     text.trim().is_empty()
 }
 
+/// Problems of draft `id` with its client's current data, the way
+/// [`issue`] will see them.
+pub fn problems_now(conn: &Connection, id: &str, today: &str) -> Result<Vec<Problem>> {
+    let mut doc = get(conn, id)?;
+    if doc.status == DocStatus::Borrador {
+        refresh_client(conn, &mut doc)?;
+    }
+    issue_problems(conn, &doc, today)
+}
+
 /// Everything that stops `doc` from being issued today, in form order.
 /// An empty list means it can be issued (if this device holds the numbering).
 pub fn issue_problems(conn: &Connection, doc: &Document, today: &str) -> Result<Vec<Problem>> {

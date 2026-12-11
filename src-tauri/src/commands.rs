@@ -312,8 +312,7 @@ pub fn delete_document(state: State<'_, AppState>, id: String) -> CommandResult<
 #[tauri::command]
 pub fn issue_problems(state: State<'_, AppState>, id: String) -> CommandResult<Vec<Problem>> {
     with_db(&state, |db| {
-        let doc = documents::get(db.conn(), &id)?;
-        documents::issue_problems(db.conn(), &doc, &dates::today_local())
+        documents::problems_now(db.conn(), &id, &dates::today_local())
     })
 }
 

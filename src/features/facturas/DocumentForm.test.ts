@@ -3,6 +3,7 @@ import axe from "axe-core";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Document, DocumentInput } from "../../lib/api/types";
+import { fieldMessage } from "../../lib/api/errors";
 import { es } from "../../lib/i18n/es";
 import { formatEuros } from "../../lib/money";
 import DocumentForm from "./DocumentForm.svelte";
@@ -112,6 +113,12 @@ describe("document form", () => {
     render(DocumentForm, { id: "doc-1", onclose: () => {}, saveDelay: 0 });
     await screen.findByRole("heading", { name: "Factura sin número" });
     expect(await screen.findByText(t.missing)).toBeTruthy();
+    // Each missing item takes the user to the field that fixes it.
+    await fireEvent.click(
+      screen.getByRole("button", { name: fieldMessage("client", "required") }),
+    );
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: t.client }));
+    expect(screen.queryByRole("button", { name: t.editClient })).toBeNull();
 
     const line = screen.getByRole("group", { name: "Línea 1" });
     await fireEvent.change(within(line).getByLabelText(t.pick), { target: { value: "i1" } });
@@ -170,6 +177,10 @@ describe("document form", () => {
     await fireEvent.click(screen.getByRole("radio", { name: t.ivaIsp }));
     await waitFor(() => expect(saved.at(-1)).toMatchObject({ client_id: "c1", iva_mode: "isp" }));
     await waitFor(() => expect(screen.getByRole("heading", { name: t.ready })).toBeTruthy());
+    // The chosen client can be completed without leaving the form.
+    await fireEvent.click(screen.getByRole("button", { name: t.editClient }));
+    const dialog = await screen.findByRole("dialog", { name: t.editClient });
+    expect((within(dialog).getByLabelText(/NIF/) as HTMLInputElement).value).toBe("B12345674");
   });
 
   it("adds and removes lines, keeping the focus in place", async () => {
