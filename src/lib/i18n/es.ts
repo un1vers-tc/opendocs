@@ -279,6 +279,8 @@ export const es = {
         not_docx:
           "Este archivo no es un documento de Word. Ábrelo en Word o LibreOffice y guárdalo como «Documento de Word (.docx)».",
         macros: "Este archivo tiene macros y no se puede usar. Guárdalo como «Documento de Word (.docx)» normal.",
+        external:
+          "Esta plantilla carga contenido de Internet o tiene partes activas. Ábrela en Word, quita los vínculos externos y guárdala como «Documento de Word (.docx)».",
         syntax:
           "Hay llaves mal escritas: {lista}. Cada dato va entre una llave de abrir y otra de cerrar, por ejemplo {numero}.",
         syntaxNoList:

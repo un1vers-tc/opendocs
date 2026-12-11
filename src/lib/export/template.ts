@@ -25,7 +25,7 @@ const DOTX_MAIN = "application/vnd.openxmlformats-officedocument.wordprocessingm
 const NBSP = "\u00a0";
 
 /** Why a file cannot be used as a template. */
-export type TemplateFileProblem = "not_docx" | "macros" | "syntax";
+export type TemplateFileProblem = "not_docx" | "macros" | "external" | "syntax";
 
 export class TemplateFileError extends Error {
   readonly code: TemplateFileProblem;
@@ -156,6 +156,49 @@ function mainType(zip: PizZip): "docx" | "dotx" {
   throw new TemplateFileError("not_docx");
 }
 
+/** Most parts a real template has; more looks like a "zip bomb". */
+const MAX_PARTS = 2000;
+const EXTERNAL = /TargetMode\s*=\s*["']External["']/i;
+const HYPERLINK = /Type\s*=\s*["'][^"']*\/hyperlink["']/i;
+const ALT_CHUNK = /Type\s*=\s*["'][^"']*\/aFChunk["']/i;
+const ACTIVE_FIELD = /\b(DDE|DDEAUTO|INCLUDE|INCLUDETEXT|INCLUDEPICTURE|IMPORT|LINK)\b/i;
+
+/**
+ * Refuses packages that load content from the Internet or carry active parts
+ * (remote template, linked images, ActiveX/OLE, altChunk, DDE/INCLUDE fields).
+ * The saved copy loses the download mark, so Word would open it unprotected.
+ */
+function checkPackage(zip: PizZip): void {
+  const names = Object.keys(zip.files);
+  if (names.length > MAX_PARTS) throw new TemplateFileError("not_docx");
+  const refuse = (): never => {
+    throw new TemplateFileError("external");
+  };
+  for (const name of names) {
+    const lower = name.toLowerCase();
+    if (
+      lower.startsWith("word/activex/") ||
+      lower.endsWith("vbaproject.bin") ||
+      (lower.startsWith("word/embeddings/") && lower.endsWith(".bin"))
+    ) {
+      refuse();
+    }
+    if (lower.endsWith(".rels")) {
+      for (const rel of zip.file(name)?.asText().match(/<Relationship\b[^>]*>/g) ?? []) {
+        if ((EXTERNAL.test(rel) && !HYPERLINK.test(rel)) || ALT_CHUNK.test(rel)) refuse();
+      }
+    }
+    if (/^word\/[^/]+\.xml$/.test(lower)) {
+      const xml = zip.file(name)?.asText() ?? "";
+      const fields = [
+        ...[...xml.matchAll(/<w:instrText\b[^>]*>([^<]*)</g)].map((m) => m[1] ?? ""),
+        ...[...xml.matchAll(/\bw:instr\s*=\s*"([^"]*)"/g)].map((m) => m[1] ?? ""),
+      ];
+      if (fields.some((field) => ACTIVE_FIELD.test(field))) refuse();
+    }
+  }
+}
+
 function generate(zip: PizZip): Uint8Array {
   return zip.generate({ type: "uint8array", compression: "DEFLATE" });
 }
@@ -246,6 +289,7 @@ export interface PreparedTemplate {
 /** Checks a file picked by the user and lists its tags (rules: core `check_tags`). */
 export function prepareTemplate(file: Uint8Array): PreparedTemplate {
   const bytes = toDocx(file);
+  checkPackage(load(bytes));
   const collector = new TagCollector();
   compile(bytes, [collector]);
   return { bytes, tags: [...new Set(paths(collector.tags()))] };

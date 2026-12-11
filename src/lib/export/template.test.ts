@@ -129,6 +129,22 @@ describe("imported templates", () => {
       "macros",
       [],
     ]);
+    // Content from the Internet or active parts: a remote template, a DDE field.
+    const remote = new PizZip(fixture(para(run("{numero}"))));
+    remote.file(
+      "word/_rels/settings.xml.rels",
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" Target="https://ejemplo.invalid/plantilla.dotm" TargetMode="External"/></Relationships>`,
+    );
+    expect(problem(remote.generate({ type: "uint8array" }))).toEqual(["external", []]);
+    const dde = `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> DDEAUTO calc </w:instrText></w:r>`;
+    expect(problem(fixture(para(dde)))).toEqual(["external", []]);
+    // An ordinary web link is fine.
+    const linked = new PizZip(fixture(para(run("{numero}"))));
+    linked.file(
+      "word/_rels/document.xml.rels",
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://ejemplo.invalid" TargetMode="External"/></Relationships>`,
+    );
+    expect(problem(linked.generate({ type: "uint8array" }))).toBeNull();
     const [code, tags] = problem(fixture(para(run("Número: {numero")))) as [string, string[]];
     expect(code).toBe("syntax");
     expect(tags.join(" ")).toContain("numero");
