@@ -34,7 +34,7 @@ Legend: `[ ]` pending · `[x]` done and verified · `[~]` partial (note the gap)
 - [x] No telemetry, analytics or ads; no network except local Wi-Fi sync and opt-in AI (CSP `connect-src` = IPC only; re-check when sync/AI land)
 - [ ] Backups and sync encrypted (standard libraries, no custom crypto)
 - [x] App lock with PIN or device lock — Argon2id, recovery code, auto-lock; changing or removing it needs the current PIN
-- [x] Export all data (portability) — folder with `data.json` + logo (Ajustes → Privacidad); no Google Drive warning yet, templates/style not included (REVIEW-phase2 M4, L11)
+- [x] Export all data (portability) — folder with `data.json` (settings, look, clients, catalogue, documents, templates), `logo-<hash8>.png` and `plantillas/*.docx` (Ajustes → Privacidad); you choose the folder, with a warning for Google Drive (REVIEW-phase2 M4, L11)
 - [~] Erase a client's personal data; keep tax-required invoice data, with retention warning — «Borrar cliente» keeps the data in a hidden row, deleted drafts keep it, «Duplicar» copies it back, copies remain on disk (REVIEW-phase2 H2, M3)
 - [~] Untrusted imported files (Word templates): macros refused; external links / active content and inflated size not checked yet (REVIEW-phase2 M1, L2)
 - [ ] AI: clear notice + explicit consent before any text leaves the device; API key stored locally only

@@ -60,7 +60,7 @@ Los datos son tuyos y están en tus dispositivos. Ya puedes:
 
 - **Exportar todos tus datos** (portabilidad): en Ajustes → Privacidad, «Exportar todos mis datos»
   crea, en la carpeta que elijas, una carpeta con un archivo `data.json` (tus datos, ajustes,
-  clientes, trabajos habituales y documentos) y tu logotipo. No va cifrado: guárdalo en un sitio
+  clientes, trabajos habituales y documentos), tu logotipo y tus plantillas de Word. No va cifrado: guárdalo en un sitio
   seguro. Si eliges una carpeta de Google Drive, opendocx te avisa antes de que se suba a Google.
 - **Borrar los datos personales de un cliente** (derecho de supresión): en la ficha del cliente,
   «Borrar cliente». Sus datos se borran del todo (también de la base de datos en disco y de las

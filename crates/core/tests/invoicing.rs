@@ -957,10 +957,26 @@ fn export_writes_all_data_as_json() {
     let invoice = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
     let dir = std::env::temp_dir().join(format!("opendocx-export-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    opendocx_core::privacy::export_all(db.conn(), &dir.join("blobs-none"), &dir.join("out"))
-        .unwrap();
+    let blobs = dir.join("blobs");
+    let template = db
+        .write(|tx| {
+            opendocx_core::templates::import_docx(tx, &blobs, "CON", b"PK\x03\x04 inventada", &[])
+        })
+        .unwrap()
+        .template;
+    opendocx_core::privacy::export_all(db.conn(), &blobs, &dir.join("out")).unwrap();
     let data: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("out/data.json")).unwrap()).unwrap();
+    assert_eq!(data["templates"][0]["name"], "CON");
+    assert_eq!(data["style"]["font"], "sans");
+    let file = data["files"][template.source_blob.as_deref().unwrap()]
+        .as_str()
+        .unwrap();
+    assert_eq!(file, "plantillas/CON (plantilla).docx");
+    assert_eq!(
+        std::fs::read(dir.join("out").join(file)).unwrap(),
+        b"PK\x03\x04 inventada"
+    );
     assert_eq!(data["issuer"]["legal_name"], "Pladur Inventado");
     assert_eq!(data["clients"][0]["name"], "Reformas Ejemplo SL");
     assert_eq!(data["documents"][0]["display_number"], number(&invoice));

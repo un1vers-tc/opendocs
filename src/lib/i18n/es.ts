@@ -557,7 +557,7 @@ export const es = {
     lockNow: "Bloquear ahora",
     exportTitle: "Exportar todos mis datos",
     exportHelp:
-      "Crea una carpeta con todo lo que opendocx guarda: tus datos, clientes, trabajos habituales, impuestos, facturas, presupuestos y albaranes (en un archivo data.json) y tu logotipo. Tú eliges dónde se guarda.",
+      "Crea una carpeta con todo lo que opendocx guarda: tus datos, clientes, trabajos habituales, impuestos, facturas, presupuestos y albaranes (en un archivo data.json), tu logotipo y tus plantillas de Word. Tú eliges dónde se guarda.",
     exportWarning:
       "Los archivos no van cifrados: guárdalos en un sitio seguro y bórralos cuando ya no los necesites.",
     exportButton: "Exportar todos mis datos",

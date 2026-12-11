@@ -6,7 +6,7 @@
 use crate::db::{now_ms, Db, WriteTx};
 use crate::error::{Error, Result};
 use crate::model::DocumentFilter;
-use crate::{audit, blobs, clients, documents, settings};
+use crate::{audit, blobs, clients, documents, settings, templates};
 use rusqlite::{Connection, OptionalExtension};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -138,8 +138,10 @@ fn count_invoices(conn: &Connection, client_id: &str) -> Result<usize> {
 }
 
 /// Writes everything the app holds into `dir` (created): `data.json` with the
-/// issuer, settings, clients, catalogue and documents, and the logo files
-/// under `blobs/`. Nothing is encrypted; the UI warns about it.
+/// issuer, settings, look, clients, catalogue, documents and templates; the
+/// logos as `logo-<hash8>.png` and the Word templates under `plantillas/`
+/// (`data.json` → `files` says which file holds each hash). Nothing is
+/// encrypted; the UI warns about it.
 pub fn export_all(conn: &Connection, blobs_dir: &Path, dir: &Path) -> Result<PathBuf> {
     let issuer = settings::issuer(conn)?;
     let ids: Vec<String> = conn
@@ -158,33 +160,71 @@ pub fn export_all(conn: &Connection, blobs_dir: &Path, dir: &Path) -> Result<Pat
         .iter()
         .map(|summary| documents::get(conn, &summary.id))
         .collect::<Result<Vec<_>>>()?;
+    let template_rows = templates::list(conn)?;
+    std::fs::create_dir_all(dir)?;
+
+    // Files first, so data.json can say where each one went.
+    let mut files = std::collections::BTreeMap::<String, String>::new();
+    let logos: std::collections::BTreeSet<String> = issuer
+        .iter()
+        .chain(docs.iter().filter_map(|d| d.issuer.as_ref()))
+        .filter_map(|i| i.logo_blob.clone())
+        .collect();
+    for hash in logos {
+        let name = format!("logo-{}.png", &hash[..hash.len().min(8)]);
+        if copy_blob(blobs_dir, &hash, &dir.join(&name))? {
+            files.insert(hash, name);
+        }
+    }
+    for template in &template_rows {
+        let Some(hash) = template
+            .tagged_blob
+            .as_ref()
+            .or(template.source_blob.as_ref())
+        else {
+            continue;
+        };
+        let folder = dir.join("plantillas");
+        std::fs::create_dir_all(&folder)?;
+        let docx = templates::dotx_file_name(Some(template)).replace(".dotx", ".docx");
+        let Some(path) = templates::free_file_name(&folder, &docx) else {
+            continue;
+        };
+        if copy_blob(blobs_dir, hash, &path)? {
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+            files.insert(
+                hash.clone(),
+                format!("plantillas/{}", name.unwrap_or_default()),
+            );
+        }
+    }
+
     let data = serde_json::json!({
         "format": "opendocx-export-1",
         "exported_at": chrono::Utc::now().to_rfc3339(),
         "issuer": issuer,
         "tax": settings::tax(conn)?,
         "invoice": settings::invoice(conn)?,
+        "style": settings::style(conn)?,
         "clients": client_rows,
         "catalogue": clients::list_catalogue(conn)?,
         "documents": docs,
+        "templates": template_rows,
+        "files": files,
     });
-    std::fs::create_dir_all(dir)?;
     std::fs::write(dir.join("data.json"), serde_json::to_vec_pretty(&data)?)?;
-    let hashes: std::collections::BTreeSet<String> = issuer
-        .iter()
-        .chain(docs.iter().filter_map(|d| d.issuer.as_ref()))
-        .filter_map(|i| i.logo_blob.clone())
-        .collect();
-    for hash in hashes {
-        match blobs::read(blobs_dir, &hash) {
-            Ok(bytes) => {
-                std::fs::create_dir_all(dir.join("blobs"))?;
-                std::fs::write(dir.join("blobs").join(&hash), bytes)?;
-            }
-            // A logo file missing on disk must not block the export of the data.
-            Err(Error::NotFound(_)) => {}
-            Err(other) => return Err(other),
-        }
-    }
     Ok(dir.to_path_buf())
+}
+
+/// Copies a stored file; `false` if it is missing on disk (that must not
+/// block the export of the data).
+fn copy_blob(blobs_dir: &Path, hash: &str, to: &Path) -> Result<bool> {
+    match blobs::read(blobs_dir, hash) {
+        Ok(bytes) => {
+            std::fs::write(to, bytes)?;
+            Ok(true)
+        }
+        Err(Error::NotFound(_)) => Ok(false),
+        Err(other) => Err(other),
+    }
 }
