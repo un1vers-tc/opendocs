@@ -24,6 +24,8 @@
 *.keystore
 *.jks
 keystore.properties
+# apksigner v4 signature files
+*.idsig
 # real templates / logos of the contractor (tests use invented fixtures only)
 /plantillas-privadas/
 /logos-privados/

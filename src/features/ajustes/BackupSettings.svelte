@@ -109,8 +109,8 @@
   const choose = () =>
     work(async () => {
       const name = await chooseBackupFile();
-      if (!name) return;
-      fileName = name;
+      if (name === null) return;
+      fileName = name; // empty: the phone did not say the file name
       info = null;
       importPassword = "";
       importError = undefined;
@@ -222,8 +222,8 @@
   <h4>{t.importTitle}</h4>
   <p>{t.importHelp}</p>
   <Button {busy} onclick={choose}>{t.choose}</Button>
-  {#if fileName}
-    <p class="path">{fill(t.chosen, { nombre: fileName })}</p>
+  {#if fileName !== null}
+    <p class="path">{fileName ? fill(t.chosen, { nombre: fileName }) : t.chosenNoName}</p>
     <form onsubmit={check} novalidate>
       <Field
         label={t.password}

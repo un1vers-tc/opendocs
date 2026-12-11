@@ -516,6 +516,22 @@ export const es = {
     deviceNameDefault: "Móvil",
     pairPhoneButton: "Vincular",
     pairedPhone: "Vinculado con «{nombre}».",
+    scan: {
+      start: "Escanear el código QR",
+      help: "O usa la cámara: apunta al código QR que muestra el ordenador.",
+      opening: "Abriendo la cámara…",
+      aim: "Apunta la cámara al código QR de la pantalla del ordenador.",
+      stop: "Dejar de escanear",
+      read: "Código leído. Pulsa «Vincular» para terminar.",
+      notOpendocx:
+        "Ese código QR no es de opendocx. Escanea el que aparece en el ordenador al pulsar «Vincular móvil».",
+      problems: {
+        permission:
+          "opendocx no tiene permiso para usar la cámara. Dáselo en los ajustes del móvil o pega aquí el texto.",
+        no_camera: "No se ha encontrado ninguna cámara. Pega aquí el texto que muestra el ordenador.",
+        failed: "No se ha podido abrir la cámara. Pega aquí el texto que muestra el ordenador.",
+      } as Record<string, string>,
+    },
     alertsTitle: "Avisos de sincronización",
     alertsHelp: "Léelos: hasta entonces no se puede emitir otra factura.",
     alertFrom: "De {nombre}, {fecha}:",
@@ -689,6 +705,7 @@ export const es = {
       importHelp: "Elige un archivo de copia de opendocx y escribe su contraseña.",
       choose: "Elegir copia",
       chosen: "Copia elegida: {nombre}",
+      chosenNoName: "Copia elegida.",
       check: "Comprobar",
       summary: "Copia del {fecha} con {n} facturas emitidas.",
       lastInvoice: "Última factura: {numero} del {fecha}.",

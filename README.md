@@ -91,22 +91,62 @@ El instalador queda en `target/release/bundle/nsis/`. No está firmado: Windows 
 
 ### Android
 
-1. Instala JDK 17, el SDK de Android (plataforma 34 y *build-tools*) y el NDK.
+1. Instala JDK 17 o posterior, el SDK de Android (con *build-tools*) y el NDK.
 2. Define `ANDROID_HOME` y `NDK_HOME`.
 
 ```bash
-rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+rustup target add aarch64-linux-android
 ```
+
+El proyecto Android ya está en `src-tauri/gen/android` (no hace falta `tauri android init`;
+detalles en [`docs/ANDROID.md`](docs/ANDROID.md)).
 
 ```bash
-pnpm tauri android init
+pnpm tauri android build --apk --target aarch64
 ```
 
-```bash
-pnpm tauri android build --apk
-```
+El APK sin firmar queda en `src-tauri/gen/android/app/build/outputs/apk/universal/release/`.
 
-Firma el APK con tu propio almacén de claves (nunca lo subas al repositorio).
+#### Firmar el APK (siempre con la misma clave)
+
+Android solo instala una versión nueva encima de la anterior, sin perder los datos, si las dos
+están firmadas con **la misma clave**. Si pierdes la clave no podrás actualizar: tendrías que
+desinstalar (se borran los datos del móvil) y volver a instalar.
+
+1. Crea la clave **una sola vez**, fuera de la carpeta del proyecto:
+
+   ```bash
+   mkdir -p ~/claves-opendocx
+   keytool -genkeypair -v -keystore ~/claves-opendocx/opendocx-release.jks -alias opendocx -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+2. Guarda una copia del archivo `.jks` y de su contraseña en dos sitios seguros (por ejemplo, un
+   pendrive en casa y un gestor de contraseñas). Nunca lo subas al repositorio.
+3. Crea `keystore.properties` en la raíz del proyecto (Git lo ignora). Si no escribes la
+   contraseña, el script te la pide:
+
+   ```
+   storeFile=~/claves-opendocx/opendocx-release.jks
+   keyAlias=opendocx
+   ```
+
+4. Firma con `scripts/sign-apk.sh`. La primera vez muestra una línea `certSha256=…`: añádela a
+   `keystore.properties` y el script rechazará cualquier otra clave por error.
+5. El APK firmado queda en `target/apk/opendocx_<versión>.apk`. Ábrelo en el móvil para
+   instalarlo o usa `adb install -r`.
+
+**Versión:** en cada versión nueva sube `version` en `src-tauri/tauri.conf.json`, `package.json` y
+`Cargo.toml` (las tres iguales, formato X.Y.Z). Android usa
+`versionCode = X × 1 000 000 + Y × 1 000 + Z`, que siempre crece si Y y Z son menores que 1000.
+`node scripts/android-version.mjs` lo comprueba.
+
+**GitHub Actions (opcional):** crea los secretos `ANDROID_KEYSTORE_BASE64` (lo que muestra
+`base64 -w0 ~/claves-opendocx/opendocx-release.jks`), `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`, y la variable `ANDROID_CERT_SHA256` con el valor de
+`certSha256`. El flujo «Android» firma el APK con esa misma clave y lo deja para descargar.
+
+Una versión de prueba (`pnpm tauri android dev`) lleva otra clave: desinstálala antes de instalar
+la versión firmada.
 
 ## Pruebas
 

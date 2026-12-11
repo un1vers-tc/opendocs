@@ -188,6 +188,33 @@ describe("vincular", () => {
     );
   });
 
+  it("offers the camera only where there is one, and falls back to pasting when it is refused", async () => {
+    backend({ devices: [] });
+    const { unmount } = render(SyncSettings, { phone: true, camera: false });
+    await fireEvent.click(await screen.findByRole("button", { name: t.pairPhone }));
+    expect(within(await screen.findByRole("dialog")).queryByRole("button", { name: t.scan.start })).toBeNull();
+    unmount();
+
+    const calls = backend({ devices: [] });
+    const getUserMedia = () => Promise.reject(new DOMException("Permiso denegado (prueba)", "NotAllowedError"));
+    Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia }, configurable: true });
+    try {
+      render(SyncSettings, { phone: true, camera: true });
+      await fireEvent.click(await screen.findByRole("button", { name: t.pairPhone }));
+      const dialog = await screen.findByRole("dialog");
+      await fireEvent.click(within(dialog).getByRole("button", { name: t.scan.start }));
+      expect(await within(dialog).findByText(t.scan.problems.permission!)).toBeTruthy();
+      expect(within(dialog).getByRole("button", { name: t.scan.start })).toBeTruthy();
+      await fireEvent.input(within(dialog).getByLabelText(new RegExp(`^${t.codeField}`)), {
+        target: { value: "opendocx://pair?v=1&t=inventado" },
+      });
+      await fireEvent.click(within(dialog).getByRole("button", { name: t.pairPhoneButton }));
+      await waitFor(() => expect(calls.map(([c]) => c)).toContain("sync_pair_with_code"));
+    } finally {
+      delete (navigator as { mediaDevices?: unknown }).mediaDevices;
+    }
+  });
+
   it("on the computer, shows the QR and the code, then asks before linking", async () => {
     const calls = backend({
       pairing: [
