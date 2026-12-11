@@ -808,10 +808,22 @@ fn erasing_a_client_keeps_issued_invoices_and_clears_the_rest() {
     db.write(|tx| documents::delete(tx, &deleted_draft.id))
         .unwrap();
 
+    // A pending rectificativa of the issued invoice.
+    let corrective = db
+        .write(|tx| documents::rectify(tx, &invoice.id, "Precio mal puesto"))
+        .unwrap();
+
     let report = db
         .write(|tx| opendocx_core::privacy::erase_client(tx, &client))
         .unwrap();
     assert_eq!((report.documents_cleared, report.invoices_kept), (3, 1));
+    // The rectificativa keeps the client data and can still be issued.
+    let kept = documents::get(db.conn(), &corrective.id).unwrap();
+    assert_eq!(kept.client, corrective.client);
+    let issued_corrective = db
+        .write(|tx| documents::issue(tx, &corrective.id, TODAY))
+        .unwrap();
+    assert_eq!(issued_corrective.client, corrective.client);
     let leftover: Option<String> = db
         .conn()
         .query_row(
@@ -831,8 +843,16 @@ fn erasing_a_client_keeps_issued_invoices_and_clears_the_rest() {
     let saved = db.write(|tx| clients::save_client(tx, Some(&client), &row.data));
     assert!(matches!(saved, Err(Error::Rule("client_erased"))));
 
-    // The issued invoice is untouched, snapshot included.
-    assert_eq!(documents::get(db.conn(), &invoice.id).unwrap(), invoice);
+    // The issued invoice is untouched, snapshot included (now it is rectified).
+    let stored = documents::get(db.conn(), &invoice.id).unwrap();
+    assert_eq!(stored.rectified_by.as_deref(), Some("R-2026-001"));
+    assert_eq!(
+        Document {
+            rectified_by: None,
+            ..stored
+        },
+        invoice
+    );
     // Quote and draft lose the client's data.
     for id in [&quote.id, &draft_doc.id] {
         let doc = documents::get(db.conn(), id).unwrap();
@@ -854,11 +874,12 @@ fn erasing_a_client_keeps_issued_invoices_and_clears_the_rest() {
         .unwrap();
     assert!(copy.client.is_none() && copy.client_id.is_none());
 
-    // Erasing again does nothing; an unknown client is an error.
+    // Erasing again does nothing (2 invoices kept: the original and its rectificativa);
+    // an unknown client is an error.
     let again = db
         .write(|tx| opendocx_core::privacy::erase_client(tx, &client))
         .unwrap();
-    assert_eq!((again.documents_cleared, again.invoices_kept), (0, 1));
+    assert_eq!((again.documents_cleared, again.invoices_kept), (0, 2));
     let unknown = db.write(|tx| opendocx_core::privacy::erase_client(tx, "nope"));
     assert!(matches!(unknown, Err(Error::NotFound(_))));
 }

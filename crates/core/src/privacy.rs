@@ -60,10 +60,13 @@ pub fn erase_client(tx: &WriteTx<'_>, id: &str) -> Result<ErasureReport> {
         "UPDATE clients SET hlc = ?2, local_seq = ?3 WHERE id = ?1",
         rusqlite::params![id, stamp.hlc, stamp.seq],
     )?;
-    // Every document that may still change loses the client's data and link.
+    // Every document that may still change loses the client's data and link,
+    // except a pending rectificativa: it copies the original invoice (kept for
+    // the tax rules), and the law may still oblige to issue it (RD 1619/2012 art. 15).
     let ids: Vec<String> = {
         let mut statement = tx.prepare(&format!(
-            "SELECT id FROM documents WHERE client_id = ?1 AND NOT ({FISCAL_ISSUED})"
+            "SELECT id FROM documents WHERE client_id = ?1 AND NOT ({FISCAL_ISSUED})
+             AND NOT (kind = 'rectificativa' AND status = 'borrador' AND deleted = 0)"
         ))?;
         let rows = statement.query_map([id], |row| row.get(0))?;
         rows.collect::<rusqlite::Result<_>>()?

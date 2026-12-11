@@ -65,8 +65,8 @@ Los datos son tuyos y están en tus dispositivos. Ya puedes:
 - **Borrar los datos personales de un cliente** (derecho de supresión): en la ficha del cliente,
   «Borrar cliente». Sus datos se borran del todo (también de la base de datos en disco y de las
   copias automáticas que opendocx hace antes de actualizarse), y también en borradores,
-  presupuestos y albaranes. Las facturas ya emitidas
-  se conservan, porque la ley obliga a guardarlas durante un plazo: lo habitual son 4 años a
+  presupuestos y albaranes. Las facturas ya emitidas, y las rectificativas a medio hacer
+  (que copian la factura que corrigen), se conservan, porque la ley obliga a guardarlas durante un plazo: lo habitual son 4 años a
   efectos fiscales (Ley General Tributaria, art. 66) y 6 años si te aplica el Código de Comercio
   (art. 30). Confírmalo con tu gestor. Las copias de seguridad antiguas y los PDF ya exportados
   siguen teniendo los datos.

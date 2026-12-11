@@ -245,7 +245,7 @@ export const es = {
       confirmYes: "Sí, borrar",
       confirmNo: "No, conservar",
       eraseWarning:
-        "Se borrarán el nombre, el NIF, la dirección, el teléfono, el correo y las notas de este cliente, y también sus datos en borradores, presupuestos y albaranes. No se puede deshacer. Las facturas que ya emitiste conservan los datos del cliente, porque la ley obliga a guardarlas: lo habitual son 4 años a efectos fiscales y 6 años según el Código de Comercio. Confírmalo con tu gestor. Las copias de seguridad antiguas y los PDF que ya exportaste siguen teniendo estos datos. Si escribiste sus datos en las notas o en las líneas de algún documento, bórralos tú.",
+        "Se borrarán el nombre, el NIF, la dirección, el teléfono, el correo y las notas de este cliente, y también sus datos en borradores, presupuestos y albaranes. No se puede deshacer. Las facturas que ya emitiste, y las rectificativas que tengas a medias, conservan los datos del cliente, porque la ley obliga a guardarlas: lo habitual son 4 años a efectos fiscales y 6 años según el Código de Comercio. Confírmalo con tu gestor. Las copias de seguridad antiguas y los PDF que ya exportaste siguen teniendo estos datos. Si escribiste sus datos en las notas o en las líneas de algún documento, bórralos tú.",
       eraseYes: "Sí, borrar sus datos",
       erased: "Datos del cliente borrados.",
       erasedKept: "Datos del cliente borrados. Se conservan {n} facturas emitidas con sus datos, como exige la ley.",
