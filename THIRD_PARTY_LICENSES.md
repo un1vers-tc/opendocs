@@ -131,11 +131,14 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | xmlchars | 2.2.0 | MIT |
 | zimmerframe | 1.1.5 | MIT |
 
-## Cargo crates (665)
+## Cargo crates (743)
 
 | Package | Version | Licence |
 |---|---|---|
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
+| aead | 0.6.1 | MIT OR Apache-2.0 |
+| age | 0.13.0 | MIT OR Apache-2.0 |
+| age-core | 0.13.0 | MIT OR Apache-2.0 |
 | aho-corasick | 1.1.5 | Unlicense OR MIT |
 | alloc-no-stdlib | 3.0.0 | BSD-3-Clause |
 | alloc-stdlib | 0.3.0 | BSD-3-Clause |
@@ -143,6 +146,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | anyhow | 1.0.105 | MIT OR Apache-2.0 |
 | approx | 0.5.1 | Apache-2.0 |
 | ar_archive_writer | 0.5.5 | Apache-2.0 WITH LLVM-exception |
+| arc-swap | 1.9.5 | MIT OR Apache-2.0 |
 | argon2 | 0.6.0 | MIT OR Apache-2.0 |
 | arrayref | 0.3.9 | BSD-2-Clause |
 | arrayvec | 0.7.9 | MIT OR Apache-2.0 |
@@ -161,10 +165,13 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT |
 | autocfg | 1.5.1 | Apache-2.0 OR MIT |
 | az | 1.3.0 | MIT/Apache-2.0 |
+| base16ct | 1.0.0 | Apache-2.0 OR MIT |
 | base64 | 0.21.7 | MIT OR Apache-2.0 |
 | base64 | 0.22.1 | MIT OR Apache-2.0 |
 | base64 | 0.23.1 | MIT OR Apache-2.0 |
 | base64ct | 1.8.3 | Apache-2.0 OR MIT |
+| basic-toml | 0.1.10 | MIT OR Apache-2.0 |
+| bech32 | 0.12.0 | MIT |
 | biblatex | 0.12.0 | MIT OR Apache-2.0 |
 | bincode | 1.3.3 | MIT |
 | bit-set | 0.11.1 | Apache-2.0 OR MIT |
@@ -198,12 +205,15 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | cfg_aliases | 0.2.2 | MIT |
 | cfg-expr | 0.20.11 | MIT OR Apache-2.0 |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
+| chacha20 | 0.10.2 | MIT OR Apache-2.0 |
+| chacha20poly1305 | 0.11.0 | Apache-2.0 OR MIT |
 | chinese-number | 0.7.8 | MIT |
 | chinese-variant | 1.1.6 | MIT |
 | chrono | 0.4.45 | MIT OR Apache-2.0 |
 | ciborium | 0.2.2 | Apache-2.0 |
 | ciborium-io | 0.2.2 | Apache-2.0 |
 | ciborium-ll | 0.2.2 | Apache-2.0 |
+| cipher | 0.5.2 | MIT OR Apache-2.0 |
 | citationberg | 0.7.0 | MIT OR Apache-2.0 |
 | cmov | 0.5.4 | Apache-2.0 OR MIT |
 | cobs | 0.3.0 | MIT OR Apache-2.0 |
@@ -217,11 +227,13 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | const-oid | 0.10.3 | Apache-2.0 OR MIT |
 | constant_time_eq | 0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
 | cookie | 0.18.3 | MIT OR Apache-2.0 |
+| cookie-factory | 0.3.3 | MIT |
 | core_maths | 0.1.1 | MIT |
 | core-foundation | 0.10.1 | MIT OR Apache-2.0 |
 | core-foundation-sys | 0.8.7 | MIT OR Apache-2.0 |
 | core-graphics | 0.25.0 | MIT OR Apache-2.0 |
 | core-graphics-types | 0.2.0 | MIT OR Apache-2.0 |
+| cpubits | 0.1.1 | MIT OR Apache-2.0 |
 | cpufeatures | 0.3.2 | MIT OR Apache-2.0 |
 | crc32fast | 1.5.6 | MIT OR Apache-2.0 |
 | crossbeam-channel | 0.5.17 | MIT OR Apache-2.0 |
@@ -229,6 +241,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | crossbeam-epoch | 0.9.21 | MIT OR Apache-2.0 |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 |
 | crunchy | 0.2.4 | MIT |
+| crypto-bigint | 0.7.12 | Apache-2.0 OR MIT |
 | crypto-common | 0.2.2 | MIT OR Apache-2.0 |
 | cssparser | 0.38.0 | MPL-2.0 |
 | cssparser-macros | 0.7.1 | MPL-2.0 |
@@ -236,11 +249,14 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | csv-core | 0.1.13 | Unlicense/MIT |
 | ctor | 1.0.14 | Apache-2.0 OR MIT |
 | ctutils | 0.4.9 | Apache-2.0 OR MIT |
+| curve25519-dalek | 5.1.0 | BSD-3-Clause |
+| curve25519-dalek-derive | 0.1.1 | MIT/Apache-2.0 |
 | darling | 0.24.1 | MIT |
 | darling_core | 0.24.1 | MIT |
 | darling_macro | 0.24.1 | MIT |
 | data-url | 0.3.2 | MIT OR Apache-2.0 |
 | dbus | 0.9.12 | Apache-2.0/MIT |
+| der | 0.8.3 | Apache-2.0 OR MIT |
 | deranged | 0.5.9 | MIT OR Apache-2.0 |
 | derive_more | 2.1.1 | MIT |
 | derive_more-impl | 2.1.1 | MIT |
@@ -259,6 +275,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | dyn-clone | 1.0.20 | MIT OR Apache-2.0 |
 | ecow | 0.2.6 | MIT OR Apache-2.0 |
 | either | 1.19.0 | MIT OR Apache-2.0 |
+| elliptic-curve | 0.14.3 | Apache-2.0 OR MIT |
 | embed_plist | 1.2.2 | MIT OR Apache-2.0 |
 | embed-resource | 3.0.12 | MIT |
 | endi | 1.1.1 | MIT |
@@ -279,10 +296,17 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 |
 | fearless_simd | 0.4.1 | Apache-2.0 OR MIT |
 | fearless_simd | 1.3.0 | Apache-2.0 OR MIT |
+| ff | 0.14.0 | MIT/Apache-2.0 |
+| fiat-crypto | 0.3.0 | MIT OR Apache-2.0 OR BSD-1-Clause |
 | field-offset | 0.3.6 | MIT OR Apache-2.0 |
+| find-crate | 0.6.3 | Apache-2.0 OR MIT |
 | find-msvc-tools | 0.1.17 | MIT OR Apache-2.0 |
 | flate2 | 1.1.11 | MIT OR Apache-2.0 |
 | float-cmp | 0.9.0 | MIT |
+| fluent | 0.17.0 | Apache-2.0 OR MIT |
+| fluent-bundle | 0.16.0 | Apache-2.0 OR MIT |
+| fluent-langneg | 0.13.1 | Apache-2.0 OR MIT |
+| fluent-syntax | 0.12.0 | Apache-2.0 OR MIT |
 | fnv | 1.0.7 | Apache-2.0 / MIT |
 | foldhash | 0.2.0 | Zlib |
 | font-types | 0.11.3 | MIT OR Apache-2.0 |
@@ -292,6 +316,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | foreign-types-macros | 0.2.4 | MIT/Apache-2.0 |
 | foreign-types-shared | 0.3.1 | MIT/Apache-2.0 |
 | form_urlencoded | 1.2.3 | MIT OR Apache-2.0 |
+| futures | 0.3.34 | MIT OR Apache-2.0 |
 | futures-channel | 0.3.34 | MIT OR Apache-2.0 |
 | futures-core | 0.3.34 | MIT OR Apache-2.0 |
 | futures-executor | 0.3.34 | MIT OR Apache-2.0 |
@@ -320,6 +345,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | glifo | 0.1.1 | Apache-2.0 OR MIT |
 | glob | 0.3.4 | MIT OR Apache-2.0 |
 | gobject-sys | 0.22.9 | MIT |
+| group | 0.14.0 | MIT/Apache-2.0 |
 | gtk | 0.19.0 | MIT |
 | gtk-sys | 0.19.0 | MIT |
 | gtk3-macros | 0.19.0 | MIT |
@@ -343,6 +369,9 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | heck | 0.5.0 | MIT OR Apache-2.0 |
 | hermit-abi | 0.5.3 | MIT OR Apache-2.0 |
 | hex | 0.4.3 | MIT OR Apache-2.0 |
+| hkdf | 0.13.0 | MIT OR Apache-2.0 |
+| hmac | 0.13.0 | MIT OR Apache-2.0 |
+| hpke | 0.15.2 | MIT/Apache-2.0 |
 | html5ever | 0.40.1 | MIT OR Apache-2.0 |
 | http | 1.6.0 | MIT OR Apache-2.0 |
 | http-body | 1.1.0 | MIT |
@@ -352,6 +381,10 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | hyper | 1.13.1 | MIT |
 | hyper-util | 0.1.22 | MIT |
 | hypher | 0.1.8 | MIT OR Apache-2.0 |
+| i18n-config | 0.4.8 | MIT |
+| i18n-embed | 0.16.0 | MIT |
+| i18n-embed-fl | 0.10.1 | MIT |
+| i18n-embed-impl | 0.8.4 | MIT |
 | iana-time-zone | 0.1.65 | MIT OR Apache-2.0 |
 | iana-time-zone-haiku | 0.1.2 | MIT OR Apache-2.0 |
 | ico | 0.6.0 | MIT |
@@ -381,6 +414,10 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | indexmap | 2.14.2 | Apache-2.0 OR MIT |
 | infer | 0.19.0 | MIT |
 | infer | 0.22.0 | MIT |
+| inout | 0.2.6 | MIT OR Apache-2.0 |
+| intl_pluralrules | 7.0.2 | Apache-2.0/MIT |
+| intl-memoizer | 0.5.3 | Apache-2.0 OR MIT |
+| io_tee | 0.1.1 | MIT OR Apache-2.0 |
 | ipnet | 2.12.3 | MIT OR Apache-2.0 |
 | is-docker | 0.2.0 | MIT |
 | is-wsl | 0.4.0 | MIT |
@@ -405,6 +442,8 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | json-patch | 5.0.0 | MIT/Apache-2.0 |
 | jsonptr | 0.8.2 | MIT OR Apache-2.0 |
 | kamadak-exif | 0.6.2 | BSD-2-Clause |
+| keccak | 0.2.3 | Apache-2.0 OR MIT |
+| kem | 0.3.0 | Apache-2.0 OR MIT |
 | keyboard-types | 0.8.3 | MIT OR Apache-2.0 |
 | krilla | 0.8.2 | MIT OR Apache-2.0 |
 | krilla-svg | 0.8.1 | MIT OR Apache-2.0 |
@@ -430,9 +469,12 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | memmap2 | 0.9.12 | MIT OR Apache-2.0 |
 | memoffset | 0.9.1 | MIT |
 | mime | 0.3.18 | MIT OR Apache-2.0 |
+| mime_guess | 2.0.5 | MIT |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | mio | 1.2.5 | MIT |
+| ml-kem | 0.3.7 | Apache-2.0 OR MIT |
+| module-lattice | 0.2.6 | Apache-2.0 OR MIT |
 | moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 |
 | muda | 0.22.2 | Apache-2.0 OR MIT |
 | mutate_once | 0.1.2 | BSD-2-Clause |
@@ -441,6 +483,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | ndk-sys | 0.6.0+11769913 | MIT OR Apache-2.0 |
 | new_debug_unreachable | 1.0.6 | MIT |
 | nix | 0.32.0 | MIT |
+| nom | 8.0.0 | MIT |
 | num_enum | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 |
 | num_enum_derive | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 |
 | num-bigint | 0.4.8 | MIT OR Apache-2.0 |
@@ -470,6 +513,9 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | open | 5.4.5 | MIT |
 | option-ext | 0.2.0 | MPL-2.0 |
 | ordered-stream | 0.2.0 | MIT OR Apache-2.0 |
+| p256 | 0.14.0 | Apache-2.0 OR MIT |
+| p384 | 0.14.0 | Apache-2.0 OR MIT |
+| p521 | 0.14.1 | Apache-2.0 OR MIT |
 | palette | 0.7.7 | MIT OR Apache-2.0 |
 | palette_derive | 0.7.7 | MIT OR Apache-2.0 |
 | palette_math | 0.7.7 | MIT OR Apache-2.0 |
@@ -480,6 +526,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 |
 | password-hash | 0.6.1 | MIT OR Apache-2.0 |
 | paste | 1.0.15 | MIT OR Apache-2.0 |
+| pbkdf2 | 0.13.0 | MIT OR Apache-2.0 |
 | pdf-writer | 0.15.0 | MIT OR Apache-2.0 |
 | peniko | 0.6.1 | Apache-2.0 OR MIT |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
@@ -495,12 +542,16 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | phf_shared | 0.14.0 | MIT |
 | pic-scale | 0.7.16 | BSD-3-Clause OR Apache-2.0 |
 | pico-args | 0.5.0 | MIT |
+| pin-project | 1.2.0 | Apache-2.0 OR MIT |
+| pin-project-internal | 1.2.0 | Apache-2.0 OR MIT |
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
 | piper | 0.2.5 | MIT OR Apache-2.0 |
+| pkcs8 | 0.11.0 | Apache-2.0 OR MIT |
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 |
 | plist | 1.10.5 | MIT |
 | png | 0.18.1 | MIT OR Apache-2.0 |
 | polling | 3.12.0 | Apache-2.0 OR MIT |
+| poly1305 | 0.9.1 | Apache-2.0 OR MIT |
 | polycool | 0.4.0 | MIT OR Apache-2.0 |
 | portable-atomic | 1.15.0 | Apache-2.0 OR MIT |
 | portable-atomic-util | 0.2.8 | Apache-2.0 OR MIT |
@@ -509,7 +560,11 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | powerfmt | 0.2.1 | MIT OR Apache-2.0 |
 | ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 |
 | precomputed-hash | 0.1.1 | MIT |
+| primefield | 0.14.0 | Apache-2.0 OR MIT |
+| primeorder | 0.14.0 | Apache-2.0 OR MIT |
 | proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 |
+| proc-macro-error-attr3 | 3.1.1 | MIT OR Apache-2.0 |
+| proc-macro-error3 | 3.1.1 | MIT OR Apache-2.0 |
 | proc-macro-hack | 0.5.20+deprecated | MIT OR Apache-2.0 |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 |
 | psm | 0.1.32 | MIT OR Apache-2.0 |
@@ -521,8 +576,10 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | quote | 1.0.47 | MIT OR Apache-2.0 |
 | r-efi | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
 | r-efi | 7.2.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
+| rand | 0.10.5 | MIT OR Apache-2.0 |
 | rand | 0.8.8 | MIT OR Apache-2.0 |
 | rand_chacha | 0.3.1 | MIT OR Apache-2.0 |
+| rand_core | 0.10.1 | MIT OR Apache-2.0 |
 | rand_core | 0.6.4 | MIT OR Apache-2.0 |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib |
 | rayon | 1.12.0 | MIT OR Apache-2.0 |
@@ -545,19 +602,27 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | rusqlite | 0.43.0 | MIT |
 | rust_decimal | 1.43.0 | MIT |
 | rust_xlsxwriter | 0.105.0 | MIT OR Apache-2.0 |
+| rust-embed | 8.14.0 | MIT |
+| rust-embed-impl | 8.14.0 | MIT |
+| rust-embed-utils | 8.14.0 | MIT |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 |
 | rustc-hash | 2.1.4 | Apache-2.0 OR MIT |
 | rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 |
 | rustybuzz | 0.20.1 | MIT |
 | ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 |
+| salsa20 | 0.11.0 | MIT OR Apache-2.0 |
 | same-file | 1.0.6 | Unlicense/MIT |
 | schemars | 0.8.22 | MIT |
 | schemars | 0.9.0 | MIT |
 | schemars | 1.2.3 | MIT |
 | schemars_derive | 0.8.22 | MIT |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 |
+| scrypt | 0.12.0 | MIT OR Apache-2.0 |
+| sec1 | 0.8.1 | Apache-2.0 OR MIT |
+| secrecy | 0.10.3 | Apache-2.0 OR MIT |
 | selectors | 0.41.0 | MPL-2.0 |
+| self_cell | 1.3.0 | Apache-2.0 OR GPL-2.0-only |
 | semver | 1.0.28 | MIT OR Apache-2.0 |
 | serde | 1.0.230 | MIT OR Apache-2.0 |
 | serde_core | 1.0.230 | MIT OR Apache-2.0 |
@@ -576,6 +641,8 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | serialize-to-javascript-impl | 0.1.2 | MIT OR Apache-2.0 |
 | servo_arc | 0.5.0 | MIT OR Apache-2.0 |
 | sha2 | 0.11.3 | MIT OR Apache-2.0 |
+| sha3 | 0.12.0 | MIT OR Apache-2.0 |
+| shake | 0.1.0 | MIT OR Apache-2.0 |
 | shlex | 2.0.1 | MIT OR Apache-2.0 |
 | signal-hook-registry | 1.4.9 | MIT OR Apache-2.0 |
 | simd-adler32 | 0.3.10 | MIT |
@@ -590,6 +657,8 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | soup3 | 0.9.0 | MIT |
 | soup3-sys | 0.9.0 | MIT |
 | spin | 0.9.9 | MIT |
+| spki | 0.8.1 | Apache-2.0 OR MIT |
+| sponge-cursor | 0.1.0 | MIT OR Apache-2.0 |
 | sqlite-wasm-rs | 0.6.3 | MIT |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
 | stacker | 0.1.25 | MIT OR Apache-2.0 |
@@ -601,6 +670,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | strum | 0.27.2 | MIT |
 | strum_macros | 0.27.2 | MIT |
 | subsetter | 0.2.6 | MIT OR Apache-2.0 |
+| subtle | 2.6.1 | BSD-3-Clause |
 | svgtypes | 0.16.2 | Apache-2.0 OR MIT |
 | swift-rs | 1.0.9 | MIT OR Apache-2.0 |
 | syn | 2.0.119 | MIT OR Apache-2.0 |
@@ -641,6 +711,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT |
 | tokio | 1.54.1 | MIT |
 | tokio-util | 0.7.20 | MIT |
+| toml | 0.5.11 | MIT/Apache-2.0 |
 | toml | 0.8.23 | MIT OR Apache-2.0 |
 | toml | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 |
 | toml_datetime | 0.6.11 | MIT OR Apache-2.0 |
@@ -660,7 +731,9 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | tray-icon | 0.27.0 | MIT OR Apache-2.0 |
 | try-lock | 0.2.5 | MIT |
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 |
+| turboshake | 0.7.1 | MIT OR Apache-2.0 |
 | two-face | 0.4.5 | MIT OR Apache-2.0 |
+| type-map | 0.5.1 | MIT/Apache-2.0 |
 | typed-arena | 2.0.2 | MIT |
 | typed-path | 0.13.0 | MIT OR Apache-2.0 |
 | typeid | 1.0.3 | MIT OR Apache-2.0 |
@@ -683,6 +756,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | unic-langid-impl | 0.9.6 | MIT OR Apache-2.0 |
 | unic-langid-macros | 0.9.6 | MIT OR Apache-2.0 |
 | unic-langid-macros-impl | 0.9.6 | MIT OR Apache-2.0 |
+| unicase | 2.10.0 | MIT OR Apache-2.0 |
 | unicode-bidi | 0.3.18 | MIT OR Apache-2.0 |
 | unicode-bidi-mirroring | 0.4.0 | MIT/Apache-2.0 |
 | unicode-ccc | 0.4.0 | MIT/Apache-2.0 |
@@ -693,6 +767,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | unicode-script | 0.5.9 | MIT OR Apache-2.0 |
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 |
 | unicode-vo | 0.1.0 | MIT/Apache-2.0 |
+| universal-hash | 0.6.1 | MIT OR Apache-2.0 |
 | unsafe-libyaml | 0.2.11 | MIT |
 | unscanny | 0.1.0 | MIT OR Apache-2.0 |
 | url | 2.5.9 | MIT OR Apache-2.0 |
@@ -767,12 +842,15 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | winnow | 1.0.5 | MIT |
 | winreg | 0.56.0 | MIT |
 | wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| wnaf | 0.14.1 | Apache-2.0 OR MIT |
 | write-fonts | 0.48.1 | MIT OR Apache-2.0 |
 | write16 | 1.0.0 | Apache-2.0 OR MIT |
 | writeable | 0.6.4 | Unicode-3.0 |
 | wry | 0.58.2 | Apache-2.0 OR MIT |
+| x-wing | 0.1.1 | Apache-2.0 OR MIT |
 | x11 | 2.21.0 | MIT |
 | x11-dl | 2.21.0 | MIT |
+| x25519-dalek | 3.0.0 | BSD-3-Clause |
 | xmlwriter | 0.1.0 | MIT |
 | xmp-writer | 0.3.3 | MIT OR Apache-2.0 |
 | yaml-rust | 0.4.5 | MIT/Apache-2.0 |

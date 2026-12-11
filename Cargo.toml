@@ -30,3 +30,10 @@ opt-level = 3
 
 [profile.dev.package.blake2]
 opt-level = 3
+
+# scrypt (encrypted backup, 2^16) must stay fast enough in debug builds and tests.
+[profile.dev.package.scrypt]
+opt-level = 3
+
+[profile.dev.package.salsa20]
+opt-level = 3

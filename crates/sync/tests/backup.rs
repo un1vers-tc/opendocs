@@ -1,0 +1,359 @@
+//! Encrypted backup: round trip, wrong password, damaged file, scrypt work
+//! factor cap and merge rules. All names, tax ids and amounts are invented.
+
+use opendocx_core::db::Db;
+use opendocx_core::model::{ClientInput, DocKind, Document, DocumentInput, Issuer, IvaMode};
+use opendocx_core::model::{LineInput, PaymentStatus, Unit};
+use opendocx_core::{blobs, clients, documents, numbering, settings};
+use opendocx_sync::backup::{self, BackupError};
+use std::path::PathBuf;
+
+const PASSWORD: &str = "tres palabras inventadas";
+
+/// A folder removed at the end of the test.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("opendocx-backup-test-{}", uuid()));
+        std::fs::create_dir_all(&path).unwrap();
+        Folder(path)
+    }
+
+    fn db(&self) -> PathBuf {
+        self.0.join("opendocx.sqlite3")
+    }
+
+    fn blobs(&self) -> PathBuf {
+        self.0.join("blobs")
+    }
+
+    fn file(&self, name: &str) -> PathBuf {
+        self.0.join(name)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn uuid() -> String {
+    opendocx_core::db::new_id()
+}
+
+/// A new installation with an issuer, a client and `invoices` issued invoices.
+fn installation(folder: &Folder, device: &str, invoices: usize) -> (Db, Vec<Document>) {
+    let mut db = Db::open(&folder.db()).unwrap();
+    let blobs_dir = folder.blobs();
+    let issued = db
+        .write(|tx| {
+            settings::initialize_installation(tx, device)?;
+            let logo = blobs::put_logo(tx, &blobs_dir, b"\x89PNG\r\n\x1a\ninvented logo")?;
+            settings::set_issuer(
+                tx,
+                &Issuer {
+                    legal_name: "Pladur Inventado".into(),
+                    nif: "12345678Z".into(),
+                    address: "Calle Falsa 1".into(),
+                    postal_code: "28001".into(),
+                    city: "Madrid".into(),
+                    logo_blob: Some(logo),
+                    ..Issuer::default()
+                },
+            )?;
+            let client = clients::save_client(
+                tx,
+                None,
+                &ClientInput {
+                    name: "Reformas Ejemplo SL".into(),
+                    nif: "B12345674".into(),
+                    address: "Avenida Imaginaria 2".into(),
+                    postal_code: "28002".into(),
+                    city: "Madrid".into(),
+                    ..ClientInput::default()
+                },
+            )?;
+            let input = input(client.id);
+            (0..invoices)
+                .map(|_| {
+                    let draft = documents::create(tx, DocKind::Factura)?;
+                    documents::save(tx, &draft.id, &input)?;
+                    documents::issue(tx, &draft.id, "2026-03-10")
+                })
+                .collect()
+        })
+        .unwrap();
+    (db, issued)
+}
+
+fn input(client_id: String) -> DocumentInput {
+    DocumentInput {
+        client_id: Some(client_id),
+        issue_date: None,
+        operation_date: None,
+        due_date: None,
+        iva_mode: IvaMode::General,
+        irpf_bp: 1500,
+        lines: vec![LineInput {
+            catalogue_item_id: None,
+            description: "Tabique de pladur".into(),
+            quantity_milli: 12_500,
+            unit: Unit::M2,
+            unit_price_cents: 1550,
+        }],
+        notes: String::new(),
+        rectification_reason: None,
+        ready_to_issue: false,
+    }
+}
+
+/// Finalises a quote (numbered by the device itself, no talonario needed).
+fn quote(db: &mut Db) -> Document {
+    let client = clients::list_clients(db.conn()).unwrap().remove(0).id;
+    db.write(|tx| {
+        let draft = documents::create(tx, DocKind::Presupuesto)?;
+        documents::save(tx, &draft.id, &input(client))?;
+        documents::issue(tx, &draft.id, "2026-03-12")
+    })
+    .unwrap()
+}
+
+fn count(db: &Db, sql: &str) -> i64 {
+    db.conn().query_row(sql, [], |row| row.get(0)).unwrap()
+}
+
+fn export(db: &Db, folder: &Folder) -> PathBuf {
+    let dest = folder.file("copia.opendocx-backup");
+    backup::export(db, &folder.blobs(), PASSWORD, &dest).unwrap();
+    dest
+}
+
+#[test]
+fn restore_gives_back_identical_invoices_under_a_new_identity() {
+    let pc = Folder::new();
+    let (pc_db, invoices) = installation(&pc, "PC de pruebas", 2);
+    pc_db
+        .conn()
+        .execute_batch(
+            "INSERT INTO secrets (name, value) VALUES ('device_key', x'0102');
+             INSERT INTO device_settings (key, value_json) VALUES ('theme', '\"dark\"');",
+        )
+        .unwrap();
+    let file = export(&pc_db, &pc);
+    assert!(
+        settings::get_local::<i64>(pc_db.conn(), backup::LAST_BACKUP_KEY)
+            .unwrap()
+            .is_some()
+    );
+    let bytes = std::fs::read(&file).unwrap();
+    assert!(bytes.starts_with(b"age-encryption.org/v1\n-> scrypt "));
+    assert!(!bytes.windows(14).any(|w| w == b"Pladur Inventa"));
+
+    // Another device with its own installation and one invoice of its own.
+    let phone = Folder::new();
+    let (mut phone_db, _) = installation(&phone, "Móvil de pruebas", 1);
+    let old_phone_id = phone_db.device_id().to_owned();
+    settings::set_local(phone_db.conn(), "pin_hash", &"invented-hash").unwrap();
+
+    let info = backup::inspect(&phone_db, &file, PASSWORD).unwrap();
+    assert_eq!(info.manifest.issued_invoices, 2);
+    assert_eq!(info.invoices_only_here, 1);
+    let last = info.manifest.last_invoice.as_ref().unwrap();
+    assert_eq!(last.display_number, "2026-002");
+
+    let report = backup::restore(&mut phone_db, &phone.blobs(), &file, PASSWORD).unwrap();
+    for invoice in &invoices {
+        assert_eq!(
+            &documents::get(phone_db.conn(), &invoice.id).unwrap(),
+            invoice
+        );
+    }
+    let issued_sql = "SELECT COUNT(*) FROM documents WHERE status = 'emitida'";
+    assert_eq!(count(&phone_db, issued_sql), 2);
+
+    // New identity: neither the PC's nor the phone's old one; no talonario.
+    let new_id = phone_db.device_id().to_owned();
+    assert_eq!(report.device_id, new_id);
+    assert_ne!(new_id, pc_db.device_id());
+    assert_ne!(new_id, old_phone_id);
+    let lease = numbering::lease(phone_db.conn()).unwrap().unwrap();
+    assert_eq!(lease.holder_device, pc_db.device_id());
+
+    // Keys stay on their device; this device keeps its PIN.
+    assert_eq!(count(&phone_db, "SELECT COUNT(*) FROM secrets"), 0);
+    let pin: Option<String> = settings::get_local(phone_db.conn(), "pin_hash").unwrap();
+    assert_eq!(pin.as_deref(), Some("invented-hash"));
+    let theme: Option<String> = settings::get_local(phone_db.conn(), "theme").unwrap();
+    assert_eq!(theme, None);
+    let logo = settings::issuer(phone_db.conn())
+        .unwrap()
+        .unwrap()
+        .logo_blob
+        .unwrap();
+    assert!(blobs::read(&phone.blobs(), &logo).is_ok());
+
+    // The pre-restore snapshot still holds the phone's own invoice.
+    let snapshot = rusqlite::Connection::open(&report.snapshot).unwrap();
+    let kept: i64 = snapshot
+        .query_row(issued_sql, [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(kept, 1);
+    assert!(phone_db.snapshots().unwrap().contains(&report.snapshot));
+
+    // The new identity survives a restart.
+    drop(phone_db);
+    let reopened = Db::open(&phone.db()).unwrap();
+    assert_eq!(reopened.device_id(), new_id);
+    assert_eq!(count(&reopened, issued_sql), 2);
+}
+
+#[test]
+fn wrong_password_and_damaged_files_are_refused() {
+    let pc = Folder::new();
+    let (mut db, _) = installation(&pc, "PC de pruebas", 1);
+    assert!(matches!(
+        backup::export(&db, &pc.blobs(), "corta", &pc.file("x")),
+        Err(BackupError::PasswordTooShort)
+    ));
+    let file = export(&db, &pc);
+    let device = db.device_id().to_owned();
+    let refused = |result: Result<backup::BackupInfo, BackupError>| {
+        matches!(result, Err(BackupError::WrongPasswordOrDamaged))
+    };
+
+    assert!(refused(backup::inspect(
+        &db,
+        &file,
+        "otra contraseña larga"
+    )));
+    assert!(matches!(
+        backup::restore(&mut db, &pc.blobs(), &file, "otra contraseña larga"),
+        Err(BackupError::WrongPasswordOrDamaged)
+    ));
+    assert_eq!(db.device_id(), device, "a refused copy changes nothing");
+
+    let bytes = std::fs::read(&file).unwrap();
+    for cut in [bytes.len() / 2, bytes.len() - 1, 40] {
+        let truncated = pc.file("truncated");
+        std::fs::write(&truncated, &bytes[..cut]).unwrap();
+        assert!(
+            refused(backup::inspect(&db, &truncated, PASSWORD)),
+            "cut {cut}"
+        );
+    }
+    let mut flipped = bytes.clone();
+    let last = flipped.len() - 20;
+    flipped[last] ^= 1;
+    std::fs::write(pc.file("flipped"), &flipped).unwrap();
+    assert!(refused(backup::inspect(&db, &pc.file("flipped"), PASSWORD)));
+    std::fs::write(pc.file("plain"), b"PK\x03\x04 not encrypted").unwrap();
+    assert!(refused(backup::inspect(&db, &pc.file("plain"), PASSWORD)));
+}
+
+#[test]
+fn an_oversized_scrypt_work_factor_is_refused_before_any_work() {
+    let pc = Folder::new();
+    let (db, _) = installation(&pc, "PC de pruebas", 0);
+    let bytes = std::fs::read(export(&db, &pc)).unwrap();
+    // The header line is "-> scrypt <salt> 16": ask for 2^30 (16 GiB) instead.
+    let header_end = bytes.windows(4).position(|w| w == b"\n---").unwrap();
+    let header = std::str::from_utf8(&bytes[..header_end]).unwrap();
+    let line = header.lines().nth(1).unwrap();
+    assert!(line.ends_with(" 16"), "work factor written: {line}");
+    let tampered = [
+        header
+            .replacen(line, &format!("{} 30", &line[..line.len() - 3]), 1)
+            .as_bytes(),
+        &bytes[header_end..],
+    ]
+    .concat();
+    let path = pc.file("greedy.opendocx-backup");
+    std::fs::write(&path, tampered).unwrap();
+
+    let started = std::time::Instant::now();
+    let result = backup::inspect(&db, &path, PASSWORD);
+    assert!(
+        matches!(result, Err(BackupError::WorkFactorTooHigh)),
+        "{result:?}"
+    );
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+}
+
+#[test]
+fn merge_is_refused_across_installations_and_follows_sync_rules_within_one() {
+    let pc = Folder::new();
+    let (mut pc_db, invoices) = installation(&pc, "PC de pruebas", 2);
+    let pc_file = export(&pc_db, &pc);
+
+    // Two installations with issued invoices never merge.
+    let other = Folder::new();
+    let (mut other_db, _) = installation(&other, "Otro PC", 1);
+    let before = count(&other_db, "SELECT COUNT(*) FROM documents");
+    assert!(matches!(
+        backup::merge(&mut other_db, &other.blobs(), &pc_file, PASSWORD),
+        Err(BackupError::DifferentInstallation)
+    ));
+    assert_eq!(count(&other_db, "SELECT COUNT(*) FROM documents"), before);
+
+    // A second device of the same installation (restored from the PC's copy)
+    // adds a client and records a payment; the PC merges its copy back.
+    let phone = Folder::new();
+    let mut phone_db = Db::open(&phone.db()).unwrap();
+    backup::restore(&mut phone_db, &phone.blobs(), &pc_file, PASSWORD).unwrap();
+    phone_db
+        .write(|tx| {
+            clients::save_client(
+                tx,
+                None,
+                &ClientInput {
+                    name: "Cliente Nuevo Inventado".into(),
+                    ..ClientInput::default()
+                },
+            )?;
+            documents::set_payment(
+                tx,
+                &invoices[0].id,
+                PaymentStatus::Pagada,
+                Some("2026-03-20"),
+            )
+        })
+        .unwrap();
+    // Both number a quote P-2026-001: same number, different document.
+    let pc_quote = quote(&mut pc_db);
+    let phone_quote = quote(&mut phone_db);
+    assert_eq!(pc_quote.display_number, phone_quote.display_number);
+    let phone_file = export(&phone_db, &phone);
+
+    let report = backup::merge(&mut pc_db, &pc.blobs(), &phone_file, PASSWORD).unwrap();
+    assert_eq!(report.quarantined, 1, "{report:?}");
+    let reason: String = pc_db
+        .conn()
+        .query_row("SELECT reason FROM sync_quarantine", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(reason, "document_number_conflict");
+    assert_eq!(
+        documents::get(pc_db.conn(), &pc_quote.id).unwrap(),
+        pc_quote
+    );
+    assert!(report.added >= 1 && report.updated >= 1, "{report:?}");
+    let names: Vec<String> = clients::list_clients(pc_db.conn())
+        .unwrap()
+        .into_iter()
+        .map(|c| c.data.name)
+        .collect();
+    assert!(names.contains(&"Cliente Nuevo Inventado".to_owned()));
+    let paid = documents::get(pc_db.conn(), &invoices[0].id).unwrap();
+    assert_eq!(paid.payment_status, PaymentStatus::Pagada);
+    assert_eq!(paid.paid_at.as_deref(), Some("2026-03-20"));
+    let unchanged = documents::get(pc_db.conn(), &invoices[1].id).unwrap();
+    assert_eq!(unchanged, invoices[1]);
+    // The PC keeps the talonario; merging the same copy again changes nothing
+    // and does not repeat the alert.
+    let lease = numbering::lease(pc_db.conn()).unwrap().unwrap();
+    assert_eq!(lease.holder_device, pc_db.device_id());
+    let again = backup::merge(&mut pc_db, &pc.blobs(), &phone_file, PASSWORD).unwrap();
+    assert_eq!((again.added, again.updated, again.quarantined), (0, 0, 1));
+    assert_eq!(count(&pc_db, "SELECT COUNT(*) FROM sync_quarantine"), 1);
+}
