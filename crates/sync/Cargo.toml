@@ -10,8 +10,17 @@ repository.workspace = true
 [dependencies]
 opendocx-core.workspace = true
 age = { version = "0.13", default-features = false }
-rusqlite = "0.43"
 serde.workspace = true
 serde_json.workspace = true
-sha2 = "0.11"
+rusqlite = "0.43"
 zip = { version = "9", default-features = false, features = ["deflate"] }
+# Noise protocol (XXpsk3 pairing, KKpsk2 sessions) with the pure-Rust resolver:
+# X25519, ChaCha20-Poly1305 and BLAKE2s only.
+snow = { version = "0.10", default-features = false, features = ["std", "use-curve25519", "use-chacha20poly1305", "use-blake2", "use-getrandom"] }
+hkdf = "0.13"
+sha2 = "0.11"
+getrandom = "0.4"
+zeroize = "1"
+base64 = "0.22"
+percent-encoding = "2"
+qrcode = { version = "0.15", default-features = false, features = ["std", "svg"] }

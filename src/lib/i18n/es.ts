@@ -601,6 +601,10 @@ export const es = {
       already_issued: "Este documento ya está emitido.",
       installation_missing: "Primero completa tus datos de empresa.",
       not_fiscal: "Esto solo se puede hacer con facturas y rectificativas.",
+      sync_conflict_unread:
+        "Al sincronizar se encontraron dos copias distintas de una factura. Revisa el aviso de sincronización antes de emitir otra.",
+      no_free_device_tag:
+        "Ya hay demasiados dispositivos vinculados. Desvincula alguno que no uses y vuelve a intentarlo.",
       series_already_started:
         "Ya has emitido facturas este año con opendocx, así que la numeración ya no se puede cambiar.",
       client_erased: "Los datos de este cliente se borraron y ya no se pueden cambiar.",

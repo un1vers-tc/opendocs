@@ -131,7 +131,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | xmlchars | 2.2.0 | MIT |
 | zimmerframe | 1.1.5 | MIT |
 
-## Cargo crates (743)
+## Cargo crates (762)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -180,6 +180,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | bit-vec | 0.8.0 | Apache-2.0 OR MIT |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 |
 | blake2 | 0.11.0 | MIT OR Apache-2.0 |
+| blake3 | 1.8.9 | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception |
 | block-buffer | 0.12.2 | MIT OR Apache-2.0 |
 | block2 | 0.6.2 | MIT |
 | blocking | 1.7.0 | Apache-2.0 OR MIT |
@@ -273,6 +274,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | dtoa-short | 0.3.5 | MPL-2.0 |
 | dunce | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
 | dyn-clone | 1.0.20 | MIT OR Apache-2.0 |
+| ecdsa | 0.17.1 | Apache-2.0 OR MIT |
 | ecow | 0.2.6 | MIT OR Apache-2.0 |
 | either | 1.19.0 | MIT OR Apache-2.0 |
 | elliptic-curve | 0.14.3 | Apache-2.0 OR MIT |
@@ -333,6 +335,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | gdkwayland-sys | 0.19.0 | MIT |
 | gdkx11 | 0.19.0 | MIT |
 | gdkx11-sys | 0.19.0 | MIT |
+| getrandom | 0.2.17 | MIT OR Apache-2.0 |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 |
 | getrandom | 0.4.4 | MIT OR Apache-2.0 |
 | gif | 0.14.2 | MIT OR Apache-2.0 |
@@ -570,6 +573,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | psm | 0.1.32 | MIT OR Apache-2.0 |
 | pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 |
 | pxfm | 0.2.0 | BSD-3-Clause OR Apache-2.0 |
+| qrcode | 0.15.0 | MIT OR Apache-2.0 |
 | quick-error | 2.0.1 | MIT/Apache-2.0 |
 | quick-xml | 0.38.4 | MIT |
 | quick-xml | 0.42.0 | MIT |
@@ -596,6 +600,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | resvg | 0.47.0 | Apache-2.0 OR MIT |
 | rfd | 0.18.0 | MIT |
 | rgb | 0.8.53 | MIT |
+| ring | 0.17.14 | Apache-2.0 AND ISC |
 | roman-numerals-rs | 3.1.0 | 0BSD OR CC0-1.0 |
 | roxmltree | 0.21.2 | MIT OR Apache-2.0 |
 | rsqlite-vfs | 0.2.0 | MIT |
@@ -637,6 +642,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | serde_with_macros | 3.25.0 | MIT OR Apache-2.0 |
 | serde_yaml | 0.9.34+deprecated | MIT OR Apache-2.0 |
 | serde-untagged | 0.1.9 | MIT OR Apache-2.0 |
+| serdect | 0.4.3 | Apache-2.0 OR MIT |
 | serialize-to-javascript | 0.1.2 | MIT OR Apache-2.0 |
 | serialize-to-javascript-impl | 0.1.2 | MIT OR Apache-2.0 |
 | servo_arc | 0.5.0 | MIT OR Apache-2.0 |
@@ -645,6 +651,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | shake | 0.1.0 | MIT OR Apache-2.0 |
 | shlex | 2.0.1 | MIT OR Apache-2.0 |
 | signal-hook-registry | 1.4.9 | MIT OR Apache-2.0 |
+| signature | 3.0.0 | Apache-2.0 OR MIT |
 | simd-adler32 | 0.3.10 | MIT |
 | simplecss | 0.2.2 | Apache-2.0 OR MIT |
 | siphasher | 1.0.5 | MIT OR Apache-2.0 |
@@ -652,6 +659,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | slab | 0.4.12 | MIT |
 | slotmap | 1.1.1 | Zlib |
 | smallvec | 1.16.6 | MIT OR Apache-2.0 |
+| snow | 0.10.3 | Apache-2.0 OR MIT |
 | socket2 | 0.6.5 | MIT OR Apache-2.0 |
 | softbuffer | 0.4.8 | MIT OR Apache-2.0 |
 | soup3 | 0.9.0 | MIT |
@@ -770,6 +778,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | universal-hash | 0.6.1 | MIT OR Apache-2.0 |
 | unsafe-libyaml | 0.2.11 | MIT |
 | unscanny | 0.1.0 | MIT OR Apache-2.0 |
+| untrusted | 0.9.0 | ISC |
 | url | 2.5.9 | MIT OR Apache-2.0 |
 | urlpattern | 0.6.0 | MIT |
 | usvg | 0.47.0 | Apache-2.0 OR MIT |
@@ -816,12 +825,20 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | window-vibrancy | 0.8.1 | Apache-2.0 OR MIT |
 | windows | 0.62.2 | MIT OR Apache-2.0 |
 | windows_aarch64_gnullvm | 0.42.2 | MIT OR Apache-2.0 |
+| windows_aarch64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
 | windows_aarch64_msvc | 0.42.2 | MIT OR Apache-2.0 |
+| windows_aarch64_msvc | 0.52.6 | MIT OR Apache-2.0 |
 | windows_i686_gnu | 0.42.2 | MIT OR Apache-2.0 |
+| windows_i686_gnu | 0.52.6 | MIT OR Apache-2.0 |
+| windows_i686_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
 | windows_i686_msvc | 0.42.2 | MIT OR Apache-2.0 |
+| windows_i686_msvc | 0.52.6 | MIT OR Apache-2.0 |
 | windows_x86_64_gnu | 0.42.2 | MIT OR Apache-2.0 |
+| windows_x86_64_gnu | 0.52.6 | MIT OR Apache-2.0 |
 | windows_x86_64_gnullvm | 0.42.2 | MIT OR Apache-2.0 |
+| windows_x86_64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
 | windows_x86_64_msvc | 0.42.2 | MIT OR Apache-2.0 |
+| windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 |
 | windows-collections | 0.3.2 | MIT OR Apache-2.0 |
 | windows-core | 0.62.2 | MIT OR Apache-2.0 |
 | windows-future | 0.3.2 | MIT OR Apache-2.0 |
@@ -834,8 +851,10 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 |
 | windows-sys | 0.101.0 | MIT OR Apache-2.0 |
 | windows-sys | 0.45.0 | MIT OR Apache-2.0 |
+| windows-sys | 0.52.0 | MIT OR Apache-2.0 |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 |
 | windows-targets | 0.42.2 | MIT OR Apache-2.0 |
+| windows-targets | 0.52.6 | MIT OR Apache-2.0 |
 | windows-threading | 0.2.1 | MIT OR Apache-2.0 |
 | windows-version | 0.1.7 | MIT OR Apache-2.0 |
 | winnow | 0.7.15 | MIT |
