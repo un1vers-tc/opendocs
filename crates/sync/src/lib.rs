@@ -8,8 +8,13 @@
 pub mod channel;
 pub mod error;
 pub mod identity;
+pub mod pairing;
+pub mod rows;
+pub mod server;
 
 pub use error::{Error, Result};
+
+use opendocx_core::db::{Db, WriteTx};
 
 /// Default TCP port of the desktop sync server (configurable).
 pub const DEFAULT_SYNC_PORT: u16 = 47615;
@@ -19,3 +24,22 @@ pub const BACKUP_EXTENSION: &str = "opendocx-backup";
 
 // The sync port must not need administrator rights.
 const _: () = assert!(DEFAULT_SYNC_PORT > 1024);
+
+/// [`Db::write`] for code that fails with this crate's errors: one
+/// transaction, committed only if `f` succeeds.
+pub(crate) fn write<T>(db: &mut Db, f: impl FnOnce(&WriteTx<'_>) -> Result<T>) -> Result<T> {
+    let mut failure = None;
+    let outcome = db.write(|tx| match f(tx) {
+        Ok(value) => Ok(Some(value)),
+        Err(error) => {
+            failure = Some(error);
+            Err(opendocx_core::error::Error::Rule("rolled_back"))
+        }
+    });
+    match (outcome, failure) {
+        (_, Some(error)) => Err(error),
+        (Ok(Some(value)), None) => Ok(value),
+        (Err(error), None) => Err(error.into()),
+        (Ok(None), None) => Err(Error::Protocol("unreachable")),
+    }
+}

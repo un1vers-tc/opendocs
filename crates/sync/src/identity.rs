@@ -184,9 +184,9 @@ pub(crate) fn peer_keys(conn: &Connection, device_id: &str) -> Result<Option<Pee
 
 /// Stores (or replaces, when a device is paired again) a peer and the
 /// long-term session key shared with it. Re-pairing clears `revoked_at`.
+/// Call it inside the pairing transaction.
 pub(crate) fn save_peer(conn: &Connection, peer: &NewPeer, psk: &[u8; KEY_LEN]) -> Result<()> {
-    let tx = conn.unchecked_transaction()?;
-    tx.execute(
+    conn.execute(
         "INSERT INTO devices (device_id, name, platform, tag, static_pubkey, paired_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)
          ON CONFLICT (device_id) DO UPDATE SET name = excluded.name, platform = excluded.platform,
@@ -201,12 +201,11 @@ pub(crate) fn save_peer(conn: &Connection, peer: &NewPeer, psk: &[u8; KEY_LEN]) 
             now_ms() as i64
         ],
     )?;
-    tx.execute(
+    conn.execute(
         "INSERT INTO secrets (name, value) VALUES (?1, ?2)
          ON CONFLICT (name) DO UPDATE SET value = excluded.value",
         (psk_name(&peer.device_id), psk.as_slice()),
     )?;
-    tx.commit()?;
     Ok(())
 }
 
