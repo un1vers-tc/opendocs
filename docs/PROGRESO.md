@@ -13,7 +13,7 @@
 
 ## En curso
 - **Fase 1 terminada.** Prueba del `.deb` (Xvfb + tauri-driver, datos inventados): asistente → cliente → factura → emitir `2026-001` → PDF y Word con 193,75 / 40,69 / −29,06 / 205,38 € ✔; arreglo de la carpeta sin XDG confirmado en el `.deb` nuevo; los datos siguen tras reiniciar. Quedan LOW de la revisión: L2, L4, L10, L11, L13
-- Fase 2 fusionada en main (2.1, 2.2/2.3/2.5, 2.8, 2.9, 2.10). Revisión `architect` → `docs/REVIEW-phase2.md` (relanzada)
+- Fase 2 fusionada en main (2.1, 2.2/2.3/2.5, 2.8, 2.9, 2.10). Revisión `architect` → `docs/REVIEW-phase2.md` pendiente (parada por el usuario; relanzar)
 - Parados por el usuario, con commit wip en su rama: editor 4.1–4.6 (`worktree-agent-aa7ecd6329e48f77f`), hoja 5.1–5.3 (`worktree-agent-ad97d14784ae4899a`). Sync 3.1–3.5 y copia 3.6 sin guardar nada
 
 ## Siguiente paso exacto
