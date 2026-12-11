@@ -162,6 +162,39 @@ pub fn save_tax_settings(
     with_db(&state, |db| db.write(|tx| settings::set_tax(tx, &tax)))
 }
 
+/// Invoice and corrective-invoice series of `year` (empty when this device
+/// does not hold the numbering).
+#[tauri::command]
+pub fn series_starts(
+    state: State<'_, AppState>,
+    year: i32,
+) -> CommandResult<Vec<numbering::SeriesStart>> {
+    with_db(&state, |db| {
+        numbering::series_starts(db.conn(), db.device_id(), year)
+    })
+}
+
+/// Continues a series already started outside opendocx.
+#[tauri::command]
+pub fn set_series_start(
+    state: State<'_, AppState>,
+    kind: DocKind,
+    last_number: i64,
+    last_issue_date: String,
+) -> CommandResult<numbering::SeriesStart> {
+    with_db(&state, |db| {
+        db.write(|tx| {
+            numbering::set_series_start(
+                tx,
+                kind,
+                last_number,
+                &last_issue_date,
+                &dates::today_local(),
+            )
+        })
+    })
+}
+
 #[tauri::command]
 pub fn get_invoice_settings(state: State<'_, AppState>) -> CommandResult<InvoiceSettings> {
     with_db(&state, |db| settings::invoice(db.conn()))

@@ -8,7 +8,7 @@ use opendocx_core::model::{
     ClientInput, DocKind, DocStatus, Document, DocumentFilter, DocumentInput, Issuer, IvaMode,
     LineInput, PaymentStatus, Unit,
 };
-use opendocx_core::{clients, settings};
+use opendocx_core::{clients, numbering, settings};
 
 const TODAY: &str = "2026-03-10";
 
@@ -250,6 +250,83 @@ fn mandatory_fields_are_required_to_issue() {
         invalid(issue(&mut empty, &doc.id, TODAY)),
         ("issuer", "required")
     );
+}
+
+#[test]
+fn a_series_started_outside_opendocx_continues_without_repeats() {
+    let (mut db, client) = setup();
+    let device = db.device_id().to_owned();
+    let starts = numbering::series_starts(db.conn(), &device, 2026).unwrap();
+    assert_eq!(starts[0].next, "2026-001");
+    assert!(starts[0].can_set);
+
+    let start = |db: &mut Db, kind, last, date: &str| {
+        db.write(|tx| numbering::set_series_start(tx, kind, last, date, TODAY))
+    };
+    assert!(matches!(
+        start(&mut db, DocKind::Factura, 0, "2026-03-01"),
+        Err(Error::Invalid {
+            field: "last_number",
+            ..
+        })
+    ));
+    assert!(matches!(
+        start(&mut db, DocKind::Factura, 45, "2026-03-11"),
+        Err(Error::Invalid {
+            code: "future_date",
+            ..
+        })
+    ));
+    assert!(matches!(
+        start(&mut db, DocKind::Presupuesto, 45, "2026-03-01"),
+        Err(Error::Rule("not_fiscal"))
+    ));
+    // A typo can be corrected upwards, never downwards.
+    start(&mut db, DocKind::Factura, 40, "2026-03-01").unwrap();
+    assert!(matches!(
+        start(&mut db, DocKind::Factura, 39, "2026-03-01"),
+        Err(Error::Invalid {
+            code: "below_current",
+            ..
+        })
+    ));
+    let next = start(&mut db, DocKind::Factura, 45, "2026-03-05").unwrap();
+    assert_eq!(next.next, "2026-046");
+    start(&mut db, DocKind::Rectificativa, 2, "2026-02-01").unwrap();
+
+    // The date order holds against the last outside invoice.
+    let doc = draft(&mut db, DocKind::Factura, &input(&client));
+    assert_eq!(
+        invalid(issue(&mut db, &doc.id, "2026-03-04")),
+        ("issue_date", "before_last_issue")
+    );
+    let invoice = issue(&mut db, &doc.id, TODAY).unwrap();
+    assert_eq!(number(&invoice), "2026-046");
+    let corrective = db
+        .write(|tx| {
+            let draft = documents::rectify(tx, &invoice.id, "Error en el precio")?;
+            documents::issue(tx, &draft.id, TODAY)
+        })
+        .unwrap();
+    assert_eq!(number(&corrective), "R-2026-003");
+
+    // Once something is issued the start can no longer be set.
+    assert!(matches!(
+        start(&mut db, DocKind::Factura, 60, "2026-03-05"),
+        Err(Error::Rule("series_already_started"))
+    ));
+    let starts = numbering::series_starts(db.conn(), &device, 2026).unwrap();
+    assert!(!starts[0].can_set);
+    assert_eq!(starts[0].next, "2026-047");
+    let audited: i64 = db
+        .conn()
+        .query_row(
+            "SELECT count(*) FROM audit_log WHERE action = 'series_start'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(audited, 3);
 }
 
 #[test]

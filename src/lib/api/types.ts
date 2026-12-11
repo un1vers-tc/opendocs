@@ -32,6 +32,16 @@ export interface TaxSettings {
   reducido_note: string;
 }
 
+/** Where an invoice series stands in a year (Ajustes → Numeración). */
+export interface SeriesStart {
+  kind: "factura" | "rectificativa";
+  year: number;
+  /** Visible number of the next document, e.g. "2026-046". */
+  next: string;
+  /** True while nothing has been issued in that series this year. */
+  can_set: boolean;
+}
+
 export interface InvoiceSettings {
   payment_terms_days: number | null;
   footer_note: string;

@@ -48,6 +48,8 @@ pub fn run() {
             commands::save_issuer,
             commands::get_tax_settings,
             commands::save_tax_settings,
+            commands::series_starts,
+            commands::set_series_start,
             commands::get_invoice_settings,
             commands::get_style,
             commands::save_style,

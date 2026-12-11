@@ -5,6 +5,7 @@
   import IssuerSettings from "./IssuerSettings.svelte";
   import LockSettings from "./LockSettings.svelte";
   import StyleSettings from "./StyleSettings.svelte";
+  import NumberingSettings from "./NumberingSettings.svelte";
   import OutputFolderSettings from "./OutputFolderSettings.svelte";
   import PrivacySettings from "./PrivacySettings.svelte";
   import TaxSettingsForm from "./TaxSettingsForm.svelte";
@@ -24,6 +25,7 @@
 
   <IssuerSettings />
   <TaxSettingsForm />
+  <NumberingSettings />
   <StyleSettings />
   <OutputFolderSettings />
   <LockSettings />

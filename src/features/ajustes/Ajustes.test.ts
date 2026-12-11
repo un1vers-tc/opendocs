@@ -2,7 +2,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import axe from "axe-core";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { DocumentStyle, InvoiceSettings, Issuer, TaxSettings } from "../../lib/api/types";
+import type {
+  DocumentStyle,
+  InvoiceSettings,
+  Issuer,
+  SeriesStart,
+  TaxSettings,
+} from "../../lib/api/types";
 import { es } from "../../lib/i18n/es";
 import { appLock } from "../../lib/lock.svelte";
 import { getTextSize, setTextSize } from "../../lib/ui/textSize.svelte";
@@ -37,6 +43,10 @@ function backend(issuer: Issuer | null = ISSUER): Calls {
   };
   let invoice: InvoiceSettings = { payment_terms_days: 30, footer_note: "" };
   let style: DocumentStyle = { accent: "#6d28d9", font: "sans", logo_position: "left" };
+  let series: SeriesStart[] = [
+    { kind: "factura", year: 2026, next: "2026-001", can_set: true },
+    { kind: "rectificativa", year: 2026, next: "R-2026-004", can_set: false },
+  ];
   mockIPC((command, raw) => {
     const args = (raw ?? {}) as Record<string, unknown>;
     calls.push([command, args]);
@@ -88,6 +98,16 @@ function backend(issuer: Issuer | null = ISSUER): Calls {
         };
       case "set_auto_lock":
         return null;
+      case "series_starts":
+        return series;
+      case "set_series_start": {
+        if (Number(args.lastNumber) < 40) {
+          throw { code: "invalid", field: "last_number", reason: "below_current" };
+        }
+        const next = `2026-${String(Number(args.lastNumber) + 1).padStart(3, "0")}`;
+        series = series.map((s) => (s.kind === args.kind ? { ...s, next } : s));
+        return series.find((s) => s.kind === args.kind);
+      }
       default:
         throw { code: "unknown" };
     }
@@ -259,6 +279,38 @@ describe("Ajustes", () => {
       expect(sent(calls, "set_auto_lock")).toEqual({ minutes: 15 }),
     );
     expect(appLock.autoLockMin).toBe(15);
+  });
+
+  it("continues an invoice series started outside opendocx", async () => {
+    const calls = backend();
+    render(Ajustes);
+    expect(await screen.findByText(/La próxima factura será la 2026-001/)).toBeTruthy();
+    expect(screen.getByText(/La próxima factura rectificativa será la R-2026-004/)).toBeTruthy();
+    expect(screen.getByText(t.numberingLocked)).toBeTruthy();
+
+    const number = document.querySelector<HTMLInputElement>('[name="last_number"]')!;
+    const form = number.form!;
+    const save = [...form.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes(t.numberingSave),
+    )!;
+    await fireEvent.click(save);
+    expect(document.activeElement).toBe(number);
+
+    await fireEvent.input(number, { target: { value: "12" } });
+    await fireEvent.input(form.querySelector('[name="last_issue_date"]')!, {
+      target: { value: "2026-03-01" },
+    });
+    await fireEvent.click(save);
+    expect(await screen.findByText(/no puede ser menor que el que ya guardaste/)).toBeTruthy();
+
+    await fireEvent.input(number, { target: { value: "45" } });
+    await fireEvent.click(save);
+    expect(await screen.findByText(/La próxima factura será la 2026-046/)).toBeTruthy();
+    expect(calls.filter(([c]) => c === "set_series_start").at(-1)?.[1]).toEqual({
+      kind: "factura",
+      lastNumber: 45,
+      lastIssueDate: "2026-03-01",
+    });
   });
 
   it("asks for the current PIN to change or remove it", async () => {

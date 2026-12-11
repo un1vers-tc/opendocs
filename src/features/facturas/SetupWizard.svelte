@@ -95,6 +95,7 @@
       error={errors.device_name}
     />
 
+    <p class="muted">{t.numberingNote}</p>
     <Button type="submit" variant="primary" big {busy}>{t.save}</Button>
   </form>
 </section>

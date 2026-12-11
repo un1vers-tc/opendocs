@@ -15,6 +15,7 @@ import type {
   InvoiceSettings,
   Issuer,
   PaymentStatus,
+  SeriesStart,
   Problem,
   SetupStatus,
   TaxSettings,
@@ -28,6 +29,9 @@ export const getIssuer = () => call<Issuer | null>("get_issuer");
 export const saveIssuer = (issuer: Issuer) => call<Issuer>("save_issuer", { issuer });
 export const getTaxSettings = () => call<TaxSettings>("get_tax_settings");
 export const saveTaxSettings = (tax: TaxSettings) => call<TaxSettings>("save_tax_settings", { tax });
+export const seriesStarts = (year: number) => call<SeriesStart[]>("series_starts", { year });
+export const setSeriesStart = (kind: SeriesStart["kind"], lastNumber: number, lastIssueDate: string) =>
+  call<SeriesStart>("set_series_start", { kind, lastNumber, lastIssueDate });
 export const getInvoiceSettings = () => call<InvoiceSettings>("get_invoice_settings");
 export const saveInvoiceSettings = (invoice: InvoiceSettings) =>
   call<InvoiceSettings>("save_invoice_settings", { invoice });
