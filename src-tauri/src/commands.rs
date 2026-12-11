@@ -73,6 +73,14 @@ impl CommandError {
             holder: None,
         }
     }
+
+    /// A code plus a detail for diagnostics (the message comes from `code`).
+    pub fn with_reason(code: &str, reason: &'static str) -> Self {
+        CommandError {
+            reason: Some(reason),
+            ..CommandError::code(code)
+        }
+    }
 }
 
 pub type CommandResult<T> = Result<T, CommandError>;
