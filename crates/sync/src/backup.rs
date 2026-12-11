@@ -41,8 +41,9 @@ pub const LAST_BACKUP_KEY: &str = "last_backup_at";
 /// Total bytes the ZIP may unpack to (a ZIP of 64 MiB must not become gigabytes).
 const MAX_UNPACKED: u64 = 4 * MAX_PLAINTEXT;
 const MAX_ENTRIES: usize = 10_000;
-/// age adds a short header and 16 bytes per 64 KiB chunk.
-const MAX_FILE: u64 = MAX_PLAINTEXT + 64 * 1024;
+/// Largest copy file accepted: age adds a short header and 16 bytes per
+/// 64 KiB chunk.
+pub const MAX_FILE: u64 = MAX_PLAINTEXT + 64 * 1024;
 
 const MANIFEST: &str = "manifest.json";
 const DATABASE: &str = "opendocx.sqlite3";

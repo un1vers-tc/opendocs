@@ -3951,11 +3951,13 @@ dependencies = [
  "opendocx-core",
  "opendocx-export",
  "opendocx-sync",
+ "percent-encoding",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+ "tauri-plugin-fs",
  "tauri-plugin-opener",
 ]
 
