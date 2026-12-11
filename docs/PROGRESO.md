@@ -1,6 +1,6 @@
 # PROGRESO — opendocx
 
-**Fase actual:** 1 (facturas en el PC) · Fase 0 terminada y revisada · **Fable calls: 1/5** (1 = plan, Fase 0)
+**Fase actual:** 2 (cierre) · Fases 0 y 1 terminadas y revisadas · **Fable calls: 1/5** (1 = plan, Fase 0)
 
 ## Roles
 - Roles de las primeras instrucciones (`docs/SPEC.md` §2, petición del usuario): `architect` (opus) plan + revisión de cada fase; `expert` (opus) para lo difícil; sesión principal con `/model sonnet`
@@ -12,15 +12,13 @@
 - **Fase 1 (núcleo):** 1.1 `core::money` + `src/lib/money.ts` (vectores comunes en `tests/fixtures/money.json`) · 1.2 `core::validate` + `src/lib/validate.ts` (NIF/NIE/CIF, IBAN) · 1.3 `core::{db,error,hlc}` + `migrations/001_init.sql` · 1.4–1.5 numeración, emisión, rectificativas, inmutabilidad · 1.6 comandos Tauri + API tipada + errores en español · 1.7 kit de UI accesible · 1.8 asistente de primer uso · 1.9 inicio · 1.10 clientes · 1.11 catálogo · 1.12 formulario con totales en vivo y autoguardado · 1.13 emitir + vista de solo lectura · 1.14 lista con filtros · 1.17 PDF etiquetado (Typst + Liberation Sans, comando `export_pdf`) · 1.18 .docx integrado (`src/lib/export/docx.ts`, paquete `docx` MIT, títulos reales, fila de cabecera, es-ES; botón «Guardar Word» + comando `export_docx`) · 1.20 Ajustes (tus datos, impuestos/IRPF/ISP, plazo y pie, tamaño de texto 100/125/150 %, privacidad ampliada) · 1.21 PIN (`core::lock`: Argon2id, código de recuperación de 12 caracteres, espera de 30 s doblando tras 5 fallos; el backend rechaza todo con `locked` mientras está bloqueado; pantalla de bloqueo, bloqueo automático 0/1/5/15/30 min, «Bloquear ahora») · 1.19 carpeta de salida (propone «Mi unidad/opendocx» si hay Google Drive, si no Documentos/opendocx; aviso de que se sincroniza con Google; «Cambiar carpeta», «Abrir carpeta», volver a la propuesta; plugins dialog/opener usados solo desde Rust, sin permisos para la web) · 1.8b logotipo (se redibuja como PNG ≤600×300 en un canvas, almacén `core::blobs` por SHA-256 en `<datos>/blobs`, sale en PDF y .docx con texto alternativo) · 1.22 preguntas para el gestor (README + COMPLIANCE §7, 6 preguntas)
 
 ## En curso
-- **Prueba del `.deb` (Linux, Xvfb + tauri-driver, datos inventados):** instalado con apt; asistente → cliente → factura (12,5 m² × 15,50 €, IVA 21 %, IRPF 15 %) → emitir `2026-001` → PDF y Word con 193,75 / 40,69 / −29,06 / 205,38 € ✔. Fallo encontrado y corregido: sin `~/.config/user-dirs.dirs` no se guardaba nada (ahora usa ~/Documentos, ~/Documents o la carpeta personal); falta recompilar y repetir ese paso
-- Revisión fase 1: H1, H2, M1–M6, L1, L3, L6–L9, L12 corregidos; quedan L2, L4, L10, L11, L13
-- Fase 2 fusionada en main (2.1, 2.2/2.3/2.5, 2.8, 2.9, 2.10). Revisión `architect` de la fase 2 lanzada → `docs/REVIEW-phase2.md`
+- **Fase 1 terminada.** Prueba del `.deb` (Xvfb + tauri-driver, datos inventados): asistente → cliente → factura → emitir `2026-001` → PDF y Word con 193,75 / 40,69 / −29,06 / 205,38 € ✔; arreglo de la carpeta sin XDG confirmado en el `.deb` nuevo; los datos siguen tras reiniciar. Quedan LOW de la revisión: L2, L4, L10, L11, L13
+- Fase 2 fusionada en main (2.1, 2.2/2.3/2.5, 2.8, 2.9, 2.10). Revisión `architect` → `docs/REVIEW-phase2.md` (relanzada)
 - Parados por el usuario, con commit wip en su rama: editor 4.1–4.6 (`worktree-agent-aa7ecd6329e48f77f`), hoja 5.1–5.3 (`worktree-agent-ad97d14784ae4899a`). Sync 3.1–3.5 y copia 3.6 sin guardar nada
 
 ## Siguiente paso exacto
-1. Recompilar el `.deb` y repetir «Guardar PDF» con una carpeta personal sin XDG → `✔ Fase 1 terminada`
-2. Corregir lo grave de `docs/REVIEW-phase2.md` → `✔ Fase 2 terminada`
-3. Fase 3 (sync + copia cifrada) con máx. 3 agentes; retomar editor/hoja solo si el usuario lo pide
+1. Corregir lo grave de `docs/REVIEW-phase2.md` → `✔ Fase 2 terminada`
+2. Fase 3 (sync + copia cifrada) con máx. 3 agentes; retomar editor/hoja solo si el usuario lo pide
 
 ## Decisiones
 - Diseño completo en `docs/PLAN.md` (talonario único para series fiscales, sync Noise sobre TCP, copia cifrada con age, PDF con Typst)
