@@ -4,6 +4,8 @@ import PizZip from "pizzip";
 import { describe, expect, it } from "vitest";
 import type { Document } from "../api/types";
 import { buildExampleTemplate } from "./exampleTemplate";
+import { invoice } from "./testInvoice";
+import { es } from "../i18n/es";
 import {
   TemplateFileError,
   fillTemplate,
@@ -83,80 +85,6 @@ const TAGGED = [
   para(run("{notas}")),
 ].join("");
 
-const invoice: Document = {
-  id: "doc-1",
-  kind: "factura",
-  status: "emitida",
-  series_code: "F",
-  year: 2026,
-  number: 1,
-  display_number: "2026-001",
-  issue_date: "2026-01-15",
-  operation_date: null,
-  due_date: "2026-02-14",
-  client_id: "cli-1",
-  client: {
-    name: "Reformas & Hijos <Inventados>",
-    nif: "B00000000",
-    address: "Calle Falsa 123",
-    postal_code: "28000",
-    city: "Madrid",
-    province: "Madrid",
-    country: "ES",
-  },
-  issuer: {
-    legal_name: "Ana Ejemplo Pérez",
-    nif: "00000000T",
-    address: "Avenida Imaginaria 7",
-    postal_code: "46000",
-    city: "Valencia",
-    province: "Valencia",
-    phone: "600 000 000",
-    email: "ana@example.com",
-    iban: "ES00 0000 0000 0000 0000 0000",
-    logo_blob: null,
-  },
-  iva_mode: "general",
-  iva_bp: 2100,
-  irpf_bp: 1500,
-  lines: [
-    {
-      position: 1,
-      catalogue_item_id: null,
-      description: "Tabique de pladur 15 mm",
-      quantity_milli: 12500,
-      unit: "m2",
-      unit_price_cents: 1550,
-      amount_cents: 19375,
-    },
-    {
-      position: 2,
-      catalogue_item_id: null,
-      description: 'Remates <b> & "comillas"',
-      quantity_milli: 1000,
-      unit: "ud",
-      unit_price_cents: 4750,
-      amount_cents: 4750,
-    },
-  ],
-  base_cents: 24125,
-  iva_cents: 5066,
-  irpf_cents: 3619,
-  total_cents: 25572,
-  legal_text: "Operación inventada.",
-  notes: "Primera línea\nSegunda línea",
-  payment_status: "pendiente",
-  paid_at: null,
-  rectifies_id: null,
-  rectification_reason: null,
-  source_id: null,
-  template_id: null,
-  ready_to_issue: true,
-  archived: false,
-  issued_at: 1768435200,
-  issued_by_device: "dev-1",
-  content_hash: null,
-};
 
 describe("imported templates", () => {
   it("finds the tags, even split across runs or written with accents", () => {
@@ -221,6 +149,11 @@ describe("imported templates", () => {
 });
 
 describe("tag list", () => {
+  it("explains every tag in Spanish in the app", () => {
+    const explained = Object.keys(es.facturas.templatesScreen.tags).sort();
+    expect(explained).toEqual([...rustList("TAGS"), ...rustList("LINE_TAGS")].sort());
+  });
+
   it("fills exactly the tags the core knows", () => {
     const data = templateData(invoice, { footer: "" });
     expect(Object.keys(data).sort()).toEqual(rustList("TAGS").sort());

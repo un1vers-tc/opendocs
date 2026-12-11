@@ -17,6 +17,7 @@
   import DocumentScreen from "./DocumentScreen.svelte";
   import FacturasHome, { type HomeTarget } from "./FacturasHome.svelte";
   import SetupWizard from "./SetupWizard.svelte";
+  import TemplateList from "./TemplateList.svelte";
 
   type View =
     | { name: "loading" }
@@ -78,6 +79,8 @@
       <ClientList />
     {:else if view.name === "catalogue"}
       <CatalogueList />
+    {:else if view.name === "templates"}
+      <TemplateList />
     {:else if view.name === "document"}
       {#key view.id}
         <DocumentScreen id={view.id} onclose={home} onopen={open} />
