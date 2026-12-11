@@ -4,6 +4,7 @@ mod backup;
 mod commands;
 mod files;
 mod lock;
+mod sync;
 mod templates;
 
 use commands::AppState;
@@ -42,6 +43,7 @@ pub fn run() {
                 export_dir: Mutex::new(None),
             });
             app.manage(backup::BackupState::default());
+            sync::setup(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -105,6 +107,21 @@ pub fn run() {
             backup::inspect_backup,
             backup::merge_backup,
             backup::restore_backup,
+            sync::sync_start_pairing,
+            sync::sync_pairing_status,
+            sync::sync_answer_pairing,
+            sync::sync_stop_pairing,
+            sync::sync_pair_with_code,
+            sync::sync_devices,
+            sync::sync_unlink_device,
+            sync::sync_now,
+            sync::sync_status,
+            sync::sync_talonario,
+            sync::sync_bring_talonario,
+            sync::sync_cancel_talonario_request,
+            sync::sync_recover_talonario,
+            sync::sync_alerts,
+            sync::sync_mark_alert_read,
         ])
         .run(tauri::generate_context!())
         .expect("error while running opendocx");

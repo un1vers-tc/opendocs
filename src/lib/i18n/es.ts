@@ -680,6 +680,44 @@ export const es = {
       backup_different_installation:
         "Esta copia es de otra instalación de opendocx y no se puede fusionar. Usa «Restaurar» si quieres sustituir los datos.",
       backup_needs_file: "Algo ha fallado. Cierra y abre opendocx.",
+      network:
+        "No se ha podido conectar con el otro dispositivo. Comprueba que los dos están encendidos, con opendocx abierto y en la misma wifi.",
+      timeout:
+        "El otro dispositivo no ha contestado a tiempo. Comprueba que opendocx está abierto en los dos y vuelve a intentarlo.",
+      handshake_failed:
+        "No se ha podido crear una conexión segura con el otro dispositivo. Desvincúlalo y vuelve a vincularlo.",
+      protocol: "El otro dispositivo ha contestado algo que opendocx no entiende. Actualiza opendocx en los dos.",
+      pairing_code_invalid: "El código no es correcto. Revisa que lo has copiado entero.",
+      pairing_code_expired: "El código ha caducado. Pide uno nuevo en el ordenador con «Vincular móvil».",
+      pairing_timeout: "Se acabó el tiempo para vincular. Vuelve a empezar.",
+      pair_declined: "En el ordenador se ha dicho que no a la vinculación.",
+      pair_refused: "El ordenador no ha aceptado la vinculación. Vuelve a intentarlo.",
+      join_refused:
+        "Este dispositivo ya tiene facturas emitidas y no se puede unir a otro sin perderlas. Pregunta antes de seguir: la guía de sincronización explica qué hacer.",
+      server_not_set_up: "Primero completa tus datos de empresa en el ordenador y luego vincula el móvil.",
+      same_device: "Ese código es de este mismo dispositivo. Escríbelo en el móvil, no en el ordenador.",
+      not_local_network: "Solo se puede sincronizar dentro de la misma red de casa o de la oficina.",
+      no_local_network: "Este dispositivo no está conectado a ninguna red wifi.",
+      not_paired: "Estos dispositivos ya no están vinculados. Vuelve a vincularlos.",
+      version_mismatch: "Los dos dispositivos tienen versiones distintas de opendocx. Actualiza los dos.",
+      schema_mismatch: "Los dos dispositivos tienen versiones distintas de opendocx. Actualiza los dos.",
+      different_installation: "Estos dispositivos son de instalaciones distintas de opendocx y no se pueden sincronizar.",
+      peer_error: "El otro dispositivo ha tenido un problema. Vuelve a intentarlo en un rato.",
+      paused: "El otro dispositivo está ocupado. Vuelve a intentarlo en un momento.",
+      not_holder: "Este dispositivo no tiene el talonario.",
+      already_holder: "Este dispositivo ya tiene el talonario.",
+      no_recovery_code_left:
+        "Ya no quedan más recuperaciones del talonario en este dispositivo. Tráelo desde el dispositivo que lo tiene.",
+      listener_failed:
+        "opendocx no puede esperar conexiones en este ordenador. Revisa que el cortafuegos permite opendocx en redes privadas.",
+      pairing_not_open: "La vinculación ya se cerró. Pulsa «Vincular móvil» otra vez.",
+      pairing_not_waiting: "No hay ningún móvil esperando respuesta.",
+      device_not_found: "Ese dispositivo ya no está vinculado.",
+      holder_not_linked:
+        "El dispositivo que tiene el talonario ya no está vinculado. Si se perdió, usa «Recuperar el talonario».",
+      holder_unreachable:
+        "No se ha podido hablar con el dispositivo que tiene el talonario. Ábrelo en la misma wifi y vuelve a intentarlo.",
+      confirmation_mismatch: "Escribe RECUPERAR, en mayúsculas, para confirmar.",
     },
     /** `{campo}` is replaced by the field name below. */
     reasons: {

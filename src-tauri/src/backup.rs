@@ -176,9 +176,11 @@ pub fn inspect_backup(
 pub fn merge_backup(
     state: State<'_, AppState>,
     picked: State<'_, BackupState>,
+    sync: State<'_, crate::sync::SyncRuntime>,
     password: String,
 ) -> Result<MergeReport, CommandError> {
     let file = chosen(&picked)?;
+    let _paused = sync.pause();
     let mut db = open_db(&state)?;
     Ok(backup::merge(&mut db, &state.blobs_dir, &file, &password)?)
 }
@@ -189,9 +191,12 @@ pub fn merge_backup(
 pub fn restore_backup(
     state: State<'_, AppState>,
     picked: State<'_, BackupState>,
+    sync: State<'_, crate::sync::SyncRuntime>,
     password: String,
 ) -> Result<RestoreReport, CommandError> {
     let file = chosen(&picked)?;
+    // No sync session may touch the database while its file is replaced.
+    let _paused = sync.pause();
     let mut db = open_db(&state)?;
     Ok(backup::restore(
         &mut db,

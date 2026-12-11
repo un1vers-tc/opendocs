@@ -25,7 +25,17 @@ describe("every error of the core has a Spanish message", () => {
   const errorRs = readFileSync(join(coreDir, "error.rs"), "utf8");
   const codeFn = errorRs.slice(errorRs.indexOf("pub fn code"), errorRs.indexOf("impl fmt::Display"));
   const triggers = errorRs.slice(errorRs.indexOf("TRIGGER_RULES"));
-  const backupRs = readFileSync(join(coreDir, "../../sync/src/backup.rs"), "utf8");
+  const syncDir = join(coreDir, "../../sync/src");
+  const backupRs = readFileSync(join(syncDir, "backup.rs"), "utf8");
+  const syncSources = readdirSync(syncDir)
+    .filter((name) => name.endsWith(".rs"))
+    .map((name) => readFileSync(join(syncDir, name), "utf8").split("#[cfg(test)]")[0])
+    .join("\n");
+  const syncErrorRs = readFileSync(join(syncDir, "error.rs"), "utf8");
+  const syncErrorFn = syncErrorRs.slice(syncErrorRs.indexOf("pub fn code"), syncErrorRs.indexOf("impl fmt::Display"));
+  const syncRs = readFileSync(join(coreDir, "../../../src-tauri/src/sync.rs"), "utf8");
+  const pairingFailures = syncRs.slice(syncRs.indexOf("PAIRING_FAILURES"));
+  const syncCommands = syncRs.split("#[cfg(test)]")[0]!;
   const backupCodeFn = backupRs.slice(backupRs.indexOf("pub fn code"), backupRs.indexOf("impl fmt::Display"));
 
   const codes = new Set([
@@ -33,6 +43,13 @@ describe("every error of the core has a Spanish message", () => {
     ...matches(codeFn, /=> "([a-z_]+)"/g),
     ...matches(triggers.slice(0, triggers.indexOf("];")), /"([a-z_]+)"/g),
     ...matches(backupCodeFn, /=> "([a-z_]+)"/g),
+    // Sync: refusals, the error mapping, and the Tauri layer's own codes.
+    ...matches(syncSources, /Refused\("([a-z_]+)"\)/g),
+    ...matches(syncSources, /refuse\(&mut channel, "([a-z_]+)"\)/g),
+    ...matches(syncErrorFn, /=> "([a-z_]+)"/g),
+    ...matches(syncCommands, /(?:code|with_reason)\("([a-z_]+)"/g),
+    ...matches(pairingFailures.slice(0, pairingFailures.indexOf("];")), /"([a-z_]+)"/g),
+    ...["pair_refused", "peer_error", "schema_mismatch", "different_installation"],
   ]);
   const reasons = new Set([
     ...matches(source, /code: "([a-z_]+)"/g),
