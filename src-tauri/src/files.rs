@@ -63,11 +63,24 @@ fn proposed_dir(app: &AppHandle) -> Result<PathBuf, CommandError> {
     {
         return Ok(drive.join("opendocx"));
     }
-    Ok(app
-        .path()
-        .document_dir()
-        .map_err(|_| failed("io"))?
-        .join("opendocx"))
+    if let Ok(documents) = app.path().document_dir() {
+        return Ok(documents.join("opendocx"));
+    }
+    // Linux without XDG user folders configured: no "Documents" is known.
+    home.as_deref()
+        .map(documents_fallback)
+        .ok_or_else(|| failed("io"))
+}
+
+/// "Documentos" or "Documents" in the home folder if one exists, else the
+/// home folder itself; always with an `opendocx` folder inside.
+fn documents_fallback(home: &Path) -> PathBuf {
+    ["Documentos", "Documents"]
+        .iter()
+        .map(|name| home.join(name))
+        .find(|dir| dir.is_dir())
+        .unwrap_or_else(|| home.to_path_buf())
+        .join("opendocx")
 }
 
 /// The output folder and whether the user chose it.
@@ -341,6 +354,18 @@ pub fn read_blob(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn without_known_documents_folder_a_home_folder_is_used() {
+        let home = std::env::temp_dir().join(format!("opendocx-home-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        assert_eq!(documents_fallback(&home), home.join("opendocx"));
+        std::fs::create_dir_all(home.join("Documents")).unwrap();
+        assert_eq!(documents_fallback(&home), home.join("Documents/opendocx"));
+        std::fs::create_dir_all(home.join("Documentos")).unwrap();
+        assert_eq!(documents_fallback(&home), home.join("Documentos/opendocx"));
+        std::fs::remove_dir_all(&home).unwrap();
+    }
 
     #[test]
     fn finds_google_drive_folders() {
