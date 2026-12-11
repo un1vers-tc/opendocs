@@ -262,6 +262,47 @@ pub fn device_registry(conn: &Connection) -> Result<DeviceRegistry> {
     Ok(get(conn, KEY_DEVICES)?.unwrap_or_default())
 }
 
+/// Letters of device tags. A, P and R are skipped: they already start series
+/// codes (albaranes, presupuestos, rectificativas).
+const TAG_LETTERS: &[u8] = b"BCDEFGHIJKLMNOQSTUVWXYZ";
+
+/// Tags in allocation order: B, C, … Z, then BB, BC, … ZZ.
+fn candidate_tags() -> impl Iterator<Item = String> {
+    let letter = |byte: &u8| char::from(*byte);
+    let single = TAG_LETTERS.iter().map(move |a| letter(a).to_string());
+    let double = TAG_LETTERS.iter().flat_map(move |a| {
+        TAG_LETTERS
+            .iter()
+            .map(move |b| format!("{}{}", letter(a), letter(b)))
+    });
+    single.chain(double)
+}
+
+/// Adds a device to the installation and returns its series tag. A device
+/// already registered keeps its tag; a new one gets the first tag no entry
+/// has ever used, so quote and delivery-note numbers never repeat (tags are
+/// never reused, docs/PLAN.md §5).
+pub fn register_device(tx: &WriteTx<'_>, device_id: &str, name: &str) -> Result<String> {
+    let mut registry = device_registry(tx)?;
+    if let Some(entry) = registry.get(device_id) {
+        return Ok(entry.tag.clone());
+    }
+    let used: std::collections::BTreeSet<&str> =
+        registry.values().map(|entry| entry.tag.as_str()).collect();
+    let tag = candidate_tags()
+        .find(|tag| !used.contains(tag.as_str()))
+        .ok_or(Error::Rule("no_free_device_tag"))?;
+    registry.insert(
+        device_id.to_owned(),
+        DeviceEntry {
+            name: name.trim().to_owned(),
+            tag: tag.clone(),
+        },
+    );
+    set(tx, KEY_DEVICES, &registry)?;
+    Ok(tag)
+}
+
 /// Series tag of a device ("" for the first device of the installation).
 pub fn device_tag(conn: &Connection, device_id: &str) -> Result<String> {
     Ok(device_registry(conn)?
@@ -379,5 +420,32 @@ mod tests {
             get_local::<String>(db.conn(), "theme").unwrap().as_deref(),
             Some("dark")
         );
+    }
+
+    #[test]
+    fn device_tags_are_new_letters_and_never_reused() {
+        let mut db = Db::open_in_memory().unwrap();
+        db.write(|tx| initialize_installation(tx, "PC de casa"))
+            .unwrap();
+        // Later devices get B, C, … (never A, P or R), then two letters.
+        let tags: Vec<String> = db
+            .write(|tx| {
+                (0..25)
+                    .map(|n| register_device(tx, &format!("device-{n}"), "Móvil"))
+                    .collect()
+            })
+            .unwrap();
+        assert_eq!(&tags[..3], ["B", "C", "D"]);
+        assert!(!tags
+            .iter()
+            .any(|t| ["", "A", "P", "R"].contains(&t.as_str())));
+        assert_eq!(&tags[22..], ["Z", "BB", "BC"]);
+        let again = db
+            .write(|tx| register_device(tx, "device-1", "otro nombre"))
+            .unwrap();
+        assert_eq!(again, "C");
+        let me = db.device_id().to_owned();
+        let first = db.write(|tx| register_device(tx, &me, "PC")).unwrap();
+        assert_eq!(first, "");
     }
 }

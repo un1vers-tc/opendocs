@@ -9,3 +9,9 @@ repository.workspace = true
 
 [dependencies]
 opendocx-core.workspace = true
+age = { version = "0.13", default-features = false }
+rusqlite = "0.43"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+zip = { version = "9", default-features = false, features = ["deflate"] }
