@@ -239,18 +239,18 @@ pub fn save_client(
     })
 }
 
+/// Deletes a client and erases their personal data (GDPR art. 17); issued
+/// invoices keep theirs.
 #[tauri::command]
-pub fn delete_client(state: State<'_, AppState>, id: String) -> CommandResult<()> {
-    with_db(&state, |db| db.write(|tx| clients::delete_client(tx, &id)))
-}
-
-/// GDPR erasure of a client's personal data; issued invoices keep theirs.
-#[tauri::command]
-pub fn erase_client(
+pub fn delete_client(
     state: State<'_, AppState>,
     id: String,
 ) -> CommandResult<privacy::ErasureReport> {
-    with_db(&state, |db| db.write(|tx| privacy::erase_client(tx, &id)))
+    with_db(&state, |db| {
+        let report = db.write(|tx| clients::delete_client(tx, &id))?;
+        privacy::erase_from_disk(db, &id)?;
+        Ok(report)
+    })
 }
 
 #[tauri::command]

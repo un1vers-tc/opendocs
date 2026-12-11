@@ -39,9 +39,8 @@ export const saveInvoiceSettings = (invoice: InvoiceSettings) =>
 export const listClients = () => call<Client[]>("list_clients");
 export const saveClient = (id: string | null, input: ClientInput) =>
   call<Client>("save_client", { id, input });
-export const deleteClient = (id: string) => call<void>("delete_client", { id });
-/** GDPR erasure: anonymises the client; issued invoices keep their copy of the data. */
-export const eraseClient = (id: string) => call<ErasureReport>("erase_client", { id });
+/** Deletes the client and erases their data (GDPR); issued invoices keep their copy. */
+export const deleteClient = (id: string) => call<ErasureReport>("delete_client", { id });
 
 export const listCatalogue = () => call<CatalogueItem[]>("list_catalogue");
 export const saveCatalogueItem = (id: string | null, input: CatalogueInput) =>

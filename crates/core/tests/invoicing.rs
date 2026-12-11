@@ -793,11 +793,24 @@ fn erasing_a_client_keeps_issued_invoices_and_clears_the_rest() {
     let quote = issued(&mut db, DocKind::Presupuesto, &input(&client), TODAY);
     let draft_doc = draft(&mut db, DocKind::Factura, &input(&client));
     assert!(draft_doc.client.is_some());
+    // A draft deleted earlier still holds a copy until the erasure.
+    let deleted_draft = draft(&mut db, DocKind::Factura, &input(&client));
+    db.write(|tx| documents::delete(tx, &deleted_draft.id))
+        .unwrap();
 
     let report = db
         .write(|tx| opendocx_core::privacy::erase_client(tx, &client))
         .unwrap();
-    assert_eq!((report.documents_cleared, report.invoices_kept), (2, 1));
+    assert_eq!((report.documents_cleared, report.invoices_kept), (3, 1));
+    let leftover: Option<String> = db
+        .conn()
+        .query_row(
+            "SELECT client_snapshot_json FROM documents WHERE id = ?1",
+            [&deleted_draft.id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(leftover, None);
 
     // The client row is anonymised and hidden.
     let row = clients::get_client(db.conn(), &client).unwrap();
@@ -825,6 +838,12 @@ fn erasing_a_client_keeps_issued_invoices_and_clears_the_rest() {
         .unwrap();
     assert!(!audited.contains("Reformas"));
 
+    // Copying the kept invoice gives a draft without the erased client.
+    let copy = db
+        .write(|tx| documents::duplicate(tx, &invoice.id, None))
+        .unwrap();
+    assert!(copy.client.is_none() && copy.client_id.is_none());
+
     // Erasing again does nothing; an unknown client is an error.
     let again = db
         .write(|tx| opendocx_core::privacy::erase_client(tx, &client))
@@ -832,6 +851,73 @@ fn erasing_a_client_keeps_issued_invoices_and_clears_the_rest() {
     assert_eq!((again.documents_cleared, again.invoices_kept), (0, 1));
     let unknown = db.write(|tx| opendocx_core::privacy::erase_client(tx, "nope"));
     assert!(matches!(unknown, Err(Error::NotFound(_))));
+}
+
+#[test]
+fn deleting_a_client_erases_their_data() {
+    let (mut db, client) = setup();
+    let invoice = issued(&mut db, DocKind::Factura, &input(&client), TODAY);
+    let report = db.write(|tx| clients::delete_client(tx, &client)).unwrap();
+    assert_eq!(report.invoices_kept, 1);
+    let (name, nif): (String, Option<String>) = db
+        .conn()
+        .query_row(
+            "SELECT name, nif FROM clients WHERE id = ?1 AND deleted = 1",
+            [&client],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!((name.as_str(), nif), ("Cliente suprimido", None));
+    // The issued invoice keeps the data, as the law requires.
+    assert_eq!(documents::get(db.conn(), &invoice.id).unwrap(), invoice);
+}
+
+#[test]
+fn erased_data_is_also_cleaned_from_migration_copies() {
+    let dir = std::env::temp_dir().join(format!("opendocx-erase-{}", opendocx_core::db::new_id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("opendocx.sqlite3");
+    let mut db = Db::open(&path).unwrap();
+    let client = db
+        .write(|tx| {
+            clients::save_client(
+                tx,
+                None,
+                &ClientInput {
+                    name: "Obras Inventadas SL".into(),
+                    nif: "B12345674".into(),
+                    ..ClientInput::default()
+                },
+            )
+        })
+        .unwrap();
+    // A copy like the one taken before a migration.
+    let copy = dir.join("opendocx.sqlite3.snapshot-0000000000001-v2");
+    db.conn()
+        .execute("VACUUM INTO ?1", [copy.to_string_lossy().as_ref()])
+        .unwrap();
+    assert_eq!(db.snapshots().unwrap(), vec![copy.clone()]);
+
+    db.write(|tx| clients::delete_client(tx, &client.id))
+        .unwrap();
+    opendocx_core::privacy::erase_from_disk(&db, &client.id).unwrap();
+
+    let old = rusqlite::Connection::open(&copy).unwrap();
+    let nif: Option<String> = old
+        .query_row(
+            "SELECT nif FROM clients WHERE id = ?1",
+            [&client.id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(nif, None);
+    drop(old);
+    drop(db);
+    for file in [copy, path] {
+        let bytes = std::fs::read(&file).unwrap();
+        assert!(!bytes.windows(9).any(|w| w == b"B12345674"), "{file:?}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]

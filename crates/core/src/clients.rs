@@ -139,15 +139,18 @@ pub fn save_client(tx: &WriteTx<'_>, id: Option<&str>, input: &ClientInput) -> R
     })
 }
 
-/// Removes a client from the book. Documents keep their own copy of the data.
-pub fn delete_client(tx: &WriteTx<'_>, id: &str) -> Result<()> {
+/// Removes a client from the book and erases their personal data (GDPR
+/// art. 17, see [`crate::privacy::erase_client`]): no hidden copy is left.
+/// Issued invoices keep theirs, as the law requires.
+pub fn delete_client(tx: &WriteTx<'_>, id: &str) -> Result<crate::privacy::ErasureReport> {
     get_client(tx, id)?;
+    let report = crate::privacy::erase_client(tx, id)?;
     let stamp = tx.stamp()?;
     tx.execute(
         "UPDATE clients SET deleted = 1, hlc = ?2, local_seq = ?3 WHERE id = ?1",
         (id, &stamp.hlc, stamp.seq),
     )?;
-    Ok(())
+    Ok(report)
 }
 
 fn item_from_row(row: &Row<'_>) -> rusqlite::Result<CatalogueItem> {

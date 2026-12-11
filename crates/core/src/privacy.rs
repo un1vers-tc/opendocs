@@ -3,7 +3,7 @@
 //! client snapshot because the law obliges the contractor to keep them
 //! (art. 17.3.b); see docs/PLAN.md §7.
 
-use crate::db::{now_ms, WriteTx};
+use crate::db::{now_ms, Db, WriteTx};
 use crate::error::{Error, Result};
 use crate::model::DocumentFilter;
 use crate::{audit, blobs, clients, documents, settings};
@@ -24,6 +24,12 @@ pub struct ErasureReport {
 }
 
 const FISCAL_ISSUED: &str = "status = 'emitida' AND kind IN ('factura', 'rectificativa')";
+
+/// Anonymises client `?1` (`?2` = name, `?3` = time) without touching sync columns.
+const ANONYMISE_CLIENT: &str = "UPDATE clients SET name = ?2, nif = NULL, address = NULL,
+    postal_code = NULL, city = NULL, province = NULL, country = 'ES', email = NULL,
+    phone = NULL, notes = NULL, erased_at = COALESCE(erased_at, ?3)
+    WHERE id = ?1";
 
 /// Anonymises a client: the row keeps only "Cliente suprimido" and `erased_at`;
 /// the copies in drafts, quotes and delivery notes are cleared; issued invoices
@@ -47,16 +53,17 @@ pub fn erase_client(tx: &WriteTx<'_>, id: &str) -> Result<ErasureReport> {
     }
     let stamp = tx.stamp()?;
     tx.execute(
-        "UPDATE clients SET name = ?2, nif = NULL, address = NULL, postal_code = NULL, city = NULL,
-                province = NULL, country = 'ES', email = NULL, phone = NULL, notes = NULL,
-                erased_at = ?3, hlc = ?4, local_seq = ?5
-         WHERE id = ?1",
-        rusqlite::params![id, ERASED_NAME, now_ms() as i64, stamp.hlc, stamp.seq],
+        ANONYMISE_CLIENT,
+        rusqlite::params![id, ERASED_NAME, now_ms() as i64],
+    )?;
+    tx.execute(
+        "UPDATE clients SET hlc = ?2, local_seq = ?3 WHERE id = ?1",
+        rusqlite::params![id, stamp.hlc, stamp.seq],
     )?;
     // Every document that may still change loses the client's data and link.
     let ids: Vec<String> = {
         let mut statement = tx.prepare(&format!(
-            "SELECT id FROM documents WHERE client_id = ?1 AND deleted = 0 AND NOT ({FISCAL_ISSUED})"
+            "SELECT id FROM documents WHERE client_id = ?1 AND NOT ({FISCAL_ISSUED})"
         ))?;
         let rows = statement.query_map([id], |row| row.get(0))?;
         rows.collect::<rusqlite::Result<_>>()?
@@ -83,6 +90,37 @@ pub fn erase_client(tx: &WriteTx<'_>, id: &str) -> Result<ErasureReport> {
         }),
     )?;
     Ok(report)
+}
+
+/// After [`erase_client`]: removes the erased data from the write-ahead log
+/// and from the copies taken before migrations. A copy that cannot be cleaned
+/// is deleted: the live database is the one that counts.
+pub fn erase_from_disk(db: &Db, id: &str) -> Result<()> {
+    db.checkpoint()?;
+    for path in db.snapshots()? {
+        if scrub_snapshot(&path, id).is_err() {
+            std::fs::remove_file(&path)?;
+        }
+    }
+    Ok(())
+}
+
+fn scrub_snapshot(path: &Path, id: &str) -> Result<()> {
+    let conn = Connection::open(path)?;
+    conn.pragma_update(None, "secure_delete", "ON")?;
+    conn.execute(
+        ANONYMISE_CLIENT,
+        rusqlite::params![id, ERASED_NAME, now_ms() as i64],
+    )?;
+    conn.execute(
+        &format!(
+            "UPDATE documents SET client_snapshot_json = NULL, client_id = NULL
+             WHERE client_id = ?1 AND NOT ({FISCAL_ISSUED})"
+        ),
+        [id],
+    )?;
+    conn.execute_batch("VACUUM")?;
+    Ok(())
 }
 
 fn count_invoices(conn: &Connection, client_id: &str) -> Result<usize> {

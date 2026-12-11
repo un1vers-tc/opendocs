@@ -3,7 +3,7 @@
   import { focusLater } from "../../lib/ui/focusLater";
   import { onMount } from "svelte";
   import { errorMessage } from "../../lib/api/errors";
-  import { deleteClient, eraseClient, listClients } from "../../lib/api/facturas";
+  import { deleteClient, listClients } from "../../lib/api/facturas";
   import type { Client, ClientInput } from "../../lib/api/types";
   import { es } from "../../lib/i18n/es";
   import { matchesQuery } from "../../lib/text";
@@ -42,7 +42,7 @@
   let query = $state("");
   let open = $state(false);
   let editing = $state<{ id: string | null; input: ClientInput } | null>(null);
-  let confirming = $state<"remove" | "erase" | null>(null);
+  let confirming = $state<"remove" | null>(null);
   let busy = $state(false);
 
   const visible = $derived(
@@ -71,31 +71,16 @@
     await load();
   }
 
-  async function erase(): Promise<void> {
+  async function remove(): Promise<void> {
     if (!editing?.id) return;
     busy = true;
     try {
-      const report = await eraseClient(editing.id);
+      const report = await deleteClient(editing.id);
       const n = report.invoices_kept;
       announce(
         n === 0 ? t.erased : n === 1 ? t.erasedKeptOne : t.erasedKept.replace("{n}", String(n)),
         "ok",
       );
-      open = false;
-      await load();
-    } catch (error) {
-      announce(errorMessage(error), "error");
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function remove(): Promise<void> {
-    if (!editing?.id) return;
-    busy = true;
-    try {
-      await deleteClient(editing.id);
-      announce(t.removed, "ok");
       open = false;
       await load();
     } catch (error) {
@@ -144,15 +129,13 @@
     {/key}
     {#if confirming}
       <p class="confirm" role="alert">
-        {confirming === "erase" ? t.eraseWarning : t.confirmRemove}
+        {t.eraseWarning}
       </p>
     {/if}
   {/if}
   {#snippet actions()}
     {#if editing?.id && confirming}
-      <Button variant="danger" {busy} onclick={confirming === "erase" ? erase : remove}>
-        {confirming === "erase" ? t.eraseYes : t.confirmYes}
-      </Button>
+      <Button variant="danger" {busy} onclick={remove}>{t.eraseYes}</Button>
       <Button
         data-confirm="no"
         onclick={() => {
@@ -167,11 +150,6 @@
           variant="danger"
           data-confirm="remove"
           onclick={() => ((confirming = "remove"), void focusLater(KEEP))}>{t.remove}</Button
-        >
-        <Button
-          variant="danger"
-          data-confirm="erase"
-          onclick={() => ((confirming = "erase"), void focusLater(KEEP))}>{t.erase}</Button
         >
       {/if}
       <Button type="submit" form={FORM_ID} variant="primary" {busy}>{t.save}</Button>

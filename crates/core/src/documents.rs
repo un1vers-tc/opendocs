@@ -764,6 +764,19 @@ pub fn duplicate(tx: &WriteTx<'_>, id: &str, as_kind: Option<DocKind>) -> Result
     doc.lines = source.lines;
     doc.notes = source.notes;
     doc.template_id = source.template_id;
+    // An issued invoice keeps an erased client's data by law; a new draft must not.
+    let gone = match &doc.client_id {
+        Some(client) => match clients::get_client(tx, client) {
+            Ok(found) => found.erased_at.is_some(),
+            Err(Error::NotFound(_)) => true,
+            Err(other) => return Err(other),
+        },
+        None => false,
+    };
+    if gone {
+        doc.client_id = None;
+        doc.client = None;
+    }
     refresh_client(tx, &mut doc)?;
     recompute(&mut doc)?;
     store(tx, &doc)?;

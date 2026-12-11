@@ -58,7 +58,6 @@ pub fn run() {
             commands::list_clients,
             commands::save_client,
             commands::delete_client,
-            commands::erase_client,
             files::export_all_data,
             commands::list_catalogue,
             commands::save_catalogue_item,

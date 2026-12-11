@@ -23,6 +23,8 @@ pub const SCHEMA_VERSION: u32 = MIGRATIONS.len() as u32;
 pub struct Db {
     conn: Connection,
     device_id: String,
+    /// Database file; `None` in memory.
+    path: Option<PathBuf>,
 }
 
 /// Sync stamp for a row written inside a [`Db::write`] transaction.
@@ -58,7 +60,9 @@ impl Db {
         let conn = Connection::open(path)?;
         conn.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0))?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
-        Self::init(conn, existed.then_some(path))
+        let mut db = Self::init(conn, existed.then_some(path))?;
+        db.path = Some(path.to_path_buf());
+        Ok(db)
     }
 
     /// In-memory database for tests.
@@ -68,6 +72,8 @@ impl Db {
 
     fn init(mut conn: Connection, existing_file: Option<&Path>) -> Result<Self> {
         conn.pragma_update(None, "foreign_keys", "ON")?;
+        // Erased personal data is overwritten, not left in free pages (GDPR).
+        conn.pragma_update(None, "secure_delete", "ON")?;
         // Without this, INSERT OR REPLACE deletes conflicting rows without
         // firing the DELETE triggers that keep issued documents immutable.
         conn.pragma_update(None, "recursive_triggers", "ON")?;
@@ -108,7 +114,27 @@ impl Db {
                 id
             }
         };
-        Ok(Db { conn, device_id })
+        Ok(Db {
+            conn,
+            device_id,
+            path: None,
+        })
+    }
+
+    /// Moves the write-ahead log into the database file and empties it, so
+    /// overwritten data does not linger in the log.
+    pub fn checkpoint(&self) -> Result<()> {
+        self.conn
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        Ok(())
+    }
+
+    /// The copies taken before each migration (see [`SNAPSHOTS_KEPT`]).
+    pub fn snapshots(&self) -> Result<Vec<PathBuf>> {
+        let Some(path) = &self.path else {
+            return Ok(Vec::new());
+        };
+        snapshot_files(path)
     }
 
     /// Identifier of this installation of the app on this device.
@@ -193,6 +219,21 @@ fn snapshot(conn: &Connection, path: &Path, from_version: usize) -> Result<()> {
     let target = path.with_file_name(format!("{prefix}{:013}-v{from_version}", now_ms()));
     conn.execute("VACUUM INTO ?1", [target.to_string_lossy().as_ref()])?;
 
+    let snapshots = snapshot_files(path)?;
+    let excess = snapshots.len().saturating_sub(SNAPSHOTS_KEPT);
+    for old in snapshots.into_iter().take(excess) {
+        std::fs::remove_file(old)?;
+    }
+    Ok(())
+}
+
+/// Snapshot files of the database at `path`, oldest first.
+fn snapshot_files(path: &Path) -> Result<Vec<PathBuf>> {
+    let file_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let prefix = format!("{file_name}.snapshot-");
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     let mut snapshots: Vec<PathBuf> = std::fs::read_dir(dir)?
         .filter_map(|entry| entry.ok().map(|e| e.path()))
@@ -202,11 +243,7 @@ fn snapshot(conn: &Connection, path: &Path, from_version: usize) -> Result<()> {
         })
         .collect();
     snapshots.sort();
-    let excess = snapshots.len().saturating_sub(SNAPSHOTS_KEPT);
-    for old in snapshots.into_iter().take(excess) {
-        std::fs::remove_file(old)?;
-    }
-    Ok(())
+    Ok(snapshots)
 }
 
 #[cfg(test)]
