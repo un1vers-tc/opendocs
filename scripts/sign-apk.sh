@@ -20,6 +20,8 @@
 #   certSha256=...      (optional but recommended: refuses any other key)
 # Passwords go to apksigner through the environment: never printed, never on
 # a command line. The file is read line by line, never executed.
+# OPENDOCX_BUILD_TOOLS=/abs/path/build-tools/<version> pins zipalign and
+# apksigner to that folder (CI sets it; see .github/workflows/android.yml).
 set +x # never trace: the passwords pass through variables
 set -euo pipefail
 
@@ -65,8 +67,19 @@ store_file="${store_file/#\~/$HOME}"
 store_real="$(cd "$(dirname "$store_file")" && pwd -P)/$(basename "$store_file")"
 [[ "$store_real" != "$root/"* ]] || die "the keystore is inside the repository ($store_real). Move it outside (and keep a backup)."
 
-# Android build tools: from PATH, else the newest build-tools of the SDK.
+# Android build tools. OPENDOCX_BUILD_TOOLS (CI signing job): the absolute path
+# of ONE pinned build-tools folder, used as is, never a PATH lookup. Otherwise:
+# from PATH, else the newest build-tools of the SDK.
+build_tools="${OPENDOCX_BUILD_TOOLS:-}"
+if [[ -n "$build_tools" && "$build_tools" != /* ]]; then
+  die "OPENDOCX_BUILD_TOOLS must be an absolute path, not $build_tools."
+fi
 tool() {
+  if [[ -n "$build_tools" ]]; then
+    [[ -f "$build_tools/$1" && -x "$build_tools/$1" ]] || return 1
+    printf '%s' "$build_tools/$1"
+    return 0
+  fi
   if command -v "$1" >/dev/null 2>&1; then
     command -v "$1"
     return 0
@@ -77,8 +90,8 @@ tool() {
   [[ -n "$newest" && -x "$sdk/build-tools/$newest/$1" ]] || return 1
   printf '%s' "$sdk/build-tools/$newest/$1"
 }
-zipalign="$(tool zipalign)" || die "zipalign not found: install the Android SDK build-tools and set ANDROID_HOME."
-apksigner="$(tool apksigner)" || die "apksigner not found: install the Android SDK build-tools and set ANDROID_HOME."
+zipalign="$(tool zipalign)" || die "zipalign not found${build_tools:+ in $build_tools}: install the Android SDK build-tools and set ANDROID_HOME."
+apksigner="$(tool apksigner)" || die "apksigner not found${build_tools:+ in $build_tools}: install the Android SDK build-tools and set ANDROID_HOME."
 
 version="$(node -p 'require(process.argv[1]).version' "$root/src-tauri/tauri.conf.json")"
 in="${1:-$root/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk}"
