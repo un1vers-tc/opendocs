@@ -48,6 +48,17 @@ const draft: Document = {
 };
 
 /** Fake backend; returns the inputs sent to `save_document`. */
+const talon = (here: boolean) => ({
+  holder_device_id: here ? "d1" : "d2",
+  holder_name: here ? "Este" : "PC de casa",
+  is_this_device: here,
+  holder_linked: true,
+  holder_listens: true,
+  series_suffix: "",
+  epoch: 1,
+  request_pending: false,
+});
+
 function backend(holds = true): DocumentInput[] {
   const saved: DocumentInput[] = [];
   mockIPC((command, raw) => {
@@ -55,6 +66,10 @@ function backend(holds = true): DocumentInput[] {
     switch (command) {
       case "setup_status":
         return { installed: true, has_issuer: true, holds_numbering: holds, device_id: "d1" };
+      case "sync_talonario":
+        return talon(false);
+      case "sync_bring_talonario":
+        return { result: "received", talonario: talon(true) };
       case "get_document":
         return draft;
       case "list_clients":
@@ -162,6 +177,9 @@ describe("document form", () => {
     expect(ready.getAttribute("aria-describedby")).toBe("ready-hint");
     await fireEvent.click(ready);
     await waitFor(() => expect(saved.at(-1)?.ready_to_issue).toBe(true));
+    // «Traer el talonario» next to the hint: once here, «Emitir» comes back.
+    await fireEvent.click(screen.getByRole("button", { name: es.sync.talonario.bring }));
+    expect(await screen.findByRole("button", { name: es.facturas.issue.factura })).toBeTruthy();
   });
 
   it("does not save a wrong number and says why", async () => {

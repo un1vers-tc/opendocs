@@ -8,6 +8,7 @@
   import { focusLater } from "../../lib/ui/focusLater";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { errorMessage, fieldMessage } from "../../lib/api/errors";
+  import { bringTalonario, talonario, type Talonario } from "../../lib/api/sync";
   import {
     deleteDocument,
     getDocument,
@@ -91,6 +92,9 @@
   let ready = $state(false);
   /** This device holds the talonario (it can issue facturas). */
   let holds = $state(true);
+  /** Who holds the talonario, to offer «Traer el talonario» here (REVIEW-phase3 L14). */
+  let talon = $state<Talonario | null>(null);
+  let bringing = $state(false);
   const fiscal = $derived(doc?.kind === "factura" || doc?.kind === "rectificativa");
   let lines = $state<LineDraft[]>([]);
 
@@ -188,6 +192,7 @@
         setupStatus().catch(() => null),
       ]);
       holds = status?.holds_numbering ?? true;
+      if (!holds) talon = await talonario().catch(() => null);
       ready = loaded.ready_to_issue;
       clients = clientList;
       catalogue = items;
@@ -360,6 +365,26 @@
     const json = JSON.stringify(built.input);
     if (json !== lastSaved) await save(json, $state.snapshot(built.input));
     return saveState !== "error";
+  }
+
+  async function bring(): Promise<void> {
+    if (bringing) return;
+    bringing = true;
+    const tt = es.sync.talonario;
+    try {
+      const move = await bringTalonario();
+      talon = move.talonario;
+      if (move.result === "received" || move.result === "already_holder") {
+        holds = true;
+        announce(tt.received, "ok");
+      } else if (move.result === "waiting") {
+        announce(tt.waiting.replace("{nombre}", talon.holder_name ?? es.sync.unknownDevice), "ok");
+      } else announce(tt.refused, "error");
+    } catch (error) {
+      announce(errorMessage(error), "error");
+    } finally {
+      bringing = false;
+    }
   }
 
   async function startIssue(): Promise<void> {
@@ -621,6 +646,9 @@
       <input type="checkbox" bind:checked={ready} aria-describedby="ready-hint" />
       {t.readyToIssue}
     </label>
+    {#if talon?.holder_linked && !talon.is_this_device}
+      <p><Button busy={bringing} onclick={bring}>{es.sync.talonario.bring}</Button></p>
+    {/if}
   {:else if doc.status === "borrador"}
     <p>
       <Button variant="primary" big busy={issuing} onclick={startIssue}>{f.issue[doc.kind]}</Button>

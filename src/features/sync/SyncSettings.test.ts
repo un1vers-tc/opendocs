@@ -225,10 +225,12 @@ describe("vincular", () => {
     render(PairDialog, { open: true, pollEvery: 20 });
     expect(await screen.findByRole("img", { name: t.qrAlt })).toBeTruthy();
     expect((screen.getByLabelText(t.codeLabel) as HTMLTextAreaElement).value).toContain("opendocx://pair");
-    expect(await screen.findByText("¿Vincular «Móvil nuevo»?")).toBeTruthy();
+    expect(await screen.findByText("¿Vincular «Móvil nuevo»?", { selector: "strong" })).toBeTruthy();
+    // One polite status line says it once (the dialog body is not a live region).
+    expect(screen.getByText("¿Vincular «Móvil nuevo»?", { selector: "[role=status]" })).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: t.yes }));
     await waitFor(() => expect(calls).toContainEqual(["sync_answer_pairing", { accept: true }]));
-    expect(await screen.findByText(/«Móvil nuevo» vinculado/)).toBeTruthy();
+    expect(await screen.findByText(/«Móvil nuevo» vinculado/, { selector: "strong" })).toBeTruthy();
   });
 });
 

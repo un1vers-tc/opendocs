@@ -44,6 +44,15 @@
     info ? new Date(info.expires_at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : "",
   );
   const phase = $derived(status?.phase ?? "waiting");
+  /** One short polite line per phase change (REVIEW-phase3 L9): the dialog body is not a live region. */
+  const spoken = $derived.by(() => {
+    if (failure) return failure;
+    if (phase === "confirm" && status?.device) return fill(t.confirm, { nombre: status.device.name });
+    if (phase === "paired") return fill(t.paired, { nombre: status?.device?.name ?? "" });
+    if (phase === "expired") return t.expired;
+    if (phase === "failed") return errorMessage({ code: status?.error ?? "unknown" });
+    return "";
+  });
 
   async function begin(): Promise<void> {
     failure = null;
@@ -122,9 +131,10 @@
 </script>
 
 <Dialog bind:open title={t.pairTitle} onclose={close}>
-  <div aria-live="polite">
+  <p class="sr-only" role="status">{spoken}</p>
+  <div>
     {#if failure}
-      <p class="problem" role="alert">{failure}</p>
+      <p class="problem">{failure}</p>
     {:else if phase === "confirm" && status?.device}
       <p class="question" data-pair="question" tabindex="-1">
         <strong>{fill(t.confirm, { nombre: status.device.name })}</strong>
@@ -135,7 +145,7 @@
     {:else if phase === "expired"}
       <p class="problem">{t.expired}</p>
     {:else if phase === "failed"}
-      <p class="problem" role="alert">{errorMessage({ code: status?.error ?? "unknown" })}</p>
+      <p class="problem">{errorMessage({ code: status?.error ?? "unknown" })}</p>
     {:else if info}
       <ol>
         {#each t.pairSteps as step (step)}<li>{step}</li>{/each}
