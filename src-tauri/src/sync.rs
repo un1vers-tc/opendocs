@@ -23,6 +23,7 @@ use opendocx_sync::identity::{self, Identity, Peer};
 use opendocx_sync::pairing::{self, DeviceInfo, PairRequest, PairingCode, PairingOffer};
 use opendocx_sync::protocol::{self, LeaseMove, SyncOptions, SyncReport};
 use opendocx_sync::server::{self, Served, ServerState};
+use opendocx_sync::session;
 use opendocx_sync::{channel, lease, merge, DEFAULT_SYNC_PORT};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -862,24 +863,28 @@ impl Shared {
             if self.host.is_locked() {
                 break;
             }
+            // A false discovery answer must not hide the computer: every
+            // candidate address is tried until one passes the handshake.
             let addrs = candidates(found.get(&peer.device_id).copied(), &peer.last_addrs);
-            let Some(stream) = connect_any(&addrs) else {
+            let Some(opened) = session::open_any(&db, &identity, &peer.device_id, &addrs) else {
                 summary.devices.push(PeerOutcome::new(peer, "unreachable"));
                 continue;
             };
             let mut options = SyncOptions::new(self.config.blobs_dir.clone());
             options.want_lease = trigger == Trigger::Talonario;
-            let outcome =
-                match protocol::sync(&mut db, &identity, &peer.device_id, stream, &options) {
-                    Ok(report) => PeerOutcome {
-                        report: Some(report),
-                        ..PeerOutcome::new(peer, "synced")
-                    },
-                    Err(error) => PeerOutcome {
-                        code: Some(error.code().to_owned()),
-                        ..PeerOutcome::new(peer, "failed")
-                    },
-                };
+            let synced = opened.and_then(|channel| {
+                protocol::sync_over(&mut db, &peer.device_id, channel, &options)
+            });
+            let outcome = match synced {
+                Ok(report) => PeerOutcome {
+                    report: Some(report),
+                    ..PeerOutcome::new(peer, "synced")
+                },
+                Err(error) => PeerOutcome {
+                    code: Some(error.code().to_owned()),
+                    ..PeerOutcome::new(peer, "failed")
+                },
+            };
             summary.devices.push(outcome);
         }
         summary.devices.extend(
@@ -1323,12 +1328,6 @@ fn candidates(found: Option<SocketAddr>, last_addrs: &[String]) -> Vec<SocketAdd
     }
     out.truncate(MAX_CANDIDATES);
     out
-}
-
-fn connect_any(addrs: &[SocketAddr]) -> Option<TcpStream> {
-    addrs
-        .iter()
-        .find_map(|addr| TcpStream::connect_timeout(addr, channel::CONNECT_TIMEOUT).ok())
 }
 
 /// This computer's local-network addresses for the pairing QR, most likely

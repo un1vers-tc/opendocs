@@ -60,6 +60,10 @@ Fuera de esos dos casos, opendocx no se conecta a Internet.
 - **El PIN de opendocx bloquea la aplicación, no cifra los datos.** Sirve para que nadie la abra
   con el dispositivo en la mano. El PIN y el código de recuperación se guardan solo como huella
   Argon2id, nunca tal cual. Si pierdes los dos, no podrás abrir opendocx en ese dispositivo.
+- **Alguien de tu misma wifi puede retrasar la sincronización**, pero no leerla ni cambiarla: puede
+  ver que hay un opendocx en la red, contestar en lugar de tu PC o hacer que el PC pause las
+  conexiones un minuto. opendocx prueba entonces las otras direcciones conocidas del PC y vuelve a
+  intentarlo más tarde; sin tu vinculación nadie puede abrir una sesión.
 - Los PDF y .docx que exportas o compartes ya no dependen de opendocx: quien los reciba los tiene.
 
 ## Tus derechos sobre los datos
