@@ -77,6 +77,11 @@ html[data-text-size="muy-grande"] {
 
 body {
   margin: 0;
+  /* Phones: keep content clear of the status/navigation bars and the notch when the
+     web view is drawn edge to edge (fallback; MainActivity.kt pads by the insets).
+     env() is 0 on desktop, so nothing changes there. */
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   min-height: 100vh;
   background: var(--bg);
   color: var(--text);
