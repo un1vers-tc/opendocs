@@ -25,6 +25,15 @@ pub struct ErasureReport {
 
 const FISCAL_ISSUED: &str = "status = 'emitida' AND kind IN ('factura', 'rectificativa')";
 
+/// SQL condition on `documents` (no alias): the documents that lose the data
+/// of an erased client. Not an issued factura or rectificativa (the law keeps
+/// them, art. 17.3.b), and not a pending rectificativa: it copies the
+/// original invoice and the law may still oblige to issue it (RD 1619/2012
+/// art. 15). Local erasure, sync and «Fusionar» all use this one rule.
+pub const SCRUBBABLE_DOCS: &str =
+    "NOT (status = 'emitida' AND kind IN ('factura', 'rectificativa'))
+    AND NOT (kind = 'rectificativa' AND status = 'borrador' AND deleted = 0)";
+
 /// Anonymises client `?1` (`?2` = name, `?3` = time) without touching sync columns.
 pub const ANONYMISE_CLIENT: &str = "UPDATE clients SET name = ?2, nif = NULL, address = NULL,
     postal_code = NULL, city = NULL, province = NULL, country = 'ES', email = NULL,
@@ -36,6 +45,12 @@ pub const ANONYMISE_CLIENT: &str = "UPDATE clients SET name = ?2, nif = NULL, ad
 /// are not touched. One transaction, with an audit entry that holds no personal
 /// data. Erasing an already erased client does nothing.
 pub fn erase_client(tx: &WriteTx<'_>, id: &str) -> Result<ErasureReport> {
+    erase_client_at(tx, id, now_ms() as i64)
+}
+
+/// [`erase_client`] with the erasure time `erased_at` (ms), for an erasure
+/// made earlier that must be applied again (for example after «Restaurar»).
+pub fn erase_client_at(tx: &WriteTx<'_>, id: &str, erased_at_ms: i64) -> Result<ErasureReport> {
     let erased_at: Option<Option<i64>> = tx
         .query_row("SELECT erased_at FROM clients WHERE id = ?1", [id], |row| {
             row.get(0)
@@ -54,19 +69,17 @@ pub fn erase_client(tx: &WriteTx<'_>, id: &str) -> Result<ErasureReport> {
     let stamp = tx.stamp()?;
     tx.execute(
         ANONYMISE_CLIENT,
-        rusqlite::params![id, ERASED_NAME, now_ms() as i64],
+        rusqlite::params![id, ERASED_NAME, erased_at_ms],
     )?;
     tx.execute(
         "UPDATE clients SET hlc = ?2, local_seq = ?3 WHERE id = ?1",
         rusqlite::params![id, stamp.hlc, stamp.seq],
     )?;
     // Every document that may still change loses the client's data and link,
-    // except a pending rectificativa: it copies the original invoice (kept for
-    // the tax rules), and the law may still oblige to issue it (RD 1619/2012 art. 15).
+    // except a pending rectificativa ([`SCRUBBABLE_DOCS`]).
     let ids: Vec<String> = {
         let mut statement = tx.prepare(&format!(
-            "SELECT id FROM documents WHERE client_id = ?1 AND NOT ({FISCAL_ISSUED})
-             AND NOT (kind = 'rectificativa' AND status = 'borrador' AND deleted = 0)"
+            "SELECT id FROM documents WHERE client_id = ?1 AND {SCRUBBABLE_DOCS}"
         ))?;
         let rows = statement.query_map([id], |row| row.get(0))?;
         rows.collect::<rusqlite::Result<_>>()?

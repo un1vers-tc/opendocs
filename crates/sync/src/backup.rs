@@ -571,13 +571,21 @@ fn with_attached<T>(db: &Db, path: &Path, f: impl FnOnce(&Connection) -> Result<
 
 // ----------------------------------------------------------------- restore
 
+/// Tags a restore keeps free for devices paired after the copy was made: the
+/// copy's device list does not know them, and a tag must never be given twice
+/// (two recoveries would open the same invoice series).
+pub const RESERVED_TAGS: usize = 8;
+
 /// "Restaurar": replaces the data of this device with the copy. A snapshot of
 /// the current database is taken first, this device gets a new identity (so
 /// peers never confuse it with the device that made the copy) and the
 /// talonario is not granted. The new identity is registered with a new series
-/// tag, named `device_name` or, if `None`, after the device that made the copy
-/// plus " (restaurado)". Device keys, pairings and sync state start empty;
-/// this device's preferences, PIN, recent files and unread sync alerts stay.
+/// tag, after [`RESERVED_TAGS`] tags kept for devices paired since the copy,
+/// named `device_name` or, if `None`, after the device that made the copy
+/// plus " (restaurado)"; its entry lists the identities it replaces. Clients
+/// erased here stay erased (GDPR art. 17). Device keys, pairings and sync
+/// state start empty; this device's preferences, PIN, recent files and unread
+/// sync alerts stay.
 pub fn restore(
     db: &mut Db,
     blobs_dir: &Path,
@@ -587,6 +595,7 @@ pub fn restore(
 ) -> Result<RestoreReport> {
     let path = db.path().ok_or(BackupError::NeedsFile)?.to_path_buf();
     let unpacked = unpack(db, src, password)?;
+    let erased = erased_here(db.conn())?;
     let mut restored = open_checked(&unpacked)?;
     let device_id = restored.device_id().to_owned();
     let previous_device = db.device_id().to_owned();
@@ -594,6 +603,9 @@ pub fn restore(
     let source = &unpacked.manifest.device_id;
     let device_tag = restored.write(|tx| {
         continue_clock(tx)?;
+        for erasure in &erased {
+            erase_again(tx, erasure)?;
+        }
         let name = match device_name {
             Some(name) if !name.trim().is_empty() => name.trim().to_owned(),
             _ => {
@@ -605,7 +617,20 @@ pub fn restore(
                 format!("{source} (restaurado)")
             }
         };
+        settings::reserve_device_tags(tx, RESERVED_TAGS)?;
         let tag = settings::register_device(tx, tx.device_id(), &name)?;
+        let mut registry = settings::device_registry(tx)?;
+        if let Some(entry) = registry.get_mut(tx.device_id()) {
+            for old in [previous_device.as_str(), source.as_str()] {
+                if !old.is_empty()
+                    && old != tx.device_id()
+                    && !entry.replaces.iter().any(|r| r == old)
+                {
+                    entry.replaces.push(old.to_owned());
+                }
+            }
+        }
+        settings::set(tx, settings::KEY_DEVICES, &registry)?;
         audit::record(
             tx,
             "backup_restored",
@@ -673,6 +698,56 @@ fn continue_clock(tx: &WriteTx<'_>) -> CoreResult<()> {
         "UPDATE local_meta SET value = ?1 WHERE key = 'seq' AND value < ?1",
         [seq],
     )?;
+    Ok(())
+}
+
+/// A client erased on this device: id, first erasure time, deleted.
+struct Erasure {
+    client: String,
+    at: i64,
+    deleted: bool,
+}
+
+/// Clients erased on this device (by their row or by the audit log), so a
+/// restored copy cannot bring their data back.
+fn erased_here(conn: &Connection) -> Result<Vec<Erasure>> {
+    Ok(conn
+        .prepare(
+            "SELECT e.id, MIN(e.at), COALESCE(MAX(c.deleted), 0) FROM (
+               SELECT id, erased_at AS at FROM clients WHERE erased_at IS NOT NULL
+               UNION ALL
+               SELECT entity_id, at FROM audit_log
+                WHERE action = 'client_erased' AND entity_id IS NOT NULL) e
+             LEFT JOIN clients c ON c.id = e.id
+             GROUP BY e.id ORDER BY e.id",
+        )?
+        .query_map([], |row| {
+            Ok(Erasure {
+                client: row.get(0)?,
+                at: row.get(1)?,
+                deleted: row.get(2)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+/// Erases a client of the restored copy again, as the user did here: the row
+/// is anonymised and documents that may still change lose the data
+/// ([`privacy::SCRUBBABLE_DOCS`]). A client the copy never had is skipped.
+fn erase_again(tx: &WriteTx<'_>, erasure: &Erasure) -> CoreResult<()> {
+    match privacy::erase_client_at(tx, &erasure.client, erasure.at) {
+        Ok(_) => {}
+        Err(CoreError::NotFound(_)) => return Ok(()),
+        Err(other) => return Err(other),
+    }
+    if erasure.deleted {
+        let stamp = tx.stamp()?;
+        tx.execute(
+            "UPDATE clients SET deleted = 1, hlc = ?2, local_seq = ?3
+             WHERE id = ?1 AND deleted = 0",
+            rusqlite::params![erasure.client, stamp.hlc, stamp.seq],
+        )?;
+    }
     Ok(())
 }
 
@@ -794,8 +869,25 @@ struct Merger<'a, 'b> {
     max_hlc: String,
 }
 
-fn is_constraint(error: &rusqlite::Error) -> bool {
-    error.sqlite_error_code() == Some(ErrorCode::ConstraintViolation)
+/// The quarantine reason for a document row the database refused, with the
+/// same codes as sync (`merge.rs`), so the same alerts block issuing:
+/// `number_collision` (an issued invoice whose number exists here),
+/// `duplicate_number` (a quote or delivery note), `rejected` (a trigger or
+/// other rule). `None`: not a refusal but a real database error.
+fn refusal_reason(error: &rusqlite::Error, issued_fiscal: bool) -> Option<&'static str> {
+    match error {
+        rusqlite::Error::SqliteFailure(failure, _)
+            if failure.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE =>
+        {
+            Some(if issued_fiscal {
+                "number_collision"
+            } else {
+                "duplicate_number"
+            })
+        }
+        _ if error.sqlite_error_code() == Some(ErrorCode::ConstraintViolation) => Some("rejected"),
+        _ => None,
+    }
 }
 
 impl Merger<'_, '_> {
@@ -1011,13 +1103,15 @@ impl Merger<'_, '_> {
         Ok(())
     }
 
-    /// Documents that may still change lose the data of erased clients.
+    /// Documents that may still change lose the data of erased clients (a
+    /// pending rectificativa keeps it, [`privacy::SCRUBBABLE_DOCS`]).
     fn clear_erased_snapshots(&mut self) -> Result<()> {
         let ids: Vec<String> = self
             .tx
             .prepare(&format!(
-                "SELECT id FROM documents WHERE NOT ({FISCAL_ISSUED}) AND client_id IN
-                 (SELECT id FROM clients WHERE erased_at IS NOT NULL)"
+                "SELECT id FROM documents WHERE {} AND client_id IN
+                 (SELECT id FROM clients WHERE erased_at IS NOT NULL)",
+                privacy::SCRUBBABLE_DOCS
             ))?
             .query_map([], |row| row.get(0))?
             .collect::<rusqlite::Result<_>>()?;
@@ -1065,7 +1159,7 @@ impl Merger<'_, '_> {
             .collect::<rusqlite::Result<_>>()?;
         for ((id, theirs_hlc, theirs_issued, theirs_hash, theirs_archived), ours) in rows {
             let Some((_, ours_hlc, ours_issued, ours_hash, ours_archived)) = ours else {
-                self.copy_document(&id, &theirs_hlc, true)?;
+                self.copy_document(&id, &theirs_hlc, theirs_issued, true)?;
                 continue;
             };
             if ours_issued {
@@ -1073,7 +1167,7 @@ impl Merger<'_, '_> {
                     continue;
                 }
                 if theirs_hash != ours_hash {
-                    self.quarantine("documents", "id", &id, "issued_document_differs")?;
+                    self.quarantine("documents", "id", &id, "content_hash_mismatch")?;
                     continue;
                 }
                 // Only the payment (last writer wins) and the archive flag
@@ -1109,23 +1203,29 @@ impl Merger<'_, '_> {
                     self.report.updated += 1;
                 }
             } else if theirs_issued || theirs_hlc > ours_hlc {
-                self.copy_document(&id, &theirs_hlc, false)?;
+                self.copy_document(&id, &theirs_hlc, theirs_issued, false)?;
             }
         }
         Ok(())
     }
 
-    fn copy_document(&mut self, id: &str, hlc: &str, added: bool) -> Result<()> {
+    fn copy_document(
+        &mut self,
+        id: &str,
+        hlc: &str,
+        issued_fiscal: bool,
+        added: bool,
+    ) -> Result<()> {
         match self.try_copy_row("documents", "id", id)? {
             Ok(_) => {
                 self.seen(hlc);
                 self.count(added);
                 Ok(())
             }
-            Err(e) if is_constraint(&e) => {
-                self.quarantine("documents", "id", id, "document_number_conflict")
-            }
-            Err(e) => Err(e.into()),
+            Err(e) => match refusal_reason(&e, issued_fiscal) {
+                Some(reason) => self.quarantine("documents", "id", id, reason),
+                None => Err(e.into()),
+            },
         }
     }
 

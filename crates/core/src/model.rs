@@ -199,6 +199,10 @@ pub struct DeviceEntry {
     pub name: String,
     /// Letter(s) added to quote and delivery-note series of that device; empty for the first device.
     pub tag: String,
+    /// Device ids this device took over by restoring a backup copy: peers mark
+    /// them «Sustituido» and stop syncing with them on their own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replaces: Vec<String>,
 }
 
 pub type DeviceRegistry = BTreeMap<String, DeviceEntry>;
