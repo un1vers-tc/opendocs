@@ -17,8 +17,8 @@
 
 use crate::commands::{open_db, AppState, CommandError, CommandResult};
 use opendocx_core::db::{now_ms, Db};
-use opendocx_core::model::DeviceRegistry;
-use opendocx_core::{audit, numbering, settings};
+use opendocx_core::model::{DeviceRegistry, DocKind};
+use opendocx_core::{audit, dates, numbering, settings};
 use opendocx_sync::identity::{self, Identity, Peer};
 use opendocx_sync::pairing::{self, DeviceInfo, PairRequest, PairingCode, PairingOffer};
 use opendocx_sync::protocol::{self, LeaseMove, SyncOptions, SyncReport};
@@ -1711,6 +1711,32 @@ pub fn sync_recover_talonario(
     talonario_view(&db, false)
 }
 
+/// What «Recuperar el talonario» would open: the first numbers of the new
+/// invoice series, shown before the user confirms.
+#[derive(Debug, Serialize)]
+pub struct RecoveryPreview {
+    pub series_suffix: String,
+    pub first: String,
+    pub second: String,
+}
+
+fn recovery_preview(db: &Db, today: &str) -> CommandResult<RecoveryPreview> {
+    let series_suffix = lease::recovery_suffix(db.conn(), db.device_id()).map_err(fail)?;
+    let series = numbering::series_code(DocKind::Factura, &series_suffix, "");
+    let year = dates::year(today);
+    let next = numbering::peek_number(db.conn(), &series, year)?;
+    Ok(RecoveryPreview {
+        first: numbering::display_number(&series, year, next),
+        second: numbering::display_number(&series, year, next + 1),
+        series_suffix,
+    })
+}
+
+#[tauri::command]
+pub fn sync_recovery_preview(state: State<'_, AppState>) -> CommandResult<RecoveryPreview> {
+    recovery_preview(&*open_db(&state)?, &dates::today_local())
+}
+
 /// Unread sync alerts, newest first.
 #[tauri::command]
 pub fn sync_alerts(state: State<'_, AppState>) -> CommandResult<Vec<SyncAlert>> {
@@ -1854,6 +1880,24 @@ mod tests {
                 "192.168.1.20:47615",
                 "192.168.1.21:47615"
             ]
+        );
+    }
+
+    #[test]
+    fn the_recovery_preview_shows_the_new_series() {
+        let mut db = Db::open_in_memory().unwrap();
+        db.write(|tx| {
+            settings::initialize_installation(tx, "PC de prueba")?;
+            // The lease is held by another (lost) device.
+            tx.execute("UPDATE lease SET holder_device = 'movil-perdido'", [])?;
+            Ok(())
+        })
+        .unwrap();
+        let preview = recovery_preview(&db, "2026-12-12").unwrap();
+        assert_eq!(preview.series_suffix, "B");
+        assert_eq!(
+            (preview.first.as_str(), preview.second.as_str()),
+            ("B-2026-001", "B-2026-002")
         );
     }
 

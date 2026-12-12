@@ -85,6 +85,13 @@ export interface TalonarioMove {
   talonario: Talonario;
 }
 
+/** The new invoice series «Recuperar el talonario» would open. */
+export interface RecoveryPreview {
+  series_suffix: string;
+  first: string;
+  second: string;
+}
+
 export interface SyncAlert {
   id: number;
   at: number;
@@ -117,6 +124,7 @@ export const talonario = () => call<Talonario>("sync_talonario");
 export const bringTalonario = () => call<TalonarioMove>("sync_bring_talonario");
 export const cancelTalonarioRequest = () => call<Talonario>("sync_cancel_talonario_request");
 export const recoverTalonario = (confirmation: string) => call<Talonario>("sync_recover_talonario", { confirmation });
+export const recoveryPreview = () => call<RecoveryPreview>("sync_recovery_preview");
 export const syncAlerts = () => call<SyncAlert[]>("sync_alerts");
 export const markAlertRead = (id: number) => call<null>("sync_mark_alert_read", { id });
 

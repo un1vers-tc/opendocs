@@ -572,6 +572,8 @@ export const es = {
       recoverTitle: "¿Recuperar el talonario?",
       recoverText:
         "Usa esto solo si «{nombre}» se ha perdido o no funciona. Quedará desvinculado y las facturas nuevas seguirán una serie nueva, para que ningún número se repita. Para confirmar, escribe RECUPERAR.",
+      recoverSeries:
+        "Las facturas nuevas serán {primera}, {segunda}…; las ya emitidas no cambian. Coméntalo con tu gestor.",
       recoverLabel: "Escribe RECUPERAR",
       recoverWrong: "Escribe RECUPERAR, en mayúsculas, para confirmar.",
       recovered: "Talonario recuperado. Ahora este dispositivo pone número a las facturas.",

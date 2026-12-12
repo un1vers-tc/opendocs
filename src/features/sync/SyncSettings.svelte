@@ -14,6 +14,7 @@
     markAlertRead,
     pairWithCode,
     recoverTalonario,
+    recoveryPreview,
     RECOVERY_WORD,
     syncAlerts,
     syncNow,
@@ -23,6 +24,7 @@
     SYNC_CHANGED,
     type DeviceView,
     type PeerOutcome,
+    type RecoveryPreview,
     type SyncAlert,
     type SyncStatus,
     type Talonario,
@@ -73,6 +75,7 @@
   let recoverOpen = $state(false);
   let recoverText = $state("");
   let recoverError = $state<string | null>(null);
+  let preview = $state<RecoveryPreview | null>(null);
 
   const holderName = $derived(talon?.holder_name ?? t.unknownDevice);
   const blocking = $derived(alerts.some((alert) => alert.blocking));
@@ -218,7 +221,11 @@
   function openRecover(): void {
     recoverText = "";
     recoverError = null;
+    preview = null;
     recoverOpen = true;
+    recoveryPreview()
+      .then((p) => (preview = p))
+      .catch(() => {});
   }
 
   const recover = () => {
@@ -360,6 +367,9 @@
 
 <Dialog bind:open={recoverOpen} title={tt.recoverTitle}>
   <p>{fill(tt.recoverText, { nombre: holderName })}</p>
+  {#if preview}
+    <p><strong>{fill(tt.recoverSeries, { primera: preview.first, segunda: preview.second })}</strong></p>
+  {/if}
   <Field label={tt.recoverLabel} name="recover_confirm" autocomplete="off" error={recoverError} bind:value={recoverText} />
   {#snippet actions()}
     <Button variant="danger" {busy} onclick={recover}>{tt.recover}</Button>

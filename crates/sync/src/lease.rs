@@ -90,6 +90,21 @@ fn next_recovery_letter(conn: &Connection, current_suffix: &str) -> Result<char>
         .ok_or(Error::Refused("no_recovery_code_left"))
 }
 
+/// The recovery code: the next letter plus the device's tag (a tag no other
+/// device has, so two recoveries never share a code).
+fn suffix_for(conn: &Connection, lease: &Lease, device_id: &str) -> Result<String> {
+    let letter = next_recovery_letter(conn, &lease.series_suffix)?;
+    let tag = settings::next_device_tag(conn, device_id)?;
+    Ok(format!("{letter}{tag}"))
+}
+
+/// The series code «Recuperar el talonario» would open on `device_id` now
+/// (shown before confirming; nothing is written).
+pub fn recovery_suffix(conn: &Connection, device_id: &str) -> Result<String> {
+    let lease = numbering::lease(conn)?.ok_or(Error::Refused("installation_missing"))?;
+    suffix_for(conn, &lease, device_id)
+}
+
 /// "Recuperar el talonario": this device takes the numbering from a lost
 /// holder, revokes it and starts a new series. Returns the new lease.
 pub fn recover(db: &mut Db, device_name: &str) -> Result<Lease> {
@@ -98,13 +113,12 @@ pub fn recover(db: &mut Db, device_name: &str) -> Result<Lease> {
         if lease.holder_device == tx.device_id() {
             return Err(Error::Refused("already_holder"));
         }
-        // A tag no other device has, so two recoveries never share a code.
-        let tag = settings::register_device(tx, tx.device_id(), device_name)?;
-        let letter = next_recovery_letter(tx, &lease.series_suffix)?;
+        let series_suffix = suffix_for(tx, &lease, tx.device_id())?;
+        settings::register_device(tx, tx.device_id(), device_name)?;
         let recovered = Lease {
             holder_device: tx.device_id().to_owned(),
             epoch: lease.epoch + 1,
-            series_suffix: format!("{letter}{tag}"),
+            series_suffix,
         };
         identity::revoke_in(tx, &lease.holder_device)?;
         let stamp = tx.stamp()?;
@@ -174,6 +188,7 @@ mod tests {
         assert_eq!(issue_new(&mut phone, &client_id).unwrap(), "2026-002");
 
         // "Recuperar el talonario" on the PC: new series, the phone is unlinked.
+        assert_eq!(recovery_suffix(pc.db.conn(), &pc.id()).unwrap(), "B");
         let lease = recover(&mut pc.db, "PC de casa").unwrap();
         assert_eq!((lease.epoch, lease.series_suffix.as_str()), (3, "B"));
         assert_eq!(issue_new(&mut pc, &client_id).unwrap(), "B-2026-001");
@@ -196,8 +211,11 @@ mod tests {
             Err(CoreError::LeaseNotHeld { .. })
         ));
         assert_eq!(issue_new(&mut pc, &client_id).unwrap(), "B-2026-002");
-        // A second recovery (by the phone this time) moves to the next letter.
+        // A second recovery (by the phone this time) moves to the next letter;
+        // the preview shown before confirming is what it opens.
+        let preview = recovery_suffix(phone.db.conn(), &phone.id()).unwrap();
         let next = recover(&mut phone.db, "Móvil").unwrap();
+        assert_eq!(next.series_suffix, preview);
         assert_eq!(
             next.series_suffix,
             format!(

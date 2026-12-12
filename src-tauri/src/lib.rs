@@ -125,6 +125,7 @@ pub fn run() {
             sync::sync_bring_talonario,
             sync::sync_cancel_talonario_request,
             sync::sync_recover_talonario,
+            sync::sync_recovery_preview,
             sync::sync_alerts,
             sync::sync_mark_alert_read,
         ])

@@ -83,6 +83,8 @@ function backend(options: Options = {}): Calls {
       case "sync_bring_talonario":
         talon = { ...talon, request_pending: true };
         return { result: "waiting", talonario: talon };
+      case "sync_recovery_preview":
+        return { series_suffix: "B", first: "B-2026-001", second: "B-2026-002" };
       case "sync_recover_talonario":
         talon = { ...talon, holder_device_id: "me", holder_name: "Ordenador", is_this_device: true };
         return talon;
@@ -166,6 +168,7 @@ describe("sincronizar (ordenador)", () => {
 
     await fireEvent.click(screen.getByRole("button", { name: tt.recover }));
     const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText(/^Las facturas nuevas serán B-2026-001, B-2026-002…; las ya emitidas no cambian\./)).toBeTruthy();
     const confirm = within(dialog).getByRole("button", { name: tt.recover });
     await fireEvent.click(confirm);
     expect(await within(dialog).findByText(tt.recoverWrong)).toBeTruthy();
