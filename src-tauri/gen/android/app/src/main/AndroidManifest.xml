@@ -29,7 +29,10 @@
         android:label="@string/app_name"
         android:theme="@style/Theme.opendocx"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <!-- opendocx: adjustResize so Android 10 and older also report the keyboard
+             as an inset (MainActivity pads the view by it). -->
         <activity
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
             android:launchMode="singleTask"
             android:label="@string/main_activity_title"

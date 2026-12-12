@@ -56,6 +56,11 @@ Usa solo **datos inventados** (cliente «Cliente de Prueba S.L.», NIF `B0000000
    ✔ si no hay texto cortado ni hay que mover la pantalla hacia los lados.
 3. **Tema oscuro** del sistema. ✔ si todo se lee bien.
 4. **Bloqueo con PIN**: actívalo, cierra la app del todo y ábrela. ✔ si pide el PIN.
+5. **Barras del móvil**: mira la parte de arriba y la de abajo de cada pantalla, también con el móvil en horizontal.
+   ✔ si las pestañas y los botones no quedan debajo de la barra de estado (hora, batería), de la cámara
+   ni de la barra de navegación de abajo, y se pueden pulsar todos.
+6. **Teclado**: en «Nueva factura», escribe en el último campo de la pantalla (por ejemplo, el importe de la
+   última línea). ✔ si el teclado nunca tapa el campo en el que escribes ni el aviso de error.
 
 ## 7. Actualizar sin perder datos (versión N → N+1)
 1. Con la versión N instalada y datos de prueba dentro, instala la versión N+1 **encima** (sin desinstalar).

@@ -46,7 +46,8 @@
   .toaster {
     position: fixed;
     inset-inline: var(--space-3);
-    bottom: var(--space-3);
+    /* Clear of the phone's navigation bar when drawn edge to edge (0 on desktop). */
+    bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
     z-index: 50;
     display: flex;
     flex-direction: column;
