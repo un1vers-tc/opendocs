@@ -15,6 +15,7 @@ Tags: `(done)` built · `[CI]` verifiable only in GitHub Actions · `[user]` ver
 8. No OS keyring: secrets live in a local-only table. The DB is plaintext anyway, and the keyring adds a D-Bus build risk on Linux.
 9. Word-template import ships in two steps: pre-tagged .docx first (low risk), click-to-map UI second.
 10. Added what was missing: GDPR export/erase tasks, Android Auto Backup off, listener closed when nothing is paired, joining rules for two initialised devices, questions for the gestor. Removed: in-app purge of old invoices (SPEC: never deleted).
+11. Phase 3 review: QR read in the web view with jsQR instead of the barcode-scanner plugin (ML Kit is proprietary and reports to Google); `src-tauri/gen/android` committed with marked edits instead of regenerated in CI; a restored device never continues the old series (the «No he emitido ninguna factura después de esta copia» option is dropped).
 
 ## 1. Architecture and stack decisions
 
@@ -38,7 +39,7 @@ Tags: `(done)` built · `[CI]` verifiable only in GitHub Actions · `[user]` ver
 | Backup | ZIP encrypted with **age** (passphrase mode) | Published format; no custom header, nonce or AAD handling. |
 | Numbering | Single transferable lease for fiscal series; per-device counters for quotes/delivery notes (§5) | Exactly one writer per counter: duplicates are impossible by construction. |
 | Network policy | CSP `default-src 'self'`, no remote assets; sockets only in `crates/sync` and the opt-in AI command; minimal Tauri capabilities | Privacy by default is enforced, not just promised. |
-| Releases | Fixed `identifier` `es.opendocx.app` and `productName` (they also name `app_data_dir`); APK always signed with the same user-owned release keystore (`apksigner` after the build, so `gen/android` stays untouched); strictly increasing `version` → Android `versionCode`; NSIS and .deb upgrade in place; no updater plugin | Each release installs over the previous one and keeps its data; no network beyond LAN sync and opt-in AI. |
+| Releases | Fixed `identifier` `es.opendocx.app` and `productName` (they also name `app_data_dir`); APK always signed with the same user-owned release keystore (`apksigner` after the build, never Gradle signing config); `gen/android` committed with marked edits (docs/ANDROID.md); strictly increasing `version` → Android `versionCode`; NSIS and .deb upgrade in place; no updater plugin | Each release installs over the previous one and keeps its data; no network beyond LAN sync and opt-in AI. |
 | Formats | One `es.ts`; `Intl` es-ES with `useGrouping:"always"` (`1.234,56 €`), dates dd/mm/aaaa; inputs accept `,` and `.` | Spanish conventions; no parsing surprises. |
 
 ## 2. Libraries (all GPL-3.0-compatible; gate: `pnpm licenses:check`)
@@ -46,8 +47,10 @@ Tags: `(done)` built · `[CI]` verifiable only in GitHub Actions · `[user]` ver
 | Purpose | Package | Licence |
 |---|---|---|
 | App shell, dialogs, files, open folder | tauri 2, @tauri-apps/api, tauri-plugin-dialog, -fs, -opener | MIT OR Apache-2.0 |
-| QR scan / optional biometric unlock (Android) | tauri-plugin-barcode-scanner, tauri-plugin-biometric (official) | MIT OR Apache-2.0 |
-| Share sheet (Android) | in-repo Kotlin plugin `plugins/share` (ACTION_SEND + FileProvider) | GPL-3.0-or-later (ours) |
+| QR scan (Android) | jsQR in the web view (`getUserMedia`, lazy-loaded; CAMERA permission) | Apache-2.0 |
+| Backup files on the phone (`content://` save/open) | tauri-plugin-fs, mobile only, used from Rust | MIT OR Apache-2.0 |
+| Optional biometric unlock (3.14, not scheduled) | tauri-plugin-biometric (official) | MIT OR Apache-2.0 |
+| Share sheet (Android, follow-up) | in-repo Kotlin plugin `plugins/share` (ACTION_SEND + FileProvider) | GPL-3.0-or-later (ours) |
 | UI | svelte 5, vite, typescript, svelte-check, @lucide/svelte (icons) | MIT / MIT / Apache-2.0 / MIT / ISC |
 | SQLite | rusqlite (`bundled`), rusqlite_migration | MIT / Apache-2.0 |
 | IDs, time, JSON | uuid (v7), time, serde, serde_json | MIT OR Apache-2.0 |
@@ -69,7 +72,7 @@ Tags: `(done)` built · `[CI]` verifiable only in GitHub Actions · `[user]` ver
 | Tests | vitest, @testing-library/svelte, jsdom, axe-core; cargo test | MIT, MIT, MIT, MPL-2.0 |
 
 - **Allowlist:** MIT, Apache-2.0 (also WITH LLVM-exception), BSD-2/3-Clause, ISC, 0BSD, Zlib, BSL-1.0, MPL-2.0, Unicode-3.0, Unicode-DFS-2016, CC0-1.0, Unlicense, LGPL-2.1+/3.0, GPL-3.0-only/-or-later, OFL-1.1 (fonts), CC-BY-4.0 (data in dev dependencies only). `OR` passes if one side is allowed, `AND` only if all are. Anything else fails, including the OpenSSL licence; manual overrides need a written reason in the script.
-- **Rejected:** SheetJS (current builds only on its CDN), pdfmake/jsPDF (no tagged PDF), TipTap Pro (proprietary), SQLCipher, tokio, mdns-sd, keyring, cargo-deny/cargo-about, proptest, tauri-plugin-updater (no network auto-update).
+- **Rejected:** SheetJS (current builds only on its CDN), pdfmake/jsPDF (no tagged PDF), TipTap Pro (proprietary), SQLCipher, tokio, mdns-sd, keyring, cargo-deny/cargo-about, proptest, tauri-plugin-updater (no network auto-update), tauri-plugin-barcode-scanner (bundles Google ML Kit: proprietary, sends usage data).
 
 ## 3. Repository layout
 
@@ -79,6 +82,7 @@ Tags: `(done)` built · `[CI]` verifiable only in GitHub Actions · `[user]` ver
 docs/                SPEC PLAN PROGRESO COMPLIANCE PRIVACIDAD ACCESIBILIDAD PRUEBAS-DISPOSITIVO REVIEW-phaseN FABLE-N
 scripts/licenses.mjs pnpm licenses + cargo metadata -> THIRD_PARTY_LICENSES.md; exits 1 on a non-allowlisted licence
 scripts/sign-apk.sh  zipalign + apksigner with the release keystore named in git-ignored `keystore.properties`
+scripts/check-apk.sh application id, versionCode, Auto Backup off, allowed permissions · android-version.mjs (versionCode)
 src/main.ts          mounts App, calls initTheme()
 src/app/             App.svelte (tabs "Facturas y albaranes" | "Word y Excel" | "Ajustes"), lock screen
 src/lib/ui/          theme.css theme.svelte.ts toast.svelte.ts Toaster Tabs ThemeToggle Field Button Dialog Combobox Table
@@ -88,16 +92,17 @@ src/lib/             money.ts format.ts validate.ts
 src/features/        facturas/ (wizard clients catalogue documents payments reports templates export)
                      editor/ (tiptap ribbon spell export)  hoja/ (grid formulas io)
                      sync/ (pairing devices backup)  ajustes/ (issuer taxes privacy accessibility ai)
-src-tauri/           thin command layer: lib.rs commands/*.rs tauri.conf.json capabilities/ icons/
+src-tauri/           thin command layer: lib.rs commands/*.rs sync.rs backup.rs tauri.conf.json capabilities/ icons/
+  gen/android/       committed Android project; opendocx edits marked `opendocx:` (docs/ANDROID.md)
   resources/         fonts/Liberation*.ttf  dict/es_ES.{aff,dic}  typst/{factura,editor}.typ
 crates/core/         model money validate db (migrations, triggers) numbering hlc gdpr — no Tauri dependency
 crates/sync/         identity pairing channel protocol merge lease backup
 crates/export/       pdf (Typst) xlsx (report, sheet io) spell
-plugins/share/       Android share plugin (Kotlin)
+plugins/share/       Android share plugin (Kotlin) — follow-up, not built yet
 tests/fixtures/      money.json, numbering cases, invented sample template .docx
-.github/workflows/   ci.yml (check, test, licences, deb) · release.yml (deb+AppImage on ubuntu-22.04, NSIS on windows-latest, APK)
+.github/workflows/   ci.yml (check, test, licences, deb) · android.yml (APK build + check-apk; signing job, REVIEW-phase3 M6) · release.yml (deb+AppImage on ubuntu-22.04, NSIS on windows-latest, APK)
 ```
-Cargo workspace: `crates/*` + `src-tauri`. Never committed: `/data`, `*.opendocx-backup`, `.env`, `*.keystore`, `*.jks`, `keystore.properties`, `*.sqlite3*`, `exports/`, real logos. `src-tauri/gen/android` gets no hand edits (Android specifics live in plugins), so CI can regenerate it with `tauri android init`.
+Cargo workspace: `crates/*` + `src-tauri`. Never committed: `/data`, `*.opendocx-backup`, `.env`, `*.keystore`, `*.jks`, `*.idsig`, `keystore.properties`, `*.sqlite3*`, `exports/`, real logos. `src-tauri/gen/android` is committed (generated by Tauri CLI 2.13, then edited: Auto Backup and device transfer off, CAMERA, targetSdk 36, insets); CI builds it as is and never runs `tauri android init`. After a CLI update, regenerate aside and re-apply the `opendocx:` edits.
 
 ## 4. Data model (SQLite, migrations in `crates/core`)
 
@@ -147,9 +152,9 @@ Cargo workspace: `crates/*` + `src-tauri`. Never committed: `/data`, `*.opendocx
 - **Transfer** ("Traer el talonario a este dispositivo"): only inside a live authenticated session, after both sides have exchanged all changes. The holder commits (`holder = requester`, `epoch + 1`) and then sends the lease and fiscal counters. If the link drops, the row arrives at the next sync. Worst case nobody holds it for a while; two holders are impossible.
 - **Not the holder:** "Emitir" explains "El talonario está en «PC de casa»". If the peer is reachable, one confirmation syncs, transfers and issues. If not, the document stays a draft marked "lista para emitir" and can be shared as a PDF watermarked "BORRADOR — sin validez como factura".
 - **Forced recovery** ("Recuperar el talonario", holder lost or broken): typed confirmation, the lost device is revoked, `epoch + 1`, and `series_suffix` becomes a new recovery code (next letter B, C, … skipping A/P/R, plus this device's tag). The old series is closed and never continued, so invoices the lost device issued without syncing cannot collide. The suffix is sticky; Ajustes offers a return to the plain series at a year change once the lost device is re-paired or confirmed gone.
-- **Restore from backup** creates a new device identity and grants no lease. To issue: transfer from the live holder, or forced recovery. Only if the user ticks "No he emitido ninguna factura después de esta copia (fecha, última factura mostradas)" may the same series continue; the choice is logged.
+- **Restore from backup** creates a new device identity and tag and grants no lease. To issue: re-pair and transfer from the live holder, or forced recovery (new series). The same series never continues after a restore: the app cannot check that no invoice was issued after the copy, and one wrong answer would duplicate a number (decided at REVIEW-phase3; the old "No he emitido…" option is dropped).
 - **Merge:** lease → higher epoch wins whole row (equal epoch with different holders: lower device_id holds, the other stops issuing; their series codes differ, so no collision). Counters → `max(last_number)`, `max(last_issue_date)`.
-- Device tags are allocated by the pairing server from `device_registry` and never reused. Supported topology: one PC with the phones paired to it.
+- Device tags are allocated by the pairing server from `device_registry` and never reused. A restored registry may miss devices paired after the copy, so a restore first reserves the next 8 free tags (`reserved:<n>`, handed back only to the device that already has that tag) and then takes its own (REVIEW-phase3 H1). Supported topology: one PC with the phones paired to it.
 - Separate series are the safest reading of art. 6.1.a RD 1619/2012 for correctives and for recovery; the gestor confirms both.
 
 ## 6. Sync design
@@ -181,8 +186,8 @@ Cargo workspace: `crates/*` + `src-tauri`. Never committed: `/data`, `*.opendocx
 
 **Backup file `.opendocx-backup`** ("Exportar copia" / "Importar copia").
 - Content: ZIP{`manifest.json` (format 1, app_version, schema_version, created_at, installation_id, last numbers), `data.json` (all synced tables), `blobs/<hash>`}, encrypted as one **age** passphrase file (scrypt + ChaCha20-Poly1305). Work factor fixed at 2^16 (≈ 64 MiB, safe on a phone); import refuses factors above 2^18 and plaintext above 64 MiB.
-- Password: ≥ 10 characters, show/hide toggle, paste allowed, never stored, strength hint ("tres palabras"). Wrong password or damage → "Contraseña incorrecta o archivo dañado".
-- Import: "Fusionar" (sync merge rules; refused when both sides have issued invoices from different installations) or "Restaurar" (replace, typed confirmation, pre-restore snapshot). Neither grants the lease (§5).
+- Password: ≥ 10 characters, show/hide toggle, paste allowed, never stored, strength hint ("tres palabras"); the hint example and common passwords are refused (REVIEW-phase3 M5). Wrong password or damage → "Contraseña incorrecta o archivo dañado".
+- Import: "Fusionar" (sync merge rules, same quarantine reasons as sync; refused across installations) or "Restaurar" (replace, typed confirmation, pre-restore snapshot; this device's client erasures are re-applied; pairings start empty and peers are told which identity it replaces). Neither grants the lease (§5).
 - Reminder after 30 days without a backup. Fallback if `age` cannot be built for Android or pinned to that work factor: Argon2id (64 MiB, t=3) + XChaCha20-Poly1305 with the header as AAD.
 
 ## 7. Immutability and data lifecycle
@@ -194,7 +199,7 @@ Cargo workspace: `crates/*` + `src-tauri`. Never committed: `/data`, `*.opendocx
 - **Archive:** sticky flag that hides the document from default lists ("Mostrar archivadas"); data unchanged.
 - **GDPR erasure** ("Borrar datos de un cliente"): the client row is anonymised ("Cliente suprimido", other fields null, `erased_at`); snapshots in drafts, quotes and delivery notes are cleared; **issued invoices keep their data** (legal-obligation exception, GDPR art. 17.3.b). The warning names the usual retention periods (4 years tax, 6 years Código de Comercio; gestor confirms) and says older backup files and exported PDFs still hold the data. Erasure syncs as a sticky flag.
 - **No in-app purge** of issued invoices (SPEC: never deleted). Ajustes shows how many are older than 6 years; storage limitation after retention is an open point for the gestor.
-- **Portability** ("Exportar todos mis datos"): unencrypted ZIP with `data.json` + blobs, with a warning before saving.
+- **Portability** ("Exportar todos mis datos"): unencrypted folder, in a place the user picks (Google Drive warning), with `data.json`, `logo-<hash8>.png` and `plantillas/*.docx`; warning before saving.
 - **Verifactu seam:** `IssueHook` trait called inside `issue()` (no-op today); a future module would be a separate crate.
 
 ## 8. Phases (one task = one commit + PROGRESO.md update; every phase ends with the architect review → `docs/REVIEW-phaseN.md`, serious issues fixed, COMPLIANCE.md ticked)
@@ -258,11 +263,12 @@ Cargo workspace: `crates/*` + `src-tauri`. Never committed: `/data`, `*.opendocx
 - 3.9 phone layout for "Facturas": one column, 44 px targets, rem units (follows Android font size), bottom actions
 - 3.10 talonario UI: holder shown on the home screen, "Traer el talonario", "lista para emitir" drafts, draft-watermarked PDF
 - 3.11 "Exportar copia" / "Importar copia" screens (password, Fusionar / Restaurar, "Compartir" on the phone, file picker), backup reminder + "Restaurar" flow texts
-- 3.12 Android project: `tauri android init`, barcode-scanner (CAMERA; local-network permission if the target SDK requires it), Auto Backup off (check the merged manifest) [CI][user]
-- 3.13 share plugin (Kotlin) + "Compartir"; fallback: save to Documents with the dialog plugin [user]
-- 3.14 optional biometric / device-credential unlock [user]
+- 3.12 Android project committed in `gen/android`, QR read with jsQR in the web view (CAMERA), targetSdk 36 (37+ needs the local-network permission), Auto Backup off, checked by `check-apk.sh` (done) [CI][user]
+- 3.13 save/open backup copies with the system file screens (dialog + fs plugins) (done); share plugin (Kotlin) + "Compartir" is a follow-up [user]
+- 3.14 optional biometric / device-credential unlock — not done, not scheduled [user]
 - 3.15 release signing: keystore generated once on the user's machine (`keytool`, outside the repo, backed up, never committed); git-ignored `keystore.properties` read by `scripts/sign-apk.sh` (zipalign + apksigner, same key forever); Android CI job signs from secrets (base64 keystore + passwords); one COMPLIANCE.md §5 line for it [CI][user]
 - 3.16 `docs/PRUEBAS-DISPOSITIVO.md`: step-by-step checks for pairing, sync, share, TalkBack, system font size, update N → N+1 installs over and keeps data (a debug build has another key: uninstall it before real use) [user]
+- 3.17 REVIEW-phase3 fixes: H1 and M1–M4 before the phase closes; M5–M7 before an APK is shared
 - *Done when:* two DBs sync both ways over loopback with every sync test green; a backup round-trips; [CI] the APK builds signed with the release key; [user] QR pairing on real Wi-Fi works and the phone issues `2026-00N` after taking the talonario.
 
 **Phase 4 — "Word y Excel": editor**
@@ -340,14 +346,14 @@ pnpm tauri build --bundles nsis     # src-tauri\target\release\bundle\nsis\opend
 ```
 Unsigned installer: SmartScreen → "Más información" → "Ejecutar de todos modos". First pairing triggers the Windows Firewall prompt: allow "Redes privadas" only.
 
-**Android** [CI][user]: JDK 17, Android SDK (platform + build-tools requested by `tauri android init`), NDK; set `ANDROID_HOME` and `NDK_HOME`.
+**Android** [CI][user]: JDK 17+ (CI uses 21), Android SDK (compileSdk 37 + build-tools), NDK; set `ANDROID_HOME` and `NDK_HOME`. `src-tauri/gen/android` is committed: never run `tauri android init` (docs/ANDROID.md).
 ```
-rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
-pnpm tauri android init             # once (CI: every run)
+rustup target add aarch64-linux-android          # the APK is arm64 only (64-bit phones)
 pnpm tauri android dev              # phone over USB
 pnpm tauri android build --apk --target aarch64
+scripts/check-apk.sh <apk> "$(node scripts/android-version.mjs)"   # id, versionCode, Auto Backup off, permissions
 ```
-Sign every release with the same keystore: create it once (`keytool -genkeypair -v -keystore ~/opendocx-release.jks -alias opendocx -keyalg RSA -keysize 4096 -validity 10000`), back it up with its passwords outside the repo, point the git-ignored `keystore.properties` at it and run `scripts/sign-apk.sh`; CI reads the same keystore from secrets. Update with `adb install -r` or by opening the APK: Android installs over the old version only if the key matches and `versionCode` is higher. Windows/Linux updates: run the new setup .exe / `sudo apt install ./opendocx_<version>_amd64.deb`. CI workflows are committed but stay unverified until the user pushes to GitHub.
+Sign every release with the same keystore: create it once (`keytool -genkeypair -v -keystore ~/opendocx-release.jks -alias opendocx -keyalg RSA -keysize 4096 -validity 10000`), back it up with its passwords outside the repo, point the git-ignored `keystore.properties` at it and run `scripts/sign-apk.sh`; CI reads the same keystore from secrets, only in a separate signing job on tags with a protected environment (REVIEW-phase3 M6). Update with `adb install -r` or by opening the APK: Android installs over the old version only if the key matches and `versionCode` is higher. Windows/Linux updates: run the new setup .exe / `sudo apt install ./opendocx_<version>_amd64.deb`. CI workflows are committed but stay unverified until the user pushes to GitHub.
 
 ## 11. Main risks and fallbacks
 | Risk | Fallback |
@@ -357,5 +363,6 @@ Sign every release with the same keystore: create it once (`keytool -genkeypair 
 | UDP broadcast blocked by the router | Address QR / paste; last known addresses |
 | Click-to-map template UI (2.4) proves too hard | Ship 2.2–2.3 (pre-tagged .docx) and document the tags |
 | TLS backend licence for the AI feature | Keep `ai` feature-gated and out of release builds until the gate passes |
-| Auto Backup flag cannot be set without editing `gen/android` | Commit `gen/android` from the user's machine with that one change |
+| Auto Backup flag cannot be set without editing `gen/android` | Done: `gen/android` committed with the marked edits; `check-apk.sh` re-checks every built APK |
+| QR decoding in the web view too slow or camera blocked | Paste the pairing text (always offered) |
 | Release keystore lost or another key used | Android refuses the update: sync to the PC or export a backup, uninstall, install, re-pair or restore; keep two copies of the keystore |

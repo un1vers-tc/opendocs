@@ -102,7 +102,7 @@ Fix: start the name with the visible text, e.g. `useThisLabel: "Usar esta: «{no
 - **L11** `export_all` leaves out imported templates, the style and the series starts, and it saves the logo as `blobs/<hash>` with no extension (`privacy.rs:120-147`). Add `templates` plus their blobs and `style`, and name files `logo-<hash8>.png`. If folders `-2`…`-99` all exist, the loop ends on an existing folder and overwrites it (`files.rs:322-327`). Return an error instead.
 - **L12** Erasure clears draft rectificativas too. They can then no longer be issued (the client is required, and the erased client cannot be picked again), although art. 15 may still oblige the rectification. Skip `kind = 'rectificativa'` drafts in `privacy.rs:59`, or re-copy the original's snapshot in `issue`. Client data typed in draft notes or line descriptions stays: say so in the warning.
 - **L13** `settings::style` returns the stored value without checking it. An invalid accent (a future sync, a manual edit) makes `rgb(d.accent)` fail, and then every PDF fails (`settings.rs:203-205`, `factura.typ:7`). Fall back to `DocumentStyle::default()` when `contrast_on_white` is `None` or below 4.5.
-- **L14** PLAN §7 says portability is a ZIP; the code writes a folder. The architect will align PLAN §7 at the next plan update. No code change.
+- **L14** PLAN §7 says portability is a ZIP; the code writes a folder. The architect will align PLAN §7 at the next plan update. No code change. — **Closed** at the Phase 3 review (PLAN §7 now describes the folder).
 
 ## Legal checks (docs/COMPLIANCE.md)
 

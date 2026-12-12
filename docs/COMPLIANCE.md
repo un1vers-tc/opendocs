@@ -18,25 +18,25 @@ Legend: `[ ]` pending · `[x]` done and verified · `[~]` partial (note the gap)
 - [x] Total; all amounts rounded to 2 decimals
 - [x] Corrective invoice: own series `R-`, references original number + date, states the reason; never dated before the original; an ordinary invoice cannot have a negative total
 - [x] Issued invoices cannot be deleted or edited — only corrected (rectificativa) or archived — triggers (REPLACE too, `recursive_triggers`), API and UI; footer frozen at issue
-- [~] Numbers never duplicated across devices (offline numbering design, see PLAN.md) — single lease + `UNIQUE`; multi-device sync is Phase 3
+- [~] Numbers never duplicated across devices (offline numbering design, see PLAN.md) — single lease + `UNIQUE`; transfer (commit then send), forced recovery with a new series, joining rule and max-merged counters tested over loopback; issuing blocked by unread number conflicts. Gaps: a restored device takes its tag from the copy's old device list, so two recoveries can open the same series (REVIEW-phase3 H1); «Fusionar» conflicts do not block issuing (M3)
 - [x] VAT / IRPF / reverse-charge options are settings, not hardcoded
 - [~] Every export carries the mandatory fields — PDF, built-in .docx and example Word template ✔; imported Word templates: missing tags reported only at import, not enforced when saving, `{tipo}` not required (REVIEW-phase2 H1, M2)
 - [x] Quarterly .xlsx for the gestor: issued facturas + rectificativas by issue date, negative rows kept, totals row (REVIEW-phase2 L5 for the VAT-rate column)
 
 ## 2. Verifactu — RD 1007/2023
-- [x] No "certified", "homologado", "Verifactu" or "legally guaranteed" claim in app, README or store text (phase 0; re-scan every phase — re-scanned phase 2)
+- [x] No "certified", "homologado", "Verifactu" or "legally guaranteed" claim in app, README or store text (phase 0; re-scan every phase — re-scanned phase 3)
 - [x] No submission of records to AEAT, no hash chaining presented as compliance
 - [x] Notice in Ajustes and README: "opendocx genera plantillas. Consulta con tu gestor su uso para facturar."
 - [x] Design keeps a seam for a future, separate Verifactu module (`IssueHook`)
 
 ## 3. Data protection — GDPR / LOPDGDD
 - [x] All data stays on the user's devices (OS user-data dir, outside the repo) — SQLite in the app-data dir; exports go to a folder the user sees (Drive notice)
-- [x] No telemetry, analytics or ads; no network except local Wi-Fi sync and opt-in AI (CSP `connect-src` = IPC only; re-check when sync/AI land)
-- [ ] Backups and sync encrypted (standard libraries, no custom crypto)
+- [x] No telemetry, analytics or ads; no network except local Wi-Fi sync and opt-in AI (CSP `connect-src` = IPC only; re-checked phase 3: sockets only in Rust, TCP/UDP 47615 to private-range addresses only, listener only while unlocked and a device is linked; AI not built)
+- [x] Backups and sync encrypted (standard libraries, no custom crypto) — Noise XXpsk3/KKpsk2 via `snow`, HKDF-SHA256 (RustCrypto); copies are `age` passphrase files (scrypt 2^16); keys, PSKs and pairings never synced or copied; loopback tests. Gap: weak copy passwords accepted (REVIEW-phase3 M5)
 - [x] App lock with PIN or device lock — Argon2id, recovery code, auto-lock; changing or removing it needs the current PIN
 - [x] Export all data (portability) — folder with `data.json` (settings, look, clients, catalogue, documents, templates), `logo-<hash8>.png` and `plantillas/*.docx` (Ajustes → Privacidad); you choose the folder, with a warning for Google Drive (REVIEW-phase2 M4, L11)
-- [~] Erase a client's personal data; keep tax-required invoice data, with retention warning — «Borrar cliente» keeps the data in a hidden row, deleted drafts keep it, «Duplicar» copies it back, copies remain on disk (REVIEW-phase2 H2, M3)
-- [~] Untrusted imported files (Word templates): macros refused; external links / active content and inflated size not checked yet (REVIEW-phase2 M1, L2)
+- [~] Erase a client's personal data; keep tax-required invoice data, with retention warning — anonymised row, snapshots and pre-migration copies cleaned (REVIEW-phase2 H2, M3 fixed per PROGRESO); erasure syncs as sticky and survives «Fusionar». Gaps: «Restaurar» an older copy brings the client back (REVIEW-phase3 M1); sync scrubs pending rectificativas (M2); crash leftovers of copy work folders (L10)
+- [x] Untrusted imported files — Word templates: macros, external links / active content refused, 100 MiB inflated / 2000 parts (REVIEW-phase2 M1, L2, `src/lib/export/template.ts`); backup copies: file size, scrypt work factor, ZIP entries, blob hashes, integrity check and exact schema
 - [ ] AI: clear notice + explicit consent before any text leaves the device; API key stored locally only
 - [x] Privacy notice: `docs/PRIVACIDAD.md` + screen in Ajustes
 - [~] Android: Auto Backup and device-to-device transfer off (`allowBackup="false"`, data-extraction and full-backup rules exclude every domain); permissions INTERNET + CAMERA only (QR read in the web view with jsQR, no Google ML Kit); `scripts/check-apk.sh` checks the built APK — unverified until CI/device [CI][user]
@@ -44,23 +44,23 @@ Legend: `[ ]` pending · `[x]` done and verified · `[~]` partial (note the gap)
 ## 4. USA
 - [x] No data collection of any kind (no CCPA/CPRA obligations from tracking)
 - [~] WCAG 2.2 AA (Section 508 / ADA reference level) — see section 6; shell + Facturas + Ajustes
-- [~] Encryption only through published open-source libraries — Argon2 (RustCrypto) for the PIN; sync and backup in Phase 3
+- [x] Encryption only through published open-source libraries — Argon2 (RustCrypto) for the PIN; `snow` (Noise) + HKDF for sync; `age` for copies
 
 ## 5. Open-source licences
 - [x] Project licence GPL-3.0-or-later (`LICENSE`)
 - [~] `THIRD_PARTY_LICENSES.md` generated; licence check script fails on incompatible licences — passes in CI (Linux); fails open on Windows paths (M1); full licence texts and NOTICE files in `THIRD_PARTY_NOTICES.txt`, shipped in the installers with LICENSE (M2, L13)
 - [x] Arial not bundled; Liberation Sans/Serif embedded in the PDF; .docx names Arial / Times New Roman only
 - [x] No secrets, personal data, real invoices or logos in the repository (`.gitignore`; scanned at Phase 1)
-- [~] APK release signing: one user-owned key forever (created once with `keytool` outside the repo and backed up; `*.jks`, `*.keystore`, `keystore.properties` git-ignored); `scripts/sign-apk.sh` (zipalign + apksigner, refuses a keystore inside the repo, an unignored settings file or, with `certSha256`, any other key; passwords never printed); CI job `android.yml` signs from secrets; versionCode derived from the version (`scripts/android-version.mjs`) — unverified until CI runs [CI][user]
+- [~] APK release signing: one user-owned key forever (created once with `keytool` outside the repo and backed up; `*.jks`, `*.keystore`, `keystore.properties` git-ignored); `scripts/sign-apk.sh` (zipalign + apksigner, refuses a keystore inside the repo, an unignored settings file or, with `certSha256`, any other key; passwords never printed); CI job `android.yml` signs from secrets; versionCode derived from the version (`scripts/android-version.mjs`) — unverified until CI runs [CI][user]. Gap: CI signs on PRs in the same job as build-time code (REVIEW-phase3 M6)
 
 ## 6. Accessibility — WCAG 2.2 AA
 - [~] 2.1.1 / 2.1.2 Everything operable by keyboard, no traps — shell + Facturas + Ajustes
-- [~] 2.4.3 / 2.4.7 / 2.4.11 Logical focus order, visible focus, focus not obscured — Facturas + Ajustes; focus kept on delete confirmation (REVIEW-phase1 M6)
+- [~] 2.4.3 / 2.4.7 / 2.4.11 Logical focus order, visible focus, focus not obscured — Facturas + Ajustes + sync/backup screens; focus kept on delete confirmation (REVIEW-phase1 M6); Android system bars / keyboard insets missing (REVIEW-phase3 M7) [user]
 - [~] 1.3.1 / 4.1.2 Semantic HTML, labels on every field, ARIA only where needed — shell + Facturas + Ajustes; every field labelled, axe tests per screen; label in name (2.5.3) fails in «Plantillas de Word» (REVIEW-phase2 M6)
-- [~] 4.1.3 Status messages announced (e.g. "Factura guardada") — Toaster live region; `announce()` for saves, exports, template import and erasure; screen-reader check pending
+- [~] 4.1.3 Status messages announced (e.g. "Factura guardada") — Toaster live region; `announce()` for saves, exports, template import, erasure, sync results, pairing, copies; double reading in the pairing dialog (REVIEW-phase3 L9); screen-reader check pending
 - [~] 1.4.3 / 1.4.11 Contrast ≥ 4.5:1 text, ≥ 3:1 UI, light and dark themes — tokens tested; shell + Facturas + Ajustes
 - [~] 1.4.1 Colour never the only cue (paid / pending has text + icon) — Facturas states in words plus icon (✔ paid, ⏳ pending, ⚠ overdue); editor not built
-- [~] 1.4.4 / 1.4.10 Text to 200 % and reflow without loss; follows Android font size — text size 100/125/150 % in Ajustes; manual check of the invoice form and view at 200 % and 360 px pending; Android not checked
+- [~] 1.4.4 / 1.4.10 Text to 200 % and reflow without loss; follows Android font size — text size 100/125/150 % in Ajustes; phone layout: tables become cards, one-column actions, checked at 360 px (320 px pending, REVIEW-phase3 L16); Android font size [user]
 - [~] 2.5.8 Targets ≥ 24×24 px (44×44 px in "Facturas") — shell + Facturas + Ajustes
 - [~] 3.3.1 / 3.3.3 Plain-language errors next to the field, with a fix suggestion — forms done; issue problems not yet linked to their fields (REVIEW-phase1 L2)
 - [~] 2.3.1 / 2.3.3 No flashing; respects reduced motion — shell + Facturas + Ajustes
