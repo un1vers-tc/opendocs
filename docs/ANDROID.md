@@ -14,6 +14,15 @@ Our edits:
 - `res/xml/data_extraction_rules.xml`, `res/xml/backup_rules.xml`: exclude every domain.
 - `app/build.gradle.kts`: `targetSdk = 36`. Apps targeting 37+ fall under Android's local network
   protection; raise it only together with a runtime permission request and a sync test on a phone.
+- `MainActivity.kt`: after `enableEdgeToEdge()`, the content view is padded by the system bars,
+  display cutout and keyboard insets, which are then consumed (WCAG 2.4.11, 44 px targets at the
+  edges). `AndroidManifest.xml`: `windowSoftInputMode="adjustResize"` so Android ≤ 10 reports the
+  keyboard as an inset. Fallback in the web view: `viewport-fit=cover` (`index.html`) and
+  `env(safe-area-inset-*)` padding on `body` (`src/lib/ui/theme.css`) and the toasts. Checks:
+  PRUEBAS-DISPOSITIVO §6.5–6.6 [user].
+
+**64-bit phones only («solo móviles de 64 bits»)**: CI and the README build `--target aarch64`
+(arm64-v8a). Add `armv7-linux-androideabi` (and `--target armv7`) only if a user's phone is 32-bit.
 
 After a Tauri CLI update: move `gen/android` aside, run `pnpm tauri android init --ci`, re-apply
 the `opendocx:` edits, compare, and let CI run `check-apk.sh`.
@@ -35,6 +44,17 @@ Follow-up [user]: a share sheet («Compartir» by WhatsApp/e-mail) needs a small
 (`ACTION_SEND` + the existing FileProvider, cache path only).
 
 **Signing**: README «Firmar el APK», `scripts/sign-apk.sh`, `.github/workflows/android.yml`.
+CI has two jobs. `build` runs on every push and pull request with no secrets; it builds, runs
+`check-apk.sh` (id, versionCode, no Auto Backup, not debuggable, permissions; prints
+targetSdkVersion) and uploads the unsigned APK. `sign` (`needs: build`) runs only on a `v*` tag
+push or a `workflow_dispatch` from `main`, in the `android-release` environment. It installs and
+builds nothing: it downloads the artifact and signs it with `$ANDROID_HOME/build-tools/36.0.0`
+passed as `OPENDOCX_BUILD_TOOLS` (absolute; `sign-apk.sh` and `check-apk.sh` then never look in
+PATH). All actions are pinned by commit SHA.
+**The user must create the `android-release` environment** (Settings → Environments) with
+themselves as **required reviewer**, deployment branches and tags limited to `main` and `v*`, and
+the four `ANDROID_KEY*` secrets as environment secrets (not repository secrets; delete old
+repository copies). Without the environment's secrets the `sign` job fails; `build` still works.
 
 **Licences**: the Gradle dependencies inside the APK (AndroidX, Material, Kotlin stdlib, all
 Apache-2.0) are not listed by `pnpm licenses:check` yet; add them before sharing an APK (5.8b).

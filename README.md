@@ -106,6 +106,7 @@ pnpm tauri android build --apk --target aarch64
 ```
 
 El APK sin firmar queda en `src-tauri/gen/android/app/build/outputs/apk/universal/release/`.
+Funciona **solo en móviles de 64 bits** (arm64); no se instala en móviles de 32 bits.
 
 #### Firmar el APK (siempre con la misma clave)
 
@@ -140,10 +141,19 @@ desinstalar (se borran los datos del móvil) y volver a instalar.
 `versionCode = X × 1 000 000 + Y × 1 000 + Z`, que siempre crece si Y y Z son menores que 1000.
 `node scripts/android-version.mjs` lo comprueba.
 
-**GitHub Actions (opcional):** crea los secretos `ANDROID_KEYSTORE_BASE64` (lo que muestra
-`base64 -w0 ~/claves-opendocx/opendocx-release.jks`), `ANDROID_KEYSTORE_PASSWORD`,
-`ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`, y la variable `ANDROID_CERT_SHA256` con el valor de
-`certSha256`. El flujo «Android» firma el APK con esa misma clave y lo deja para descargar.
+**GitHub Actions (opcional):** el flujo «Android» compila y comprueba el APK en cada cambio, **sin
+firmar y sin acceso a la clave**. Solo lo firma el trabajo `sign`, y solo con una etiqueta `v*`
+(por ejemplo `v0.2.0`) o al lanzarlo a mano desde `main`, después de que tú lo apruebes. Para
+activarlo, en Settings → Environments crea el entorno `android-release`:
+1. Marca «Required reviewers» y ponte a ti como revisor.
+2. En «Deployment branches and tags» elige «Selected branches and tags» y añade `main` y `v*`.
+3. Añade como **secretos del entorno** (no del repositorio) `ANDROID_KEYSTORE_BASE64` (lo que
+   muestra `base64 -w0 ~/claves-opendocx/opendocx-release.jks`), `ANDROID_KEYSTORE_PASSWORD`,
+   `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`, y la variable `ANDROID_CERT_SHA256` con el valor
+   de `certSha256`. Si ya los tenías como secretos del repositorio, bórralos de allí.
+
+El APK firmado con esa misma clave queda para descargar en la ejecución del flujo
+(`opendocx_<versión>_android`).
 
 Una versión de prueba (`pnpm tauri android dev`) lleva otra clave: desinstálala antes de instalar
 la versión firmada.
