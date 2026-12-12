@@ -757,6 +757,7 @@
   }
   .row > :global(*) {
     flex: 1 1 12rem;
+    min-width: 0;
   }
   fieldset {
     border: 1px solid var(--border);

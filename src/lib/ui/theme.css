@@ -256,6 +256,24 @@ fieldset {
   min-width: 0;
 }
 
+/* Large text on a narrow screen (WCAG 1.4.10 at 320 px and 200 % text,
+   REVIEW-phase3 L16): controls, buttons and label–value lists shrink and wrap
+   instead of pushing past the edge. */
+input,
+select,
+textarea,
+.btn,
+legend {
+  max-width: 100%;
+  min-width: 0;
+}
+.btn,
+legend,
+dt,
+dd {
+  overflow-wrap: anywhere;
+}
+
 /* Phone layout (task 3.9): one column and full-width main buttons. Sizes stay
    in rem, so the phone's own font size still applies. */
 @media (max-width: 40rem) {

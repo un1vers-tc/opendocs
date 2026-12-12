@@ -146,11 +146,13 @@
   }
   .color-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
-    gap: var(--space-3);
+    gap: 0 var(--space-3);
   }
   .color-row > :global(.field) {
-    flex: 1 1 auto;
+    flex: 1 1 12rem;
+    min-width: 0;
   }
   .picker {
     flex: none;

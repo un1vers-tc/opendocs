@@ -64,6 +64,14 @@
     background: var(--bg);
     color: var(--text);
     padding: var(--space-4);
+    overflow-wrap: anywhere;
+  }
+  /* Phone or large text: a fixed small gutter so long words still fit (REVIEW-phase3 L16). */
+  @media (max-width: 40rem) {
+    dialog {
+      max-width: calc(100vw - 16px);
+      padding: var(--space-3);
+    }
   }
   dialog::backdrop {
     background: rgb(0 0 0 / 0.5);
