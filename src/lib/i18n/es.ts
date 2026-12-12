@@ -690,12 +690,14 @@ export const es = {
       make: "Hacer copia de seguridad",
       password: "Contraseña de la copia",
       passwordHint:
-        "Al menos 10 letras. Lo más fácil: tres palabras que recuerdes, por ejemplo «tejado azul limón».",
+        "Al menos 10 letras. Lo más fácil: tres palabras tuyas que recuerdes, como en «tejado azul limón» (esa no vale: es el ejemplo).",
       repeat: "Repite la contraseña",
       show: "Ver la contraseña",
       forgetWarning:
         "Apunta la contraseña en un papel. Si la olvidas, nadie podrá abrir la copia.",
       tooShort: "La contraseña debe tener al menos 10 letras o números.",
+      weak: "Esa contraseña es fácil de adivinar. Usa tres palabras tuyas que no estén en el ejemplo.",
+      passwordMissing: "Escribe la contraseña de la copia.",
       mismatch: "Las dos contraseñas no coinciden.",
       save: "Guardar copia",
       cancel: "Cancelar",
@@ -712,7 +714,7 @@ export const es = {
       onlyHere:
         "Este dispositivo tiene {n} facturas emitidas que no están en la copia. Si restauras, dejarán de verse aquí (se guarda una copia de los datos de ahora).",
       merge: "Fusionar",
-      mergeHelp: "Añade lo que falta en este dispositivo. No borra nada.",
+      mergeHelp: "Añade lo que falta y trae los cambios más recientes de la copia.",
       restore: "Restaurar",
       restoreHelp: "Sustituye todos los datos de este dispositivo por los de la copia.",
       merged: "Copia fusionada: {a} datos añadidos y {u} actualizados.",
@@ -722,10 +724,10 @@ export const es = {
         "Los datos de este dispositivo se sustituirán por los de la copia. Para confirmar, escribe RESTAURAR.",
       confirmWord: "RESTAURAR",
       confirmLabel: "Escribe RESTAURAR",
-      confirmWrong: "Escribe RESTAURAR, en mayúsculas, para confirmar.",
+      confirmWrong: "Escribe la palabra RESTAURAR para confirmar.",
       restored: "Datos restaurados.",
       talonario:
-        "Este dispositivo ya no tiene el talonario de facturas. Para emitir facturas, pásalo desde el dispositivo que lo tiene (Sincronizar) o recupéralo si ese dispositivo se perdió.",
+        "Vuelve a vincular el móvil (Ajustes → Sincronizar con el móvil). Si el talonario estaba en este dispositivo y no lo tiene otro, usa «Recuperar el talonario»: las facturas nuevas seguirán una serie nueva.",
       reload: "Abrir los datos restaurados",
     },
     folderTitle: "Carpeta de los documentos",
@@ -783,6 +785,8 @@ export const es = {
       pin_not_set: "No hay ningún PIN puesto.",
       not_supported: "Esto no se puede hacer en este dispositivo.",
       backup_password_too_short: "La contraseña de la copia debe tener al menos 10 letras o números.",
+      backup_password_weak:
+        "Esa contraseña es fácil de adivinar. Usa tres palabras tuyas que no estén en el ejemplo ni en tus datos.",
       backup_wrong_password_or_damaged:
         "Contraseña incorrecta o archivo dañado. Revisa la contraseña o elige otra copia.",
       backup_work_factor_too_high: "Este archivo no parece una copia de opendocx.",

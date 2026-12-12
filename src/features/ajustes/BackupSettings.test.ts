@@ -9,7 +9,7 @@ import BackupSettings from "./BackupSettings.svelte";
 const t = es.ajustes.backup;
 type Calls = [string, Record<string, unknown>][];
 const DAY = 24 * 60 * 60 * 1000;
-const PASSWORD = "tejado azul limón";
+const PASSWORD = "furgoneta llana yeso";
 const passwordLabel = new RegExp(`^${t.password}`);
 
 function backend(options: { last?: number | null; onlyHere?: number; wrongPassword?: boolean } = {}): Calls {
@@ -77,6 +77,9 @@ describe("copia de seguridad", () => {
     await fireEvent.input(password!, { target: { value: "corta" } });
     await fireEvent.click(screen.getByRole("button", { name: t.save }));
     expect(await screen.findByText(t.tooShort)).toBeTruthy();
+    await fireEvent.input(password!, { target: { value: "tejado azul limón" } });
+    await fireEvent.click(screen.getByRole("button", { name: t.save }));
+    expect(await screen.findByText(t.weak)).toBeTruthy();
     await fireEvent.input(password!, { target: { value: PASSWORD } });
     await fireEvent.input(repeat!, { target: { value: "otra cosa distinta" } });
     await fireEvent.click(screen.getByRole("button", { name: t.save }));
@@ -90,7 +93,7 @@ describe("copia de seguridad", () => {
     expect(calls).toContainEqual(["export_backup", { password: PASSWORD }]);
   });
 
-  it("checks a copy, warns about invoices only here and restores after typing RESTAURAR", async () => {
+  it("checks a copy, warns about invoices only here and restores after typing restaurar (any case)", async () => {
     const calls = backend({ onlyHere: 2 });
     render(BackupSettings);
     await fireEvent.click(await screen.findByRole("button", { name: t.choose }));
@@ -106,7 +109,7 @@ describe("copia de seguridad", () => {
     expect(await screen.findByText(t.confirmWrong)).toBeTruthy();
     expect(calls.some(([c]) => c === "restore_backup")).toBe(false);
 
-    await fireEvent.input(screen.getByLabelText(t.confirmLabel), { target: { value: "RESTAURAR" } });
+    await fireEvent.input(screen.getByLabelText(t.confirmLabel), { target: { value: "restaurar" } });
     await fireEvent.click(confirm);
     expect(await screen.findByText(t.talonario)).toBeTruthy();
     expect(calls).toContainEqual(["restore_backup", { password: PASSWORD }]);

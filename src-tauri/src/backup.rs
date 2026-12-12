@@ -42,9 +42,23 @@ pub fn last_backup(state: State<'_, AppState>) -> Result<Option<i64>, CommandErr
     Ok(settings::get_local(db.conn(), backup::LAST_BACKUP_KEY)?)
 }
 
-fn check_password(password: &str) -> Result<(), CommandError> {
+/// Refuses short or easy-to-guess copy passwords (REVIEW-phase3 M5), including
+/// ones built from the contractor's own details.
+fn check_password(state: &State<'_, AppState>, password: &str) -> Result<(), CommandError> {
     if password.chars().count() < backup::MIN_PASSWORD_CHARS {
         return Err(BackupError::PasswordTooShort.into());
+    }
+    let db = open_db(state)?; // refused while the app is locked
+    let issuer = settings::issuer(db.conn())?.unwrap_or_default();
+    let personal = [
+        issuer.legal_name.as_str(),
+        issuer.nif.as_str(),
+        issuer.phone.as_str(),
+        issuer.email.as_str(),
+        issuer.city.as_str(),
+    ];
+    if opendocx_core::password::is_weak(password, &personal) {
+        return Err(CommandError::code("backup_password_weak"));
     }
     Ok(())
 }
@@ -57,8 +71,7 @@ pub fn export_backup(
     state: State<'_, AppState>,
     password: String,
 ) -> Result<Option<SavedBackup>, CommandError> {
-    check_password(&password)?;
-    drop(open_db(&state)?); // refused while the app is locked
+    check_password(&state, &password)?;
     save_backup(&app, &state, &password)
 }
 

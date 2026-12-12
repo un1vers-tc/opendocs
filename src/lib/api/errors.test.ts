@@ -36,6 +36,7 @@ describe("every error of the core has a Spanish message", () => {
   const syncRs = readFileSync(join(coreDir, "../../../src-tauri/src/sync.rs"), "utf8");
   const pairingFailures = syncRs.slice(syncRs.indexOf("PAIRING_FAILURES"));
   const syncCommands = syncRs.split("#[cfg(test)]")[0]!;
+  const backupCommands = readFileSync(join(coreDir, "../../../src-tauri/src/backup.rs"), "utf8").split("#[cfg(test)]")[0]!;
   const backupCodeFn = backupRs.slice(backupRs.indexOf("pub fn code"), backupRs.indexOf("impl fmt::Display"));
 
   const codes = new Set([
@@ -48,6 +49,7 @@ describe("every error of the core has a Spanish message", () => {
     ...matches(syncSources, /refuse\(&mut channel, "([a-z_]+)"\)/g),
     ...matches(syncErrorFn, /=> "([a-z_]+)"/g),
     ...matches(syncCommands, /(?:code|with_reason)\("([a-z_]+)"/g),
+    ...matches(backupCommands, /code\("([a-z_]+)"/g),
     ...matches(pairingFailures.slice(0, pairingFailures.indexOf("];")), /"([a-z_]+)"/g),
     ...["pair_refused", "peer_error", "schema_mismatch", "different_installation"],
   ]);

@@ -14,12 +14,13 @@
     restoreBackup,
     type BackupInfo,
   } from "../../lib/api/backup";
-  import { errorMessage } from "../../lib/api/errors";
+  import { errorMessage, toApiError } from "../../lib/api/errors";
   import { displayDate, todayIso } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
   import Field from "../../lib/ui/Field.svelte";
+  import { isWeakPassword } from "../../lib/password";
   import { focusLater } from "../../lib/ui/focusLater";
   import { announce } from "../../lib/ui/toast.svelte";
 
@@ -84,8 +85,9 @@
 
   function save(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if ([...password].length < MIN_PASSWORD_CHARS) {
-      errors = { password: t.tooShort };
+    const tooEasy = [...password].length < MIN_PASSWORD_CHARS ? t.tooShort : isWeakPassword(password) ? t.weak : null;
+    if (tooEasy) {
+      errors = { password: tooEasy };
       void focusLater('[name="backup_password"]');
       return Promise.resolve();
     }
@@ -96,7 +98,16 @@
     }
     errors = {};
     return work(async () => {
-      const result = await exportBackup(password);
+      let result;
+      try {
+        result = await exportBackup(password);
+      } catch (error) {
+        // The backend also refuses passwords built from the contractor's details.
+        if (!toApiError(error).code.startsWith("backup_password_")) throw error;
+        errors = { password: errorMessage(error) };
+        void focusLater('[name="backup_password"]');
+        return;
+      }
       if (!result) return;
       saved = result.path;
       savedDrive = result.google_drive;
@@ -121,7 +132,7 @@
   function check(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (!importPassword) {
-      importError = t.tooShort;
+      importError = t.passwordMissing;
       return Promise.resolve();
     }
     return work(async () => {
@@ -154,7 +165,7 @@
   }
 
   const restore = () => {
-    if (confirmText.trim() !== t.confirmWord) {
+    if (confirmText.trim().toUpperCase() !== t.confirmWord) {
       confirmError = t.confirmWrong;
       return;
     }
