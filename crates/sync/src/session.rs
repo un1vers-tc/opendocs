@@ -7,7 +7,7 @@ use crate::channel::{self, Channel, Incoming, Mode, SESSION_PARAMS};
 use crate::error::{Error, Result};
 use crate::identity::{self, Identity};
 use opendocx_core::db::Db;
-use std::net::TcpStream;
+use std::net::{SocketAddr, TcpStream};
 
 /// Client: opens a session with the paired device `peer_device_id`.
 pub fn open(
@@ -28,6 +28,32 @@ pub fn open(
         .build_initiator()?;
     let state = channel::handshake(&mut stream, state, |_| Ok(()))?;
     Channel::new(stream, state)
+}
+
+/// Client: opens a session with `peer_device_id` at the first of `addrs`
+/// that proves to be it. Anyone on the network can answer discovery or sit
+/// on an old address, so a failed connection or handshake moves on to the
+/// next address. `None` if no address accepted a connection; otherwise the
+/// channel or the last error.
+pub fn open_any(
+    db: &Db,
+    identity: &Identity,
+    peer_device_id: &str,
+    addrs: &[SocketAddr],
+) -> Option<Result<Channel>> {
+    let mut last = None;
+    for addr in addrs {
+        let Ok(stream) = TcpStream::connect_timeout(addr, channel::CONNECT_TIMEOUT) else {
+            continue;
+        };
+        match open(db, identity, peer_device_id, stream) {
+            Ok(channel) => return Some(Ok(channel)),
+            // Not paired here (refused before any network use): no address helps.
+            Err(Error::Refused(code)) => return Some(Err(Error::Refused(code))),
+            Err(error) => last = Some(Err(error)),
+        }
+    }
+    last
 }
 
 /// An answered session: the channel, the client's device id and its first
@@ -170,6 +196,43 @@ mod tests {
         let stream = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         let failed = open(&client.0, &client.1, &server_device, stream).map(|_| ());
         assert_eq!(code(failed), Some("not_paired"));
+    }
+
+    #[test]
+    fn a_false_discovery_answer_does_not_hide_the_real_computer() {
+        let (server_db, server_id) = device();
+        let client = device();
+        trust(&server_db, &client.1, 7);
+        trust(&client.0, &server_id, 7);
+        let server_device = server_id.device_id().to_owned();
+        // Someone else answers first (another device, other keys), and an old
+        // address is no longer in use; the real computer comes last.
+        let impostor = || {
+            let (db, id) = device();
+            let (port, handle) = echo_server(db, id);
+            (SocketAddr::from((Ipv4Addr::LOCALHOST, port)), handle)
+        };
+        let (fake, fake_server) = impostor();
+        let closed = {
+            let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+            listener.local_addr().unwrap()
+        };
+        let (port, server) = echo_server(server_db, server_id);
+        let real = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+        let mut channel = open_any(&client.0, &client.1, &server_device, &[fake, closed, real])
+            .unwrap()
+            .unwrap();
+        channel.send(b"hola").unwrap();
+        assert_eq!(channel.recv().unwrap(), b"hola");
+        assert!(server.join().unwrap().is_ok());
+        assert!(fake_server.join().unwrap().is_err());
+
+        // Only the impostor: its handshake error; nothing listening: None.
+        let (fake, fake_server) = impostor();
+        let failed = open_any(&client.0, &client.1, &server_device, &[fake]).unwrap();
+        assert_eq!(failed.err().map(|e| e.code()), Some("handshake_failed"));
+        assert!(fake_server.join().unwrap().is_err());
+        assert!(open_any(&client.0, &client.1, &server_device, &[closed]).is_none());
     }
 
     #[test]

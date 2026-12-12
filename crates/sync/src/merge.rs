@@ -17,10 +17,10 @@
 use crate::error::{Error, Result};
 use crate::rows::{self, Change, Row, Table};
 use opendocx_core::db::{now_ms, WriteTx};
-use opendocx_core::documents;
 use opendocx_core::error::Error as CoreError;
 use opendocx_core::model::DeviceRegistry;
 use opendocx_core::settings::{KEY_DEVICES, KEY_INSTALLATION};
+use opendocx_core::{documents, privacy};
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
@@ -134,21 +134,42 @@ pub struct Quarantined {
     pub table_name: String,
     pub reason: String,
     pub seen: bool,
+    /// Number of the refused document (`2026-001`, `PB-2026-003`…), so the
+    /// user can tell the gestor which one.
+    pub display_number: Option<String>,
+}
+
+impl Quarantined {
+    /// True if this alert stops invoices from being issued until it is read.
+    pub fn blocks_issuing(&self) -> bool {
+        documents::BLOCKING_SYNC_REASONS.contains(&self.reason.as_str())
+    }
 }
 
 /// Rows refused by sync, newest first.
 pub fn quarantined(conn: &Connection) -> Result<Vec<Quarantined>> {
     let mut statement = conn.prepare(
-        "SELECT id, at, peer, table_name, reason, seen FROM sync_quarantine ORDER BY id DESC",
+        "SELECT id, at, peer, table_name, reason, seen, row_json FROM sync_quarantine
+         ORDER BY id DESC",
     )?;
     let rows = statement.query_map([], |row| {
+        let table_name: String = row.get(3)?;
+        let display_number = if table_name == "documents" {
+            serde_json::from_str::<Value>(&row.get::<_, String>(6)?)
+                .ok()
+                .and_then(|json| json.get("display_number")?.as_str().map(str::to_owned))
+                .filter(|number| !number.is_empty())
+        } else {
+            None
+        };
         Ok(Quarantined {
             id: row.get(0)?,
             at: row.get(1)?,
             peer: row.get(2)?,
-            table_name: row.get(3)?,
+            table_name,
             reason: row.get(4)?,
             seen: row.get(5)?,
+            display_number,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -255,13 +276,14 @@ fn is_erased(row: &Row) -> bool {
 }
 
 /// Clears the client's data from every document that may still change
-/// (drafts, quotes, delivery notes), as erasing on this device does.
+/// (drafts, quotes, delivery notes; not a pending rectificativa), as erasing
+/// on this device does ([`privacy::SCRUBBABLE_DOCS`]).
 fn scrub_documents(tx: &WriteTx<'_>, client_id: &str) -> Result<()> {
     let ids: Vec<String> = {
-        let mut statement = tx.prepare(
-            "SELECT id FROM documents WHERE client_id = ?1
-             AND NOT (status = 'emitida' AND kind IN ('factura', 'rectificativa'))",
-        )?;
+        let mut statement = tx.prepare(&format!(
+            "SELECT id FROM documents WHERE client_id = ?1 AND {}",
+            privacy::SCRUBBABLE_DOCS
+        ))?;
         let rows = statement.query_map([client_id], |row| row.get(0))?;
         rows.collect::<rusqlite::Result<_>>()?
     };
@@ -336,7 +358,8 @@ fn hash_matches(tx: &WriteTx<'_>, id: &str) -> bool {
 }
 
 /// After a draft, quote or delivery note arrived: if its client was erased
-/// here, its copy of the client's data is cleared again.
+/// here, its copy of the client's data is cleared again (a pending
+/// rectificativa keeps it, [`privacy::SCRUBBABLE_DOCS`]).
 fn scrub_if_client_erased(tx: &WriteTx<'_>, remote: &Row) -> Result<()> {
     if is_issued_fiscal(remote) {
         return Ok(());
@@ -558,6 +581,11 @@ mod tests {
                 "content_hash_mismatch"
             ]
         );
+        // Each alert says which number it is about, and all of them block.
+        for alert in quarantined(pc.db.conn()).unwrap() {
+            assert_eq!(alert.display_number.as_deref(), Some("2026-001"));
+            assert!(alert.blocks_issuing());
+        }
 
         // Issuing waits until the user has read the alerts.
         let next = testutil::draft(&mut pc, DocKind::Factura, &client_id);
@@ -588,5 +616,44 @@ mod tests {
         let stored = documents::get(pc.db.conn(), &invoice.id).unwrap();
         assert!(stored.archived);
         assert_eq!(stored.paid_at.as_deref(), Some("2026-03-04"));
+    }
+
+    #[test]
+    fn a_pending_rectificativa_keeps_an_erased_client_through_sync() {
+        let (mut pc, client_id) = testutil::pc();
+        let mut phone = testutil::Device::new();
+        testutil::pair(&mut pc, &mut phone);
+        let draft = testutil::draft(&mut pc, DocKind::Factura, &client_id);
+        let invoice = testutil::issue(&mut pc, &draft.id).unwrap();
+        let corrective = pc
+            .db
+            .write(|tx| documents::rectify(tx, &invoice.id, "Precio mal puesto"))
+            .unwrap();
+        let quote = testutil::draft(&mut pc, DocKind::Presupuesto, &client_id);
+        testutil::sync(&mut phone, &mut pc);
+
+        // The PC erases the client; the erasure travels both ways and back.
+        pc.db
+            .write(|tx| opendocx_core::clients::delete_client(tx, &client_id))
+            .unwrap();
+        testutil::sync(&mut phone, &mut pc);
+        testutil::sync(&mut phone, &mut pc);
+        for device in [&pc, &phone] {
+            let conn = device.db.conn();
+            let kept = documents::get(conn, &corrective.id).unwrap();
+            assert_eq!(kept.client, corrective.client);
+            assert!(documents::get(conn, &quote.id).unwrap().client.is_none());
+            let erased: Option<i64> = conn
+                .query_row(
+                    "SELECT erased_at FROM clients WHERE id = ?1",
+                    [&client_id],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert!(erased.is_some());
+        }
+        let issued = testutil::issue(&mut pc, &corrective.id).unwrap();
+        assert_eq!(issued.display_number.as_deref(), Some("R-2026-001"));
+        assert_eq!(issued.client, corrective.client);
     }
 }

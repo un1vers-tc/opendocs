@@ -147,7 +147,18 @@ pub fn sync(
     stream: TcpStream,
     options: &SyncOptions,
 ) -> Result<SyncReport> {
-    let mut channel = session::open(db, identity, peer, stream)?;
+    let channel = session::open(db, identity, peer, stream)?;
+    sync_over(db, peer, channel, options)
+}
+
+/// Client: syncs with the paired device `peer` over a session already open
+/// ([`session::open`] or [`session::open_any`]).
+pub fn sync_over(
+    db: &mut Db,
+    peer: &str,
+    mut channel: Channel,
+    options: &SyncOptions,
+) -> Result<SyncReport> {
     let addr = channel.peer_addr().map(|a| a.to_string());
     let outcome = converse(db, &mut channel, peer, options, Role::Client, None);
     finish(db.conn(), peer, addr.as_deref(), &outcome)?;

@@ -216,6 +216,9 @@ pub struct BackupInfo {
     pub invoices_only_here: i64,
 }
 
+/// Name start of the work folders (they hold a plaintext copy of the data).
+const WORK_PREFIX: &str = ".opendocx-backup-";
+
 /// Temporary folder next to the database (never in the user's export folder),
 /// removed when dropped.
 struct WorkDir(PathBuf);
@@ -227,10 +230,31 @@ impl WorkDir {
             .and_then(Path::parent)
             .map(Path::to_path_buf)
             .unwrap_or_else(std::env::temp_dir);
-        let path = parent.join(format!(".opendocx-backup-{}", new_id()));
+        let path = parent.join(format!("{WORK_PREFIX}{}", new_id()));
         std::fs::create_dir_all(&path)?;
         Ok(WorkDir(path))
     }
+}
+
+/// Removes the work folders a crash left next to the database file (each
+/// holds a plaintext copy of the data). Call it while no copy is being made
+/// or opened: at start-up and when a client's data is erased. Returns how
+/// many were removed; does nothing for an in-memory database.
+pub fn remove_work_dirs(db: &Db) -> CoreResult<usize> {
+    let Some(parent) = db.path().and_then(Path::parent) else {
+        return Ok(0);
+    };
+    let mut removed = 0;
+    for entry in std::fs::read_dir(parent)? {
+        let entry = entry?;
+        let stale = entry.file_name().to_string_lossy().starts_with(WORK_PREFIX)
+            && entry.file_type()?.is_dir();
+        if stale {
+            std::fs::remove_dir_all(entry.path())?;
+            removed += 1;
+        }
+    }
+    Ok(removed)
 }
 
 impl Drop for WorkDir {
@@ -243,11 +267,12 @@ fn sql_path(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    hex(&Sha256::digest(bytes))
 }
 
 // ------------------------------------------------------------------ export
@@ -417,6 +442,39 @@ fn decrypt(src: &Path, password: &str) -> Result<Vec<u8>> {
     Ok(plaintext)
 }
 
+/// Largest manifest accepted (a short JSON summary).
+const MAX_MANIFEST: u64 = 1024 * 1024;
+
+/// Copies one ZIP entry into `out` through a small buffer, so a large
+/// database never sits whole in memory (phones with 2–3 GB of RAM).
+/// `unpacked` counts every byte against [`MAX_UNPACKED`]. Reading to the end
+/// checks the CRC: a read error means a damaged copy; a write error is a
+/// real disk error.
+fn copy_entry(
+    entry: &mut impl Read,
+    out: &mut impl Write,
+    mut hasher: Option<&mut Sha256>,
+    unpacked: &mut u64,
+) -> Result<()> {
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = match entry.read(&mut buf) {
+            Ok(0) => return Ok(()),
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => return Err(BackupError::WrongPasswordOrDamaged),
+        };
+        *unpacked += n as u64;
+        if *unpacked > MAX_UNPACKED {
+            return Err(BackupError::TooLarge);
+        }
+        if let Some(hasher) = hasher.as_deref_mut() {
+            hasher.update(&buf[..n]);
+        }
+        out.write_all(&buf[..n])?;
+    }
+}
+
 fn unpack(db: &Db, src: &Path, password: &str) -> Result<Unpacked> {
     let plaintext = decrypt(src, password)?;
     fn damaged<E>(_: E) -> BackupError {
@@ -435,26 +493,33 @@ fn unpack(db: &Db, src: &Path, password: &str) -> Result<Unpacked> {
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index).map_err(damaged)?;
         let name = entry.name().map_err(damaged)?.into_owned();
-        let mut bytes = Vec::new();
-        // The CRC is checked when the entry is read to its end.
-        (&mut entry)
-            .take(MAX_UNPACKED - unpacked + 1)
-            .read_to_end(&mut bytes)
-            .map_err(damaged)?;
-        unpacked += bytes.len() as u64;
-        if unpacked > MAX_UNPACKED {
-            return Err(BackupError::TooLarge);
-        }
         if name == MANIFEST && manifest.is_none() {
-            manifest = Some(serde_json::from_slice(&bytes).map_err(damaged)?);
-        } else if name == DATABASE && !has_database {
-            std::fs::write(work.0.join(DATABASE), &bytes)?;
-            has_database = true;
-        } else if let Some(hash) = name.strip_prefix(BLOBS) {
-            if !blobs::is_hash(hash) || sha256_hex(&bytes) != hash || !hashes.insert(hash.into()) {
+            let mut bytes = Vec::new();
+            copy_entry(
+                &mut (&mut entry).take(MAX_MANIFEST + 1),
+                &mut bytes,
+                None,
+                &mut unpacked,
+            )?;
+            if bytes.len() as u64 > MAX_MANIFEST {
                 return Err(BackupError::WrongPasswordOrDamaged);
             }
-            std::fs::write(work.0.join("blobs").join(hash), &bytes)?;
+            manifest = Some(serde_json::from_slice(&bytes).map_err(damaged)?);
+        } else if name == DATABASE && !has_database {
+            let mut file = std::fs::File::create(work.0.join(DATABASE))?;
+            copy_entry(&mut entry, &mut file, None, &mut unpacked)?;
+            has_database = true;
+        } else if let Some(hash) = name.strip_prefix(BLOBS) {
+            if !blobs::is_hash(hash) || !hashes.insert(hash.to_owned()) {
+                return Err(BackupError::WrongPasswordOrDamaged);
+            }
+            let path = work.0.join("blobs").join(hash);
+            let mut hasher = Sha256::new();
+            let mut file = std::fs::File::create(&path)?;
+            copy_entry(&mut entry, &mut file, Some(&mut hasher), &mut unpacked)?;
+            if hex(&hasher.finalize()) != hash {
+                return Err(BackupError::WrongPasswordOrDamaged);
+            }
         } else {
             return Err(BackupError::WrongPasswordOrDamaged);
         }
@@ -571,13 +636,21 @@ fn with_attached<T>(db: &Db, path: &Path, f: impl FnOnce(&Connection) -> Result<
 
 // ----------------------------------------------------------------- restore
 
+/// Tags a restore keeps free for devices paired after the copy was made: the
+/// copy's device list does not know them, and a tag must never be given twice
+/// (two recoveries would open the same invoice series).
+pub const RESERVED_TAGS: usize = 8;
+
 /// "Restaurar": replaces the data of this device with the copy. A snapshot of
 /// the current database is taken first, this device gets a new identity (so
 /// peers never confuse it with the device that made the copy) and the
 /// talonario is not granted. The new identity is registered with a new series
-/// tag, named `device_name` or, if `None`, after the device that made the copy
-/// plus " (restaurado)". Device keys, pairings and sync state start empty;
-/// this device's preferences, PIN, recent files and unread sync alerts stay.
+/// tag, after [`RESERVED_TAGS`] tags kept for devices paired since the copy,
+/// named `device_name` or, if `None`, after the device that made the copy
+/// plus " (restaurado)"; its entry lists the identities it replaces. Clients
+/// erased here stay erased (GDPR art. 17). Device keys, pairings and sync
+/// state start empty; this device's preferences, PIN, recent files and unread
+/// sync alerts stay.
 pub fn restore(
     db: &mut Db,
     blobs_dir: &Path,
@@ -587,6 +660,7 @@ pub fn restore(
 ) -> Result<RestoreReport> {
     let path = db.path().ok_or(BackupError::NeedsFile)?.to_path_buf();
     let unpacked = unpack(db, src, password)?;
+    let erased = erased_here(db.conn())?;
     let mut restored = open_checked(&unpacked)?;
     let device_id = restored.device_id().to_owned();
     let previous_device = db.device_id().to_owned();
@@ -594,6 +668,9 @@ pub fn restore(
     let source = &unpacked.manifest.device_id;
     let device_tag = restored.write(|tx| {
         continue_clock(tx)?;
+        for erasure in &erased {
+            erase_again(tx, erasure)?;
+        }
         let name = match device_name {
             Some(name) if !name.trim().is_empty() => name.trim().to_owned(),
             _ => {
@@ -605,7 +682,20 @@ pub fn restore(
                 format!("{source} (restaurado)")
             }
         };
+        settings::reserve_device_tags(tx, RESERVED_TAGS)?;
         let tag = settings::register_device(tx, tx.device_id(), &name)?;
+        let mut registry = settings::device_registry(tx)?;
+        if let Some(entry) = registry.get_mut(tx.device_id()) {
+            for old in [previous_device.as_str(), source.as_str()] {
+                if !old.is_empty()
+                    && old != tx.device_id()
+                    && !entry.replaces.iter().any(|r| r == old)
+                {
+                    entry.replaces.push(old.to_owned());
+                }
+            }
+        }
+        settings::set(tx, settings::KEY_DEVICES, &registry)?;
         audit::record(
             tx,
             "backup_restored",
@@ -673,6 +763,56 @@ fn continue_clock(tx: &WriteTx<'_>) -> CoreResult<()> {
         "UPDATE local_meta SET value = ?1 WHERE key = 'seq' AND value < ?1",
         [seq],
     )?;
+    Ok(())
+}
+
+/// A client erased on this device: id, first erasure time, deleted.
+struct Erasure {
+    client: String,
+    at: i64,
+    deleted: bool,
+}
+
+/// Clients erased on this device (by their row or by the audit log), so a
+/// restored copy cannot bring their data back.
+fn erased_here(conn: &Connection) -> Result<Vec<Erasure>> {
+    Ok(conn
+        .prepare(
+            "SELECT e.id, MIN(e.at), COALESCE(MAX(c.deleted), 0) FROM (
+               SELECT id, erased_at AS at FROM clients WHERE erased_at IS NOT NULL
+               UNION ALL
+               SELECT entity_id, at FROM audit_log
+                WHERE action = 'client_erased' AND entity_id IS NOT NULL) e
+             LEFT JOIN clients c ON c.id = e.id
+             GROUP BY e.id ORDER BY e.id",
+        )?
+        .query_map([], |row| {
+            Ok(Erasure {
+                client: row.get(0)?,
+                at: row.get(1)?,
+                deleted: row.get(2)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+/// Erases a client of the restored copy again, as the user did here: the row
+/// is anonymised and documents that may still change lose the data
+/// ([`privacy::SCRUBBABLE_DOCS`]). A client the copy never had is skipped.
+fn erase_again(tx: &WriteTx<'_>, erasure: &Erasure) -> CoreResult<()> {
+    match privacy::erase_client_at(tx, &erasure.client, erasure.at) {
+        Ok(_) => {}
+        Err(CoreError::NotFound(_)) => return Ok(()),
+        Err(other) => return Err(other),
+    }
+    if erasure.deleted {
+        let stamp = tx.stamp()?;
+        tx.execute(
+            "UPDATE clients SET deleted = 1, hlc = ?2, local_seq = ?3
+             WHERE id = ?1 AND deleted = 0",
+            rusqlite::params![erasure.client, stamp.hlc, stamp.seq],
+        )?;
+    }
     Ok(())
 }
 
@@ -794,8 +934,25 @@ struct Merger<'a, 'b> {
     max_hlc: String,
 }
 
-fn is_constraint(error: &rusqlite::Error) -> bool {
-    error.sqlite_error_code() == Some(ErrorCode::ConstraintViolation)
+/// The quarantine reason for a document row the database refused, with the
+/// same codes as sync (`merge.rs`), so the same alerts block issuing:
+/// `number_collision` (an issued invoice whose number exists here),
+/// `duplicate_number` (a quote or delivery note), `rejected` (a trigger or
+/// other rule). `None`: not a refusal but a real database error.
+fn refusal_reason(error: &rusqlite::Error, issued_fiscal: bool) -> Option<&'static str> {
+    match error {
+        rusqlite::Error::SqliteFailure(failure, _)
+            if failure.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE =>
+        {
+            Some(if issued_fiscal {
+                "number_collision"
+            } else {
+                "duplicate_number"
+            })
+        }
+        _ if error.sqlite_error_code() == Some(ErrorCode::ConstraintViolation) => Some("rejected"),
+        _ => None,
+    }
 }
 
 impl Merger<'_, '_> {
@@ -1011,13 +1168,15 @@ impl Merger<'_, '_> {
         Ok(())
     }
 
-    /// Documents that may still change lose the data of erased clients.
+    /// Documents that may still change lose the data of erased clients (a
+    /// pending rectificativa keeps it, [`privacy::SCRUBBABLE_DOCS`]).
     fn clear_erased_snapshots(&mut self) -> Result<()> {
         let ids: Vec<String> = self
             .tx
             .prepare(&format!(
-                "SELECT id FROM documents WHERE NOT ({FISCAL_ISSUED}) AND client_id IN
-                 (SELECT id FROM clients WHERE erased_at IS NOT NULL)"
+                "SELECT id FROM documents WHERE {} AND client_id IN
+                 (SELECT id FROM clients WHERE erased_at IS NOT NULL)",
+                privacy::SCRUBBABLE_DOCS
             ))?
             .query_map([], |row| row.get(0))?
             .collect::<rusqlite::Result<_>>()?;
@@ -1065,7 +1224,7 @@ impl Merger<'_, '_> {
             .collect::<rusqlite::Result<_>>()?;
         for ((id, theirs_hlc, theirs_issued, theirs_hash, theirs_archived), ours) in rows {
             let Some((_, ours_hlc, ours_issued, ours_hash, ours_archived)) = ours else {
-                self.copy_document(&id, &theirs_hlc, true)?;
+                self.copy_document(&id, &theirs_hlc, theirs_issued, true)?;
                 continue;
             };
             if ours_issued {
@@ -1073,7 +1232,7 @@ impl Merger<'_, '_> {
                     continue;
                 }
                 if theirs_hash != ours_hash {
-                    self.quarantine("documents", "id", &id, "issued_document_differs")?;
+                    self.quarantine("documents", "id", &id, "content_hash_mismatch")?;
                     continue;
                 }
                 // Only the payment (last writer wins) and the archive flag
@@ -1109,23 +1268,29 @@ impl Merger<'_, '_> {
                     self.report.updated += 1;
                 }
             } else if theirs_issued || theirs_hlc > ours_hlc {
-                self.copy_document(&id, &theirs_hlc, false)?;
+                self.copy_document(&id, &theirs_hlc, theirs_issued, false)?;
             }
         }
         Ok(())
     }
 
-    fn copy_document(&mut self, id: &str, hlc: &str, added: bool) -> Result<()> {
+    fn copy_document(
+        &mut self,
+        id: &str,
+        hlc: &str,
+        issued_fiscal: bool,
+        added: bool,
+    ) -> Result<()> {
         match self.try_copy_row("documents", "id", id)? {
             Ok(_) => {
                 self.seen(hlc);
                 self.count(added);
                 Ok(())
             }
-            Err(e) if is_constraint(&e) => {
-                self.quarantine("documents", "id", id, "document_number_conflict")
-            }
-            Err(e) => Err(e.into()),
+            Err(e) => match refusal_reason(&e, issued_fiscal) {
+                Some(reason) => self.quarantine("documents", "id", id, reason),
+                None => Err(e.into()),
+            },
         }
     }
 

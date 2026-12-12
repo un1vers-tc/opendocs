@@ -17,11 +17,13 @@
 
 use crate::commands::{open_db, AppState, CommandError, CommandResult};
 use opendocx_core::db::{now_ms, Db};
-use opendocx_core::{audit, numbering, settings};
+use opendocx_core::model::{DeviceRegistry, DocKind};
+use opendocx_core::{audit, dates, numbering, settings};
 use opendocx_sync::identity::{self, Identity, Peer};
 use opendocx_sync::pairing::{self, DeviceInfo, PairRequest, PairingCode, PairingOffer};
 use opendocx_sync::protocol::{self, LeaseMove, SyncOptions, SyncReport};
 use opendocx_sync::server::{self, Served, ServerState};
+use opendocx_sync::session;
 use opendocx_sync::{channel, lease, merge, DEFAULT_SYNC_PORT};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -172,6 +174,9 @@ pub struct DeviceView {
     pub holds_talonario: bool,
     /// A computer that waits for connections; phones start the sync themselves.
     pub listens: bool,
+    /// Name of the device that restored a copy in its place («Sustituido por
+    /// «…»»): it is no longer synced automatically; offer «Desvincular».
+    pub replaced_by: Option<String>,
 }
 
 /// What started a sync.
@@ -246,8 +251,10 @@ pub struct SyncStatus {
     pub last_sync_at: Option<i64>,
     /// What the last sync started here did.
     pub last_round: Option<SyncSummary>,
-    /// Sync alerts not read yet (issuing invoices waits for them).
+    /// Sync alerts not read yet.
     pub unread_alerts: usize,
+    /// The unread ones that stop invoices from being issued.
+    pub blocking_alerts: usize,
     /// «Traer el talonario» waits for the holder to connect.
     pub talonario_request_pending: bool,
 }
@@ -296,6 +303,10 @@ pub struct SyncAlert {
     pub table: String,
     /// `number_collision`, `content_hash_mismatch`, `edited_after_issue`…
     pub reason: String,
+    /// Issuing invoices waits until this alert is read.
+    pub blocking: bool,
+    /// Number of the document it is about, if any.
+    pub display_number: Option<String>,
 }
 
 // ------------------------------------------------------------------ runtime
@@ -799,7 +810,8 @@ impl Shared {
             };
             let peer = pairing::pair(&mut db, &identity, &offer, &me).map_err(fail)?;
             let holder = numbering::lease(db.conn())?.map(|lease| lease.holder_device);
-            device_view(&db, &peer, holder.as_deref())?
+            let registry = settings::device_registry(db.conn())?;
+            device_view(&db, &peer, holder.as_deref(), &registry)?
         };
         {
             let mut inner = self.lock();
@@ -819,11 +831,14 @@ impl Shared {
         }
         let _session = self.session();
         let (mut db, identity) = self.open_session_db()?;
+        let registry = settings::device_registry(db.conn())?;
         let linked: Vec<Peer> = identity::peers(db.conn())
             .map_err(fail)?
             .into_iter()
             .filter(|peer| peer.revoked_at.is_none())
             .filter(|peer| only.is_none_or(|id| id == peer.device_id))
+            // A device replaced by a restored copy only fails: not on its own.
+            .filter(|peer| trigger.by_user() || replaced_by(&registry, &peer.device_id).is_none())
             .collect();
         let (targets, others): (Vec<Peer>, Vec<Peer>) =
             linked.into_iter().partition(|peer| listens(&peer.platform));
@@ -848,24 +863,28 @@ impl Shared {
             if self.host.is_locked() {
                 break;
             }
+            // A false discovery answer must not hide the computer: every
+            // candidate address is tried until one passes the handshake.
             let addrs = candidates(found.get(&peer.device_id).copied(), &peer.last_addrs);
-            let Some(stream) = connect_any(&addrs) else {
+            let Some(opened) = session::open_any(&db, &identity, &peer.device_id, &addrs) else {
                 summary.devices.push(PeerOutcome::new(peer, "unreachable"));
                 continue;
             };
             let mut options = SyncOptions::new(self.config.blobs_dir.clone());
             options.want_lease = trigger == Trigger::Talonario;
-            let outcome =
-                match protocol::sync(&mut db, &identity, &peer.device_id, stream, &options) {
-                    Ok(report) => PeerOutcome {
-                        report: Some(report),
-                        ..PeerOutcome::new(peer, "synced")
-                    },
-                    Err(error) => PeerOutcome {
-                        code: Some(error.code().to_owned()),
-                        ..PeerOutcome::new(peer, "failed")
-                    },
-                };
+            let synced = opened.and_then(|channel| {
+                protocol::sync_over(&mut db, &peer.device_id, channel, &options)
+            });
+            let outcome = match synced {
+                Ok(report) => PeerOutcome {
+                    report: Some(report),
+                    ..PeerOutcome::new(peer, "synced")
+                },
+                Err(error) => PeerOutcome {
+                    code: Some(error.code().to_owned()),
+                    ..PeerOutcome::new(peer, "failed")
+                },
+            };
             summary.devices.push(outcome);
         }
         summary.devices.extend(
@@ -1311,12 +1330,6 @@ fn candidates(found: Option<SocketAddr>, last_addrs: &[String]) -> Vec<SocketAdd
     out
 }
 
-fn connect_any(addrs: &[SocketAddr]) -> Option<TcpStream> {
-    addrs
-        .iter()
-        .find_map(|addr| TcpStream::connect_timeout(addr, channel::CONNECT_TIMEOUT).ok())
-}
-
 /// This computer's local-network addresses for the pairing QR, most likely
 /// first. Asks the routing table which local address would reach a private
 /// destination: a UDP `connect` sends no packet.
@@ -1389,7 +1402,28 @@ fn device_name(db: &Db) -> String {
         .unwrap_or_else(|| "Dispositivo".to_owned())
 }
 
-fn device_view(db: &Db, peer: &Peer, holder: Option<&str>) -> CoreResult<DeviceView> {
+/// The name of the device whose registry entry says it replaces `device_id`
+/// (it restored a backup copy in its place).
+fn replaced_by(registry: &DeviceRegistry, device_id: &str) -> Option<String> {
+    registry
+        .iter()
+        .find(|(id, entry)| *id != device_id && entry.replaces.iter().any(|r| r == device_id))
+        .map(|(_, entry)| entry.name.trim().to_owned())
+        .map(|name| {
+            if name.is_empty() {
+                "Dispositivo".to_owned()
+            } else {
+                name
+            }
+        })
+}
+
+fn device_view(
+    db: &Db,
+    peer: &Peer,
+    holder: Option<&str>,
+    registry: &DeviceRegistry,
+) -> CoreResult<DeviceView> {
     let (last_sync_at, last_error): (Option<i64>, Option<String>) = db.conn().query_row(
         "SELECT MAX(last_sync_at), MAX(last_error) FROM sync_state WHERE peer_device_id = ?1",
         [&peer.device_id],
@@ -1406,15 +1440,17 @@ fn device_view(db: &Db, peer: &Peer, holder: Option<&str>) -> CoreResult<DeviceV
         last_error,
         holds_talonario: holder == Some(peer.device_id.as_str()),
         listens: listens(&peer.platform),
+        replaced_by: replaced_by(registry, &peer.device_id),
     })
 }
 
 fn linked_devices(db: &Db) -> CommandResult<Vec<DeviceView>> {
     let holder = numbering::lease(db.conn())?.map(|lease| lease.holder_device);
+    let registry = settings::device_registry(db.conn())?;
     let peers = identity::peers(db.conn()).map_err(fail)?;
     let mut out = Vec::new();
     for peer in peers.iter().filter(|peer| peer.revoked_at.is_none()) {
-        out.push(device_view(db, peer, holder.as_deref())?);
+        out.push(device_view(db, peer, holder.as_deref(), &registry)?);
     }
     Ok(out)
 }
@@ -1432,10 +1468,13 @@ fn talonario_view(db: &Db, request_pending: bool) -> CommandResult<TalonarioView
             request_pending: false,
         });
     };
+    let registry = settings::device_registry(db.conn())?;
+    // A holder replaced by a restored copy cannot hand the talonario over.
     let peer = identity::peer(db.conn(), &lease.holder_device)
         .map_err(fail)?
-        .filter(|peer| peer.revoked_at.is_none());
-    let holder_name = settings::device_registry(db.conn())?
+        .filter(|peer| peer.revoked_at.is_none())
+        .filter(|peer| replaced_by(&registry, &peer.device_id).is_none());
+    let holder_name = registry
         .get(&lease.holder_device)
         .map(|entry| entry.name.trim().to_owned())
         .filter(|name| !name.is_empty())
@@ -1591,11 +1630,11 @@ pub fn sync_status(
         let db = open_db(&state)?;
         let devices = linked_devices(&db)?;
         let last = devices.iter().filter_map(|d| d.last_sync_at).max();
-        let unread = merge::quarantined(db.conn())
+        let unread: Vec<merge::Quarantined> = merge::quarantined(db.conn())
             .map_err(fail)?
-            .iter()
+            .into_iter()
             .filter(|alert| !alert.seen)
-            .count();
+            .collect();
         (devices.len(), last, unread)
     };
     let pending = sync.shared.lease_request_pending();
@@ -1609,7 +1648,8 @@ pub fn sync_status(
         devices,
         last_sync_at,
         last_round: inner.last_round.clone(),
-        unread_alerts: unread,
+        unread_alerts: unread.len(),
+        blocking_alerts: unread.iter().filter(|a| a.blocks_issuing()).count(),
         talonario_request_pending: pending,
     })
 }
@@ -1671,6 +1711,32 @@ pub fn sync_recover_talonario(
     talonario_view(&db, false)
 }
 
+/// What «Recuperar el talonario» would open: the first numbers of the new
+/// invoice series, shown before the user confirms.
+#[derive(Debug, Serialize)]
+pub struct RecoveryPreview {
+    pub series_suffix: String,
+    pub first: String,
+    pub second: String,
+}
+
+fn recovery_preview(db: &Db, today: &str) -> CommandResult<RecoveryPreview> {
+    let series_suffix = lease::recovery_suffix(db.conn(), db.device_id()).map_err(fail)?;
+    let series = numbering::series_code(DocKind::Factura, &series_suffix, "");
+    let year = dates::year(today);
+    let next = numbering::peek_number(db.conn(), &series, year)?;
+    Ok(RecoveryPreview {
+        first: numbering::display_number(&series, year, next),
+        second: numbering::display_number(&series, year, next + 1),
+        series_suffix,
+    })
+}
+
+#[tauri::command]
+pub fn sync_recovery_preview(state: State<'_, AppState>) -> CommandResult<RecoveryPreview> {
+    recovery_preview(&*open_db(&state)?, &dates::today_local())
+}
+
 /// Unread sync alerts, newest first.
 #[tauri::command]
 pub fn sync_alerts(state: State<'_, AppState>) -> CommandResult<Vec<SyncAlert>> {
@@ -1695,11 +1761,13 @@ pub fn sync_alerts(state: State<'_, AppState>) -> CommandResult<Vec<SyncAlert>> 
         .filter(|alert| !alert.seen)
         .map(|alert| SyncAlert {
             device_name: name_of(&alert.peer),
+            blocking: alert.blocks_issuing(),
             id: alert.id,
             at: alert.at,
             device_id: alert.peer,
             table: alert.table_name,
             reason: alert.reason,
+            display_number: alert.display_number,
         })
         .collect())
 }
@@ -1813,6 +1881,51 @@ mod tests {
                 "192.168.1.21:47615"
             ]
         );
+    }
+
+    #[test]
+    fn the_recovery_preview_shows_the_new_series() {
+        let mut db = Db::open_in_memory().unwrap();
+        db.write(|tx| {
+            settings::initialize_installation(tx, "PC de prueba")?;
+            // The lease is held by another (lost) device.
+            tx.execute("UPDATE lease SET holder_device = 'movil-perdido'", [])?;
+            Ok(())
+        })
+        .unwrap();
+        let preview = recovery_preview(&db, "2026-12-12").unwrap();
+        assert_eq!(preview.series_suffix, "B");
+        assert_eq!(
+            (preview.first.as_str(), preview.second.as_str()),
+            ("B-2026-001", "B-2026-002")
+        );
+    }
+
+    #[test]
+    fn a_device_replaced_by_a_restored_copy_is_named() {
+        use opendocx_core::model::DeviceEntry;
+        let mut registry = DeviceRegistry::new();
+        registry.insert(
+            "pc-viejo".into(),
+            DeviceEntry {
+                name: "PC de casa".into(),
+                ..DeviceEntry::default()
+            },
+        );
+        registry.insert(
+            "pc-nuevo".into(),
+            DeviceEntry {
+                name: "PC de casa (restaurado)".into(),
+                tag: "J".into(),
+                replaces: vec!["instalacion-limpia".into(), "pc-viejo".into()],
+            },
+        );
+        assert_eq!(
+            replaced_by(&registry, "pc-viejo").as_deref(),
+            Some("PC de casa (restaurado)")
+        );
+        assert_eq!(replaced_by(&registry, "pc-nuevo"), None);
+        assert_eq!(replaced_by(&registry, "movil"), None);
     }
 
     struct TestHost {

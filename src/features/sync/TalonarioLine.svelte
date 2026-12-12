@@ -1,6 +1,6 @@
 <!--
   Facturas home: who has the talonario (only once another device is linked)
-  and a warning while sync alerts wait to be read (issuing waits for them).
+  and a warning while sync alerts that block issuing wait to be read.
 -->
 <script lang="ts">
   import { listen } from "@tauri-apps/api/event";
@@ -54,9 +54,9 @@
   }
 </script>
 
-{#if (status?.unread_alerts ?? 0) > 0}
+{#if (status?.blocking_alerts ?? 0) > 0}
   <p class="line warn" role="status">
-    <span aria-hidden="true">⚠️</span> {t.alertsTitle}: {t.alertsHelp} ({es.tabs.ajustes} → {t.title})
+    <span aria-hidden="true">⚠️</span> {t.alertsTitle}: {t.alertsBlocking} ({es.tabs.ajustes} → {t.title})
   </p>
 {/if}
 {#if talon && shown}
@@ -66,7 +66,9 @@
       {talon.is_this_device ? tt.here : tt.there.replace("{nombre}", name)}
     </p>
     {#if !talon.is_this_device}
-      {#if talon.request_pending}
+      {#if !talon.holder_linked}
+        <p>{tt.notLinked}</p>
+      {:else if talon.request_pending}
         <p role="status">{tt.waiting.replace("{nombre}", name)}</p>
       {:else}
         <Button {busy} onclick={bring}>{tt.bring}</Button>

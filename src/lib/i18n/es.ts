@@ -477,6 +477,8 @@ export const es = {
     computer: "Ordenador",
     phone: "Móvil",
     holdsTalonario: "Tiene el talonario",
+    replaced:
+      "Sustituido por «{nombre}», que restauró una copia. Ya no se sincroniza solo: desvincúlalo si no lo vas a usar.",
     lastSync: "Última vez: {fecha}",
     neverSynced: "Aún no se ha sincronizado",
     unlink: "Desvincular",
@@ -533,15 +535,17 @@ export const es = {
       } as Record<string, string>,
     },
     alertsTitle: "Avisos de sincronización",
-    alertsHelp: "Léelos: hasta entonces no se puede emitir otra factura.",
+    alertsHelp: "Léelos y pulsa «Entendido» en cada uno.",
+    alertsBlocking: "Léelos: hasta entonces no se puede emitir otra factura.",
     alertFrom: "De {nombre}, {fecha}:",
+    alertNumber: "Número: {numero}.",
     unknownDevice: "otro dispositivo",
     alertRead: "Entendido",
     alertReasons: {
       number_collision:
         "Llegó una factura con un número que ya existe aquí. No se ha guardado: revisa las dos con tu gestor.",
       duplicate_number:
-        "Llegó una factura con un número que ya existe aquí. No se ha guardado: revisa las dos con tu gestor.",
+        "Llegó un presupuesto o un albarán con un número que ya existe aquí. No se ha guardado: revisa los dos.",
       rejected: "Llegó un cambio que no cumple las reglas de opendocx y no se ha guardado.",
       content_hash_mismatch: "Una factura emitida llegó distinta de la original. Se ha conservado la original.",
       edited_after_issue: "Llegó un cambio a una factura ya emitida. No se ha aplicado.",
@@ -556,6 +560,8 @@ export const es = {
       there: "El talonario lo tiene «{nombre}».",
       none: "Todavía no hay talonario.",
       bring: "Traer el talonario a este dispositivo",
+      notLinked:
+        "Ese dispositivo ya no está vinculado: vuelve a vincularlo, o recupera el talonario si ya no existe.",
       received: "El talonario ya está en este dispositivo.",
       waiting:
         "Abre opendocx en «{nombre}», en la misma wifi: el talonario pasará solo en unos minutos.",
@@ -566,6 +572,8 @@ export const es = {
       recoverTitle: "¿Recuperar el talonario?",
       recoverText:
         "Usa esto solo si «{nombre}» se ha perdido o no funciona. Quedará desvinculado y las facturas nuevas seguirán una serie nueva, para que ningún número se repita. Para confirmar, escribe RECUPERAR.",
+      recoverSeries:
+        "Las facturas nuevas serán {primera}, {segunda}…; las ya emitidas no cambian. Coméntalo con tu gestor.",
       recoverLabel: "Escribe RECUPERAR",
       recoverWrong: "Escribe RECUPERAR, en mayúsculas, para confirmar.",
       recovered: "Talonario recuperado. Ahora este dispositivo pone número a las facturas.",

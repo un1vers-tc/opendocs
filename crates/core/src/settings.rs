@@ -251,7 +251,7 @@ pub fn initialize_installation(tx: &WriteTx<'_>, device_name: &str) -> Result<()
         tx.device_id().to_owned(),
         DeviceEntry {
             name: device_name.trim().to_owned(),
-            tag: String::new(),
+            ..DeviceEntry::default()
         },
     );
     set(tx, KEY_DEVICES, &registry)?;
@@ -284,6 +284,34 @@ fn candidate_tags() -> impl Iterator<Item = String> {
     single.chain(double)
 }
 
+/// Registry ids that start with this hold a tag reserved for a device not
+/// known yet (see [`reserve_device_tags`]); they are not devices.
+pub const RESERVED_PREFIX: &str = "reserved:";
+
+/// True for a registry entry that only reserves a tag.
+pub fn is_reserved(device_id: &str) -> bool {
+    device_id.starts_with(RESERVED_PREFIX)
+}
+
+/// The first tag no entry of `registry` has ever used.
+fn free_tag(registry: &DeviceRegistry) -> Result<String> {
+    let used: std::collections::BTreeSet<&str> =
+        registry.values().map(|entry| entry.tag.as_str()).collect();
+    candidate_tags()
+        .find(|tag| !used.contains(tag.as_str()))
+        .ok_or(Error::Rule("no_free_device_tag"))
+}
+
+/// The tag `device_id` has, or the one [`register_device`] would give it now
+/// (nothing is written).
+pub fn next_device_tag(conn: &Connection, device_id: &str) -> Result<String> {
+    let registry = device_registry(conn)?;
+    match registry.get(device_id) {
+        Some(entry) => Ok(entry.tag.clone()),
+        None => free_tag(&registry),
+    }
+}
+
 /// Adds a device to the installation and returns its series tag. A device
 /// already registered keeps its tag; a new one gets the first tag no entry
 /// has ever used, so quote and delivery-note numbers never repeat (tags are
@@ -293,20 +321,41 @@ pub fn register_device(tx: &WriteTx<'_>, device_id: &str, name: &str) -> Result<
     if let Some(entry) = registry.get(device_id) {
         return Ok(entry.tag.clone());
     }
-    let used: std::collections::BTreeSet<&str> =
-        registry.values().map(|entry| entry.tag.as_str()).collect();
-    let tag = candidate_tags()
-        .find(|tag| !used.contains(tag.as_str()))
-        .ok_or(Error::Rule("no_free_device_tag"))?;
+    let tag = free_tag(&registry)?;
     registry.insert(
         device_id.to_owned(),
         DeviceEntry {
             name: name.trim().to_owned(),
             tag: tag.clone(),
+            ..DeviceEntry::default()
         },
     );
     set(tx, KEY_DEVICES, &registry)?;
     Ok(tag)
+}
+
+/// Reserves the next `count` free tags under `reserved:<tag>` entries, for
+/// devices this registry does not know yet (paired after a backup copy was
+/// made). They are never handed out to anyone else; the device that already
+/// has one keeps it when it pairs again. Returns the reserved tags.
+pub fn reserve_device_tags(tx: &WriteTx<'_>, count: usize) -> Result<Vec<String>> {
+    let mut registry = device_registry(tx)?;
+    let mut reserved = Vec::with_capacity(count);
+    for _ in 0..count {
+        let tag = free_tag(&registry)?;
+        registry.insert(
+            format!("{RESERVED_PREFIX}{tag}"),
+            DeviceEntry {
+                tag: tag.clone(),
+                ..DeviceEntry::default()
+            },
+        );
+        reserved.push(tag);
+    }
+    if !reserved.is_empty() {
+        set(tx, KEY_DEVICES, &registry)?;
+    }
+    Ok(reserved)
 }
 
 /// Series tag of a device ("" for the first device of the installation).
@@ -461,5 +510,24 @@ mod tests {
         let me = db.device_id().to_owned();
         let first = db.write(|tx| register_device(tx, &me, "PC")).unwrap();
         assert_eq!(first, "");
+    }
+
+    #[test]
+    fn reserved_tags_are_never_handed_out() {
+        let mut db = Db::open_in_memory().unwrap();
+        db.write(|tx| initialize_installation(tx, "PC de casa"))
+            .unwrap();
+        let reserved = db.write(|tx| reserve_device_tags(tx, 3)).unwrap();
+        assert_eq!(reserved, ["B", "C", "D"]);
+        assert_eq!(next_device_tag(db.conn(), "nuevo").unwrap(), "E");
+        let tag = db
+            .write(|tx| register_device(tx, "nuevo", "Tableta"))
+            .unwrap();
+        assert_eq!(tag, "E");
+        assert_eq!(next_device_tag(db.conn(), "nuevo").unwrap(), "E");
+        let registry = device_registry(db.conn()).unwrap();
+        assert!(is_reserved("reserved:C") && !is_reserved("nuevo"));
+        assert_eq!(registry["reserved:C"].tag, "C");
+        assert_eq!(registry["reserved:C"].name, "");
     }
 }

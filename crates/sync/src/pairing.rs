@@ -503,19 +503,34 @@ pub(crate) fn accept(
         tag: String::new(),
         static_pubkey: client_key,
     };
+    let same_installation = request.installation_id.as_deref() == Some(installation_id.as_str());
     let installation = crate::write(db, |tx| {
         // The device keeps its tag (its quotes and delivery notes are numbered
         // with it) unless another device here uses it; used tags stay reserved.
+        // A tag kept for it by a restore (`reserved:*`, a device of this
+        // installation paired after the copy was made) is its own again.
         let mut registry = settings::device_registry(tx)?;
+        let holders: Vec<String> = registry
+            .iter()
+            .filter(|(_, entry)| entry.tag == request.tag)
+            .map(|(id, _)| id.clone())
+            .collect();
+        let reserved_for_it = !holders.is_empty()
+            && same_installation
+            && holders.iter().all(|id| settings::is_reserved(id));
         let keep = !registry.contains_key(&request.device_id)
             && valid_tag(&request.tag)
-            && !registry.values().any(|entry| entry.tag == request.tag);
+            && (holders.is_empty() || reserved_for_it);
         new_peer.tag = if keep {
+            for placeholder in &holders {
+                registry.remove(placeholder);
+            }
             registry.insert(
                 request.device_id.clone(),
                 DeviceEntry {
                     name: request.name.clone(),
                     tag: request.tag.clone(),
+                    ..DeviceEntry::default()
                 },
             );
             settings::set(tx, KEY_DEVICES, &registry)?;
