@@ -231,6 +231,18 @@ fn pick_source(app: &AppHandle) -> Result<Option<(PathBuf, String)>, CommandErro
     Ok(Some((temp, name)))
 }
 
+/// After «Fusionar» or «Restaurar»: the chosen copy is forgotten. On the
+/// phone it is a copy in the app's cache, which is deleted.
+fn forget_chosen(picked: &BackupState) {
+    let taken = picked.file.lock().ok().and_then(|mut file| file.take());
+    #[cfg(mobile)]
+    if let Some(path) = taken {
+        let _ = std::fs::remove_file(path);
+    }
+    #[cfg(not(mobile))]
+    drop(taken);
+}
+
 fn chosen(picked: &BackupState) -> Result<PathBuf, CommandError> {
     picked
         .file
@@ -263,7 +275,9 @@ pub fn merge_backup(
     let file = chosen(&picked)?;
     let _paused = sync.pause();
     let mut db = open_db(&state)?;
-    Ok(backup::merge(&mut db, &state.blobs_dir, &file, &password)?)
+    let report = backup::merge(&mut db, &state.blobs_dir, &file, &password)?;
+    forget_chosen(&picked);
+    Ok(report)
 }
 
 /// «Restaurar»: replaces this device's data with the copy (a snapshot of the
@@ -279,13 +293,9 @@ pub fn restore_backup(
     // No sync session may touch the database while its file is replaced.
     let _paused = sync.pause();
     let mut db = open_db(&state)?;
-    Ok(backup::restore(
-        &mut db,
-        &state.blobs_dir,
-        &file,
-        &password,
-        None,
-    )?)
+    let report = backup::restore(&mut db, &state.blobs_dir, &file, &password, None)?;
+    forget_chosen(&picked);
+    Ok(report)
 }
 
 /// Phone helpers for `content://` documents. Pure parts are compiled for the

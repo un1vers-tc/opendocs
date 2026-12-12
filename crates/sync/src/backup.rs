@@ -216,6 +216,9 @@ pub struct BackupInfo {
     pub invoices_only_here: i64,
 }
 
+/// Name start of the work folders (they hold a plaintext copy of the data).
+const WORK_PREFIX: &str = ".opendocx-backup-";
+
 /// Temporary folder next to the database (never in the user's export folder),
 /// removed when dropped.
 struct WorkDir(PathBuf);
@@ -227,10 +230,31 @@ impl WorkDir {
             .and_then(Path::parent)
             .map(Path::to_path_buf)
             .unwrap_or_else(std::env::temp_dir);
-        let path = parent.join(format!(".opendocx-backup-{}", new_id()));
+        let path = parent.join(format!("{WORK_PREFIX}{}", new_id()));
         std::fs::create_dir_all(&path)?;
         Ok(WorkDir(path))
     }
+}
+
+/// Removes the work folders a crash left next to the database file (each
+/// holds a plaintext copy of the data). Call it while no copy is being made
+/// or opened: at start-up and when a client's data is erased. Returns how
+/// many were removed; does nothing for an in-memory database.
+pub fn remove_work_dirs(db: &Db) -> CoreResult<usize> {
+    let Some(parent) = db.path().and_then(Path::parent) else {
+        return Ok(0);
+    };
+    let mut removed = 0;
+    for entry in std::fs::read_dir(parent)? {
+        let entry = entry?;
+        let stale = entry.file_name().to_string_lossy().starts_with(WORK_PREFIX)
+            && entry.file_type()?.is_dir();
+        if stale {
+            std::fs::remove_dir_all(entry.path())?;
+            removed += 1;
+        }
+    }
+    Ok(removed)
 }
 
 impl Drop for WorkDir {
@@ -243,11 +267,12 @@ fn sql_path(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    hex(&Sha256::digest(bytes))
 }
 
 // ------------------------------------------------------------------ export
@@ -417,6 +442,39 @@ fn decrypt(src: &Path, password: &str) -> Result<Vec<u8>> {
     Ok(plaintext)
 }
 
+/// Largest manifest accepted (a short JSON summary).
+const MAX_MANIFEST: u64 = 1024 * 1024;
+
+/// Copies one ZIP entry into `out` through a small buffer, so a large
+/// database never sits whole in memory (phones with 2–3 GB of RAM).
+/// `unpacked` counts every byte against [`MAX_UNPACKED`]. Reading to the end
+/// checks the CRC: a read error means a damaged copy; a write error is a
+/// real disk error.
+fn copy_entry(
+    entry: &mut impl Read,
+    out: &mut impl Write,
+    mut hasher: Option<&mut Sha256>,
+    unpacked: &mut u64,
+) -> Result<()> {
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = match entry.read(&mut buf) {
+            Ok(0) => return Ok(()),
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => return Err(BackupError::WrongPasswordOrDamaged),
+        };
+        *unpacked += n as u64;
+        if *unpacked > MAX_UNPACKED {
+            return Err(BackupError::TooLarge);
+        }
+        if let Some(hasher) = hasher.as_deref_mut() {
+            hasher.update(&buf[..n]);
+        }
+        out.write_all(&buf[..n])?;
+    }
+}
+
 fn unpack(db: &Db, src: &Path, password: &str) -> Result<Unpacked> {
     let plaintext = decrypt(src, password)?;
     fn damaged<E>(_: E) -> BackupError {
@@ -435,26 +493,33 @@ fn unpack(db: &Db, src: &Path, password: &str) -> Result<Unpacked> {
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index).map_err(damaged)?;
         let name = entry.name().map_err(damaged)?.into_owned();
-        let mut bytes = Vec::new();
-        // The CRC is checked when the entry is read to its end.
-        (&mut entry)
-            .take(MAX_UNPACKED - unpacked + 1)
-            .read_to_end(&mut bytes)
-            .map_err(damaged)?;
-        unpacked += bytes.len() as u64;
-        if unpacked > MAX_UNPACKED {
-            return Err(BackupError::TooLarge);
-        }
         if name == MANIFEST && manifest.is_none() {
-            manifest = Some(serde_json::from_slice(&bytes).map_err(damaged)?);
-        } else if name == DATABASE && !has_database {
-            std::fs::write(work.0.join(DATABASE), &bytes)?;
-            has_database = true;
-        } else if let Some(hash) = name.strip_prefix(BLOBS) {
-            if !blobs::is_hash(hash) || sha256_hex(&bytes) != hash || !hashes.insert(hash.into()) {
+            let mut bytes = Vec::new();
+            copy_entry(
+                &mut (&mut entry).take(MAX_MANIFEST + 1),
+                &mut bytes,
+                None,
+                &mut unpacked,
+            )?;
+            if bytes.len() as u64 > MAX_MANIFEST {
                 return Err(BackupError::WrongPasswordOrDamaged);
             }
-            std::fs::write(work.0.join("blobs").join(hash), &bytes)?;
+            manifest = Some(serde_json::from_slice(&bytes).map_err(damaged)?);
+        } else if name == DATABASE && !has_database {
+            let mut file = std::fs::File::create(work.0.join(DATABASE))?;
+            copy_entry(&mut entry, &mut file, None, &mut unpacked)?;
+            has_database = true;
+        } else if let Some(hash) = name.strip_prefix(BLOBS) {
+            if !blobs::is_hash(hash) || !hashes.insert(hash.to_owned()) {
+                return Err(BackupError::WrongPasswordOrDamaged);
+            }
+            let path = work.0.join("blobs").join(hash);
+            let mut hasher = Sha256::new();
+            let mut file = std::fs::File::create(&path)?;
+            copy_entry(&mut entry, &mut file, Some(&mut hasher), &mut unpacked)?;
+            if hex(&hasher.finalize()) != hash {
+                return Err(BackupError::WrongPasswordOrDamaged);
+            }
         } else {
             return Err(BackupError::WrongPasswordOrDamaged);
         }

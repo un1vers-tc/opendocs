@@ -615,3 +615,59 @@ fn an_invoice_number_clash_from_a_copy_blocks_issuing_until_read() {
     merge::mark_seen(pc_db.conn(), alerts[0].id).unwrap();
     assert_eq!(invoice(&mut pc_db, "2026-03-12").unwrap(), "2026-003");
 }
+
+#[test]
+fn work_folders_left_by_a_crash_are_removed() {
+    let pc = Folder::new();
+    let (db, _) = installation(&pc, "PC de pruebas", 0);
+    let stale = pc.file(".opendocx-backup-crash");
+    std::fs::create_dir_all(&stale).unwrap();
+    std::fs::write(stale.join("opendocx.sqlite3"), b"copia en claro inventada").unwrap();
+    std::fs::write(pc.file(".opendocx-backup-file"), b"no es una carpeta").unwrap();
+    assert_eq!(backup::remove_work_dirs(&db).unwrap(), 1);
+    assert!(!stale.exists());
+    assert!(pc.db().exists() && pc.file(".opendocx-backup-file").exists());
+    // Making and opening a copy leaves nothing behind.
+    let file = export(&db, &pc);
+    backup::inspect(&db, &file, PASSWORD).unwrap();
+    assert_eq!(backup::remove_work_dirs(&db).unwrap(), 0);
+}
+
+#[test]
+fn a_file_that_does_not_match_its_hash_is_refused() {
+    use age::secrecy::SecretString;
+    use std::io::{Cursor, Read, Write};
+    let pc = Folder::new();
+    let (db, _) = installation(&pc, "PC de pruebas", 0);
+    let file = export(&db, &pc);
+    // Same password and format, but one byte of the logo changed.
+    let identity = age::scrypt::Identity::new(SecretString::from(PASSWORD));
+    let plaintext = age::decrypt(&identity, &std::fs::read(&file).unwrap()).unwrap();
+    let mut archive = zip::ZipArchive::new(Cursor::new(plaintext)).unwrap();
+    let mut out = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let mut changed = 0;
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).unwrap();
+        let name = entry.name().unwrap().into_owned();
+        let mut bytes = Vec::new();
+        entry.read_to_end(&mut bytes).unwrap();
+        if name.starts_with("blobs/") {
+            bytes[0] ^= 1;
+            changed += 1;
+        }
+        out.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        out.write_all(&bytes).unwrap();
+    }
+    assert_eq!(changed, 1);
+    let zipped = out.finish().unwrap().into_inner();
+    let mut recipient = age::scrypt::Recipient::new(SecretString::from(PASSWORD));
+    recipient.set_work_factor(backup::WORK_FACTOR);
+    let tampered = pc.file("tampered.opendocx-backup");
+    std::fs::write(&tampered, age::encrypt(&recipient, &zipped).unwrap()).unwrap();
+    assert!(matches!(
+        backup::inspect(&db, &tampered, PASSWORD),
+        Err(BackupError::WrongPasswordOrDamaged)
+    ));
+    assert_eq!(backup::remove_work_dirs(&db).unwrap(), 0);
+}

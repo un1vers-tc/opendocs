@@ -39,6 +39,8 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             let db = Db::open(&dir.join(DATABASE_FILE))?;
+            // A crash during a backup can leave a plaintext work copy behind.
+            let _ = opendocx_sync::backup::remove_work_dirs(&db);
             // With a PIN set, the app starts locked.
             let locked = opendocx_core::lock::status(db.conn(), lock::now_ms())?.enabled;
             app.manage(AppState {

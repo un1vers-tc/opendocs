@@ -259,6 +259,8 @@ pub fn delete_client(
     with_db(&state, |db| {
         let report = db.write(|tx| clients::delete_client(tx, &id))?;
         privacy::erase_from_disk(db, &id)?;
+        // Work copies a crashed backup left behind still hold the client's data.
+        opendocx_sync::backup::remove_work_dirs(db)?;
         Ok(report)
     })
 }
