@@ -29,7 +29,6 @@
 - DOUBT del `expert` (jsQR frente al plugin oficial con ML Kit de Google): se acepta jsQR sin Fable, porque lo exigen las reglas de RGPD (sin datos a terceros) y de licencias GPL
 - Para emitir una factura se exige nombre, NIF y dirección del cliente (lectura más segura del RD 1619/2012)
 - El proyecto está en la raíz del repo git; `target/` del workspace Cargo también
-
 - Rectificativa: una acción «Corregir o anular» crea un borrador con las líneas en negativo (rectificación por diferencias); para corregir solo una parte se editan las líneas antes de emitir
 
 ## Problemas abiertos
