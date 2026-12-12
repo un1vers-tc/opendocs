@@ -41,8 +41,15 @@ su lugar).
 
 ## Cuándo se usa la red
 
-1. **Sincronización entre tu móvil y tu PC** (cuando esté disponible): solo por tu wifi local,
-   cifrada, y solo entre dispositivos que tú hayas vinculado. Puedes desvincularlos cuando quieras.
+1. **Sincronización entre tu móvil y tu PC**: solo por tu wifi local, cifrada, y solo entre
+   dispositivos que tú hayas vinculado. Puedes desvincularlos cuando quieras.
+   - Mientras haya un dispositivo vinculado, el PC escucha en tu red local (puerto 47615) y
+     responde a los avisos de búsqueda de tus dispositivos. Quien no esté vinculado no puede
+     leer ni cambiar nada; como mucho puede hacer que la sincronización tarde un poco más.
+   - Las claves que identifican cada dispositivo se guardan junto a la base de datos, en tu
+     dispositivo, y no salen de él.
+   - **Copias de seguridad:** van cifradas con la contraseña que eliges. Si la olvidas, nadie
+     (tampoco opendocx) puede abrir la copia: se pierde.
 2. **Funciones de IA** (opcionales, cuando estén disponibles): solo si las activas tú. Antes de
    enviar cualquier texto a un servicio externo, opendocx te avisa y te pide permiso. La clave de
    la API se guarda solo en tu dispositivo.
