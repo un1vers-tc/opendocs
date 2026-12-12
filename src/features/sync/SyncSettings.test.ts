@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/sve
 import axe from "axe-core";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { DeviceView, PairingStatus, Talonario } from "../../lib/api/sync";
+import type { DeviceView, PairingStatus, SyncAlert, Talonario } from "../../lib/api/sync";
 import { es } from "../../lib/i18n/es";
 import PairDialog from "./PairDialog.svelte";
 import SyncSettings from "./SyncSettings.svelte";
@@ -23,6 +23,7 @@ const PHONE: DeviceView = {
   last_error: null,
   holds_talonario: true,
   listens: false,
+  replaced_by: null,
 };
 
 const AWAY: Talonario = {
@@ -39,7 +40,7 @@ const AWAY: Talonario = {
 interface Options {
   devices?: DeviceView[];
   talonario?: Talonario;
-  alerts?: { id: number; at: number; device_id: string; device_name: string | null; table: string; reason: string }[];
+  alerts?: SyncAlert[];
   pairing?: PairingStatus[];
 }
 
@@ -62,6 +63,7 @@ function backend(options: Options = {}): Calls {
           last_sync_at: Date.UTC(2026, 11, 10, 9, 30),
           last_round: null,
           unread_alerts: (options.alerts ?? []).length,
+          blocking_alerts: (options.alerts ?? []).filter((alert) => alert.blocking).length,
           talonario_request_pending: false,
         };
       case "sync_devices":
@@ -106,6 +108,21 @@ function backend(options: Options = {}): Calls {
     }
   });
   return calls;
+}
+
+/** An invented alert: an invoice number that already exists here. */
+function alert(over: Partial<SyncAlert> = {}): SyncAlert {
+  return {
+    id: 1,
+    at: Date.UTC(2026, 11, 10),
+    device_id: "phone-1",
+    device_name: "Móvil de prueba",
+    table: "documents",
+    reason: "number_collision",
+    blocking: true,
+    display_number: "2026-001",
+    ...over,
+  };
 }
 
 beforeEach(() => {
@@ -159,15 +176,41 @@ describe("sincronizar (ordenador)", () => {
     expect(calls).toContainEqual(["sync_recover_talonario", { confirmation: "recuperar" }]);
   });
 
-  it("shows sync alerts in words until they are read", async () => {
-    const calls = backend({
-      alerts: [{ id: 7, at: Date.UTC(2026, 11, 10), device_id: "phone-1", device_name: "Móvil de prueba", table: "documents", reason: "number_collision" }],
+  it("shows sync alerts in words, with the number, until they are read", async () => {
+    const calls = backend({ alerts: [alert({ id: 7 })] });
+    render(SyncSettings, { phone: false });
+    const reason = await screen.findByText(new RegExp(t.alertReasons.number_collision!));
+    expect(reason.textContent).toContain("Número: 2026-001.");
+    expect(screen.getByText(t.alertsBlocking)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: t.alertRead }));
+    await waitFor(() => expect(screen.queryByText(new RegExp(t.alertReasons.number_collision!))).toBeNull());
+    expect(calls).toContainEqual(["sync_mark_alert_read", { id: 7 }]);
+  });
+
+  it("only says issuing waits for the alerts that block it", async () => {
+    backend({
+      alerts: [alert({ reason: "duplicate_number", blocking: false, display_number: "PB-2026-003" })],
     });
     render(SyncSettings, { phone: false });
-    expect(await screen.findByText(t.alertReasons.number_collision!)).toBeTruthy();
-    await fireEvent.click(screen.getByRole("button", { name: t.alertRead }));
-    await waitFor(() => expect(screen.queryByText(t.alertReasons.number_collision!)).toBeNull());
-    expect(calls).toContainEqual(["sync_mark_alert_read", { id: 7 }]);
+    const reason = await screen.findByText(new RegExp(t.alertReasons.duplicate_number!));
+    expect(reason.textContent).toContain("Número: PB-2026-003.");
+    expect(screen.getByText(t.alertsHelp)).toBeTruthy();
+    expect(screen.queryByText(t.alertsBlocking)).toBeNull();
+  });
+
+  it("marks a device replaced by a restored copy and still offers to unlink it", async () => {
+    backend({ devices: [{ ...PHONE, replaced_by: "PC de casa (restaurado)" }] });
+    render(SyncSettings, { phone: false });
+    expect(await screen.findByText(/Sustituido por «PC de casa \(restaurado\)»/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: `${t.unlink} «Móvil de prueba»` })).toBeTruthy();
+  });
+
+  it("does not offer to bring the talonario from a device that is no longer linked", async () => {
+    backend({ talonario: { ...AWAY, holder_linked: false } });
+    render(SyncSettings, { phone: false });
+    expect(await screen.findByText(tt.notLinked)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: tt.bring })).toBeNull();
+    expect(screen.getByRole("button", { name: tt.recover })).toBeTruthy();
   });
 });
 
@@ -241,6 +284,27 @@ describe("talonario en el inicio", () => {
     await fireEvent.click(screen.getByRole("button", { name: tt.bring }));
     await waitFor(() => expect(calls.map(([c]) => c)).toContain("sync_bring_talonario"));
     expect(await screen.findByText(tt.waiting.replace("{nombre}", "Móvil de prueba"))).toBeTruthy();
+  });
+
+  it("warns only about alerts that block issuing", async () => {
+    const { default: TalonarioLine } = await import("./TalonarioLine.svelte");
+    backend({ alerts: [alert({ reason: "duplicate_number", blocking: false })] });
+    const { unmount } = render(TalonarioLine);
+    await screen.findByText("El talonario lo tiene «Móvil de prueba».");
+    expect(screen.queryByText(new RegExp(t.alertsBlocking))).toBeNull();
+    unmount();
+
+    backend({ alerts: [alert()] });
+    render(TalonarioLine);
+    expect(await screen.findByText(new RegExp(t.alertsBlocking))).toBeTruthy();
+  });
+
+  it("does not offer «Traer» when the holder is no longer linked", async () => {
+    const { default: TalonarioLine } = await import("./TalonarioLine.svelte");
+    backend({ talonario: { ...AWAY, holder_linked: false } });
+    render(TalonarioLine);
+    expect(await screen.findByText(tt.notLinked)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: tt.bring })).toBeNull();
   });
 
   it("stays out of the way on a single device that has it", async () => {

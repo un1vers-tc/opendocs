@@ -75,6 +75,7 @@
   let recoverError = $state<string | null>(null);
 
   const holderName = $derived(talon?.holder_name ?? t.unknownDevice);
+  const blocking = $derived(alerts.some((alert) => alert.blocking));
 
   async function load(): Promise<void> {
     const [s, d, a, h] = await Promise.all([
@@ -241,12 +242,15 @@
   {#if alerts.length > 0}
     <section class="alerts" aria-labelledby="sync-alerts-title">
       <h4 id="sync-alerts-title"><span aria-hidden="true">⚠️</span> {t.alertsTitle}</h4>
-      <p>{t.alertsHelp}</p>
+      <p>{blocking ? t.alertsBlocking : t.alertsHelp}</p>
       <ul>
         {#each alerts as alert (alert.id)}
           <li>
             <p class="muted">{fill(t.alertFrom, { nombre: alert.device_name ?? t.unknownDevice, fecha: when(alert.at) })}</p>
-            <p>{t.alertReasons[alert.reason] ?? t.alertOther}</p>
+            <p>
+              {t.alertReasons[alert.reason] ?? t.alertOther}
+              {#if alert.display_number}{fill(t.alertNumber, { numero: alert.display_number })}{/if}
+            </p>
             <Button {busy} onclick={() => readAlert(alert)}>{t.alertRead}</Button>
           </li>
         {/each}
@@ -287,10 +291,14 @@
             <strong>{device.name}</strong> · {device.listens ? t.computer : t.phone}
             {#if device.holds_talonario}· <span aria-hidden="true">📒</span> {t.holdsTalonario}{/if}
           </p>
-          <p class="muted">
-            {device.last_sync_at ? fill(t.lastSync, { fecha: when(device.last_sync_at) }) : t.neverSynced}
-            {#if device.last_error}· {errorMessage({ code: device.last_error })}{/if}
-          </p>
+          {#if device.replaced_by}
+            <p class="replaced"><span aria-hidden="true">⚠️</span> {fill(t.replaced, { nombre: device.replaced_by })}</p>
+          {:else}
+            <p class="muted">
+              {device.last_sync_at ? fill(t.lastSync, { fecha: when(device.last_sync_at) }) : t.neverSynced}
+              {#if device.last_error}· {errorMessage({ code: device.last_error })}{/if}
+            </p>
+          {/if}
           <Button {busy} aria-label={`${t.unlink} «${device.name}»`} onclick={() => askUnlink(device)}>{t.unlink}</Button>
         </li>
       {/each}
@@ -306,7 +314,9 @@
       </strong>
     </p>
     {#if !talon.is_this_device && talon.holder_device_id}
-      {#if talon.request_pending}
+      {#if !talon.holder_linked}
+        <p>{tt.notLinked}</p>
+      {:else if talon.request_pending}
         <p role="status">{fill(tt.waiting, { nombre: holderName })}</p>
         <Button {busy} onclick={cancel}>{tt.cancel}</Button>
       {:else}
@@ -402,5 +412,8 @@
   }
   .recover-help {
     margin-top: var(--space-3);
+  }
+  .replaced {
+    font-weight: 600;
   }
 </style>

@@ -608,6 +608,8 @@ fn an_invoice_number_clash_from_a_copy_blocks_issuing_until_read() {
     assert_eq!(report.quarantined, 1, "{report:?}");
     let alerts = merge::quarantined(pc_db.conn()).unwrap();
     assert_eq!(alerts[0].reason, "number_collision");
+    assert_eq!(alerts[0].display_number.as_deref(), Some("2026-002"));
+    assert!(alerts[0].blocks_issuing());
     let blocked = invoice(&mut pc_db, "2026-03-12").unwrap_err();
     assert_eq!(blocked.code(), "sync_conflict_unread");
     merge::mark_seen(pc_db.conn(), alerts[0].id).unwrap();

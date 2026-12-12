@@ -134,21 +134,42 @@ pub struct Quarantined {
     pub table_name: String,
     pub reason: String,
     pub seen: bool,
+    /// Number of the refused document (`2026-001`, `PB-2026-003`…), so the
+    /// user can tell the gestor which one.
+    pub display_number: Option<String>,
+}
+
+impl Quarantined {
+    /// True if this alert stops invoices from being issued until it is read.
+    pub fn blocks_issuing(&self) -> bool {
+        documents::BLOCKING_SYNC_REASONS.contains(&self.reason.as_str())
+    }
 }
 
 /// Rows refused by sync, newest first.
 pub fn quarantined(conn: &Connection) -> Result<Vec<Quarantined>> {
     let mut statement = conn.prepare(
-        "SELECT id, at, peer, table_name, reason, seen FROM sync_quarantine ORDER BY id DESC",
+        "SELECT id, at, peer, table_name, reason, seen, row_json FROM sync_quarantine
+         ORDER BY id DESC",
     )?;
     let rows = statement.query_map([], |row| {
+        let table_name: String = row.get(3)?;
+        let display_number = if table_name == "documents" {
+            serde_json::from_str::<Value>(&row.get::<_, String>(6)?)
+                .ok()
+                .and_then(|json| json.get("display_number")?.as_str().map(str::to_owned))
+                .filter(|number| !number.is_empty())
+        } else {
+            None
+        };
         Ok(Quarantined {
             id: row.get(0)?,
             at: row.get(1)?,
             peer: row.get(2)?,
-            table_name: row.get(3)?,
+            table_name,
             reason: row.get(4)?,
             seen: row.get(5)?,
+            display_number,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -560,6 +581,11 @@ mod tests {
                 "content_hash_mismatch"
             ]
         );
+        // Each alert says which number it is about, and all of them block.
+        for alert in quarantined(pc.db.conn()).unwrap() {
+            assert_eq!(alert.display_number.as_deref(), Some("2026-001"));
+            assert!(alert.blocks_issuing());
+        }
 
         // Issuing waits until the user has read the alerts.
         let next = testutil::draft(&mut pc, DocKind::Factura, &client_id);

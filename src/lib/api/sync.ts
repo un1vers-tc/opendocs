@@ -37,6 +37,8 @@ export interface DeviceView {
   last_error: string | null;
   holds_talonario: boolean;
   listens: boolean;
+  /** Name of the device that restored a copy in its place; no longer synced on its own. */
+  replaced_by: string | null;
 }
 
 export interface PeerOutcome {
@@ -62,6 +64,8 @@ export interface SyncStatus {
   last_sync_at: number | null;
   last_round: SyncSummary | null;
   unread_alerts: number;
+  /** Unread alerts that stop invoices from being issued. */
+  blocking_alerts: number;
   talonario_request_pending: boolean;
 }
 
@@ -88,6 +92,10 @@ export interface SyncAlert {
   device_name: string | null;
   table: string;
   reason: string;
+  /** Issuing invoices waits until it is read. */
+  blocking: boolean;
+  /** Number of the document it is about («2026-001»), if any. */
+  display_number: string | null;
 }
 
 /** The word typed to confirm «Recuperar el talonario». */
