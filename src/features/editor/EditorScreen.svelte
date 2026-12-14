@@ -223,8 +223,11 @@
   async function saveAs(): Promise<void> {
     try {
       await autosave.flush();
-      const result = await saveDocAs(serialize(snapshot()));
+      // The copy is another document: its own id, so its automatic copies are its own.
+      const copy = { ...snapshot(), id: crypto.randomUUID() };
+      const result = await saveDocAs(serialize(copy));
       if (result) {
+        meta.id = copy.id;
         path = result.path;
         announce(es.editor.exported.replace("{path}", result.path), "ok");
       }
