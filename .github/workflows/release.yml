@@ -1,0 +1,203 @@
+name: Release
+
+# Builds the installers of a version when its tag (vX.Y.Z) is pushed (task 5.8).
+# Every release installs over the previous one and keeps the data:
+#   check    the tag equals the app version and is greater than every earlier
+#            vX.Y.Z tag (the Android versionCode always grows); the identifier
+#            stays es.opendocx.app, NSIS stays per-user and there is no
+#            auto-update (scripts/release-check.mjs); the tagged commit is on main.
+#   linux    .deb and AppImage, built on Ubuntu 22.04 so they also run on
+#            Ubuntu 24.04 and Debian 12 (older glibc).
+#   windows  NSIS installer (not code-signed).
+#   android  android.yml: the APK is built WITHOUT secrets, then the `sign` job
+#            signs it in the `android-release` environment (required reviewer).
+#   draft    a DRAFT GitHub release with every file and SHA256SUMS.txt. You
+#            publish it by hand. The app never checks for or downloads updates.
+#
+# Secrets: only those of the `android-release` ENVIRONMENT, used by android.yml
+# `sign`: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+# ANDROID_KEY_PASSWORD, and the variable ANDROID_CERT_SHA256 (README «Publicar
+# una versión», docs/ANDROID.md). The draft uses the automatic GITHUB_TOKEN.
+# Release builds use no caches: they start from a clean runner.
+#
+# Actions are pinned by full commit SHA (the version is in the comment).
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # every tag, to find the last release, and main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: The tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on main. Tag a commit of main."
+            exit 1
+          fi
+      - name: Version greater than the last release, same identifier, no auto-update
+        id: check
+        run: |
+          code="$(node scripts/release-check.mjs "$GITHUB_REF_NAME")"
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          echo "opendocx ${GITHUB_REF_NAME#v}: Android versionCode $code" >> "$GITHUB_STEP_SUMMARY"
+
+  linux:
+    needs: check
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: System libraries for Tauri and the AppImage
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev \
+            libssl-dev libayatana-appindicator3-dev librsvg2-dev xdg-utils
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          version: 10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch, 2026-12-12
+        with:
+          toolchain: stable
+      - run: pnpm install --frozen-lockfile
+      - name: Licence texts complete and up to date (they are bundled)
+        run: pnpm licenses:check
+      - name: Build the .deb and the AppImage
+        run: pnpm tauri build --bundles deb,appimage --ci
+      - name: Collect and check
+        run: |
+          out="$RUNNER_TEMP/out"
+          mkdir -p "$out"
+          cp target/release/bundle/deb/opendocx_"$VERSION"_*.deb "$out/"
+          cp target/release/bundle/appimage/opendocx_"$VERSION"_*.AppImage "$out/"
+          deb="$(ls "$out"/*.deb)"
+          # Same package name, so apt installs it over the previous version.
+          test "$(dpkg-deb -f "$deb" Package)" = opendocx
+          test "$(dpkg-deb -f "$deb" Version)" = "$VERSION"
+          files="$(dpkg-deb -c "$deb")"
+          grep -q '/LICENSE$' <<< "$files"
+          grep -q '/THIRD_PARTY_NOTICES.txt$' <<< "$files"
+          ls -l "$out"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: opendocx_${{ env.VERSION }}_linux
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          retention-days: 30
+
+  windows:
+    needs: check
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          version: 10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch, 2026-12-12
+        with:
+          toolchain: stable
+      - run: pnpm install --frozen-lockfile
+      - name: Build the NSIS installer
+        run: pnpm tauri build --bundles nsis --ci
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: opendocx_${{ env.VERSION }}_windows
+          path: target/release/bundle/nsis/opendocx_${{ env.VERSION }}_*-setup.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  android:
+    needs: check
+    uses: ./.github/workflows/android.yml
+    with:
+      sign: true
+    permissions:
+      contents: read
+
+  draft:
+    needs: [check, linux, windows, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the draft release, nothing else
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: opendocx_${{ env.VERSION }}_linux
+          path: ${{ runner.temp }}/release
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: opendocx_${{ env.VERSION }}_windows
+          path: ${{ runner.temp }}/release
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: opendocx_${{ env.VERSION }}_android # the SIGNED APK
+          path: ${{ runner.temp }}/release
+      - name: Checksums
+        working-directory: ${{ runner.temp }}/release
+        run: |
+          ls -l
+          test "$(ls | wc -l)" -eq 4 # .deb, .AppImage, setup .exe, .apk
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Draft GitHub release (publish it by hand)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          Instaladores de opendocx $VERSION. Se instalan encima de la versión anterior y conservan los datos.
+
+          - Ubuntu y Debian: \`.deb\` (o el \`.AppImage\`).
+          - Windows: \`-setup.exe\`. No está firmado: Windows mostrará «Más información → Ejecutar de todos modos».
+          - Android (móviles de 64 bits): \`.apk\`, firmado siempre con la misma clave.
+
+          Comprueba los archivos con \`SHA256SUMS.txt\`.
+
+          opendocx genera plantillas. Consulta con tu gestor su uso para facturar.
+          EOF
+          if draft="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [ "$draft" != "true" ]; then
+              echo "::error::Release $GITHUB_REF_NAME is already published. Release a new version instead."
+              exit 1
+            fi
+            gh release upload "$GITHUB_REF_NAME" --clobber "$RUNNER_TEMP"/release/*
+          else
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+              --title "opendocx $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP"/release/*
+          fi

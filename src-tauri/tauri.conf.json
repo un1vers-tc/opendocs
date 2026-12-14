@@ -34,6 +34,11 @@
       "../LICENSE": "LICENSE",
       "resources/licenses/THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.txt"
     },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
     "shortDescription": "Plantillas de facturas y editor de documentos",
     "longDescription": "opendocx genera plantillas de facturas, presupuestos y albaranes, e incluye un editor de documentos y hojas de cálculo. Los datos se guardan solo en tus dispositivos.",
     "icon": [

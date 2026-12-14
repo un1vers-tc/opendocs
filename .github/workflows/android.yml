@@ -2,13 +2,14 @@ name: Android
 
 # Two jobs, so the release key never meets unreviewed or build-time code
 # (REVIEW-phase3 M6):
-#   build  every push and pull request, NO secrets: builds the APK (arm64 only:
-#          64-bit phones), checks its manifest and uploads the UNSIGNED APK.
-#   sign   only on a v* tag push or a manual run from main, in the
-#          `android-release` environment (required reviewer). It does not install
-#          or build anything: it downloads the artifact and signs it with
-#          absolute, pinned build-tools (OPENDOCX_BUILD_TOOLS), then uploads the
-#          signed APK.
+#   build  every push to main and pull request, NO secrets: builds the APK
+#          (arm64 only: 64-bit phones), checks its manifest and uploads the
+#          UNSIGNED APK.
+#   sign   only when release.yml calls this workflow for a v* tag (sign: true)
+#          or on a manual run from main, in the `android-release` environment
+#          (required reviewer). It does not install or build anything: it
+#          downloads the artifact and signs it with absolute, pinned build-tools
+#          (OPENDOCX_BUILD_TOOLS), then uploads the signed APK.
 #
 # Secrets of the `android-release` ENVIRONMENT (Settings → Environments; never
 # repository secrets), see README «Firmar el APK» and docs/ANDROID.md:
@@ -24,9 +25,16 @@ name: Android
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+  # release.yml, for a v* tag (a tag push no longer starts this workflow on its
+  # own, so a release asks for one approval and signs one APK).
+  workflow_call:
+    inputs:
+      sign:
+        description: Sign the APK in the android-release environment
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -95,7 +103,7 @@ jobs:
   sign:
     needs: build
     if: >-
-      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      inputs.sign ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
