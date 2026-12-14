@@ -282,6 +282,7 @@ Cargo workspace: `crates/*` + `src-tauri`. Never committed: `/data`, `*.opendocx
 - 4.9 export .docx / .dotx (headings, header/footer, PAGE and NUMPAGES fields, alt text) and HTML (`lang="es"`, standalone)
 - 4.10 export PDF: TipTap JSON → Typst through the JSON input; tagged, title, language
 - 4.11 "Trabajo de clase": Arial if installed else Liberation Sans, 12 pt, 1.5 spacing, justified, bold section headings, header with the configurable name, footer "página X de Y"
+- 4.12 REVIEW-phase4 fixes: H1–H3 and M1–M7 before the phase closes. Decision: phones have no system picker for `.odoc`, so the editor lists every `*.odoc` in the output folder («Todos mis documentos») and hides «Guardar como…»; a failed save never closes the editor silently
 - *Done when:* a class paper is written, spell-checked, reopened from recents and exported to .docx and PDF with correct page numbers; ribbon and editor work with the keyboard alone (Esc leaves the editing area).
 
 **Phase 5 — Spreadsheet, AI, audit**
