@@ -1,16 +1,39 @@
 #!/usr/bin/env node
-// Licence gate for opendocx (GPL-3.0-or-later).
-// Lists every npm and Cargo dependency, writes THIRD_PARTY_LICENSES.md and
-// exits with code 1 if any dependency has a licence that is not on the
-// allowlist below. Run with: pnpm licenses:check
-// It also writes THIRD_PARTY_NOTICES.txt: the licence texts and NOTICE files
-// shipped by each dependency, which the installers carry (Apache-2.0 §4, MIT).
-// Regenerate THIRD_PARTY_LICENSES.md on Linux x64 (as CI does): pnpm lists only
-// the optional packages installed for the current platform.
+// Licence gate for opendocx (GPL-3.0-or-later). Run with: pnpm licenses:check
+//
+// 1. Lists every npm and Cargo dependency (build tools included) in
+//    THIRD_PARTY_LICENSES.md and exits 1 if one has a licence that is not on
+//    the allowlist below.
+// 2. Writes src-tauri/resources/licenses/THIRD_PARTY_NOTICES.txt: the full
+//    licence texts and NOTICE files of everything the app ships (npm code in
+//    the web bundle, crates linked into the app on Linux, Windows and Android,
+//    fonts, dictionary, Android libraries). The installers and the APK carry it
+//    (MIT, BSD, Apache-2.0 §4) and «Ajustes → Acerca de» shows it offline.
+// 3. Exits 1 too when a generated file was out of date. It has been rewritten:
+//    commit it. CI fails on stale files.
+// Run it on Linux x64 (as CI does): pnpm lists only the optional packages
+// installed for the current platform.
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+/** Generated files, relative to the repository root. */
+export const LIST_FILE = "THIRD_PARTY_LICENSES.md";
+export const NOTICES_FILE = "src-tauri/resources/licenses/THIRD_PARTY_NOTICES.txt";
+
+/** Platforms release.yml builds for: the crates linked for them are shipped. */
+const SHIPPED_TARGETS = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-linux-android"];
+
+/**
+ * Dev dependencies whose code ends up in the web bundle: the Svelte runtime,
+ * clsx (imported by it) and the small loaders that Vite and Rolldown add.
+ * Production dependencies are all included. scripts/vite-licenses.mjs fails
+ * `pnpm build` when the bundle holds an npm package missing from NOTICES_FILE.
+ */
+const BUNDLED_DEV = new Set(["svelte", "clsx", "vite", "rolldown"]);
 
 /** SPDX identifiers that can be combined with GPL-3.0-or-later. */
 const ALLOWED = new Set([
@@ -74,12 +97,18 @@ export function isAllowed(expression) {
   return ok && pos >= tokens.length;
 }
 
+
 function run(cmd, args) {
-  return execFileSync(cmd, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  return execFileSync(cmd, args, { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 }
 
-function npmPackages() {
-  const byLicense = JSON.parse(run("pnpm", ["licenses", "list", "--json"]));
+function read(path) {
+  return readFileSync(join(ROOT, path), "utf8");
+}
+
+/** `pnpm licenses list`; `--prod` leaves out the dev dependencies. */
+function npmPackages(prodOnly = false) {
+  const byLicense = JSON.parse(run("pnpm", ["licenses", "list", "--json", ...(prodOnly ? ["--prod"] : [])]));
   const rows = [];
   for (const [license, packages] of Object.entries(byLicense)) {
     for (const p of packages) {
@@ -94,19 +123,47 @@ function npmPackages() {
   return rows;
 }
 
-function cargoPackages() {
-  const meta = JSON.parse(run("cargo", ["metadata", "--format-version", "1", "--locked"]));
-  return meta.packages
-    .filter((p) => p.source !== null) // skip our own workspace crates
-    .map((p) => ({
-      name: p.name,
-      version: p.version,
-      license: p.license ?? "",
-      dirs: [dirname(p.manifest_path)],
-    }));
+function cargoMetadata(targets = []) {
+  const filters = targets.flatMap((t) => ["--filter-platform", t]);
+  return JSON.parse(run("cargo", ["metadata", "--format-version", "1", "--locked", ...filters]));
+}
+
+/** Third-party crates as rows (our own workspace crates are skipped). */
+function crateRows(packages) {
+  return packages
+    .filter((p) => p.source !== null)
+    .map((p) => ({ name: p.name, version: p.version, license: p.license ?? "", dirs: [dirname(p.manifest_path)] }));
+}
+
+/**
+ * Packages linked into the app crate `root`: its normal dependencies, then
+ * theirs, never following build or dev dependencies. Proc-macro crates count
+ * (the code they generate is in the binary).
+ */
+export function shippedCrates(meta, root = "opendocx") {
+  const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n]));
+  const start = meta.packages.find((p) => p.name === root && p.source === null)?.id;
+  if (!start) throw new Error(`cargo metadata has no workspace crate "${root}"`);
+  const seen = new Set([start]);
+  const queue = [start];
+  while (queue.length > 0) {
+    for (const dep of nodes.get(queue.pop())?.deps ?? []) {
+      const normal = (dep.dep_kinds ?? [{ kind: null }]).some((k) => k.kind === null);
+      if (normal && !seen.has(dep.pkg)) {
+        seen.add(dep.pkg);
+        queue.push(dep.pkg);
+      }
+    }
+  }
+  return meta.packages.filter((p) => seen.has(p.id));
 }
 
 const NOTICE_FILE = /^(licen[cs]e|copying|notice|copyright|unlicense)/i;
+
+/** Line endings and trailing spaces normalised. */
+function clean(text) {
+  return text.replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").trim();
+}
 
 /** Licence and notice files at the top of a package folder. */
 function noticeTexts(dirs) {
@@ -120,83 +177,103 @@ function noticeTexts(dirs) {
     }
     for (const name of names.filter((n) => NOTICE_FILE.test(n)).sort()) {
       const path = join(dir, name);
-      if (statSync(path).isFile()) texts.push(readFileSync(path, "utf8").replace(/\r\n/g, "\n").trim());
+      if (statSync(path).isFile()) texts.push(clean(readFileSync(path, "utf8")));
     }
   }
-  return texts;
+  return texts.filter(Boolean);
 }
 
-/** One block per distinct text, naming every package that ships it. */
-function notices(rows) {
+const RULE = "=".repeat(78);
+
+/** Rule, one-line title, rule: where the app splits the file (src/features/ajustes/licenseTexts.ts). */
+const HEADER = /^={78}\n.+\n={78}$/m;
+
+/** A titled block of THIRD_PARTY_NOTICES.txt. */
+export function section(title, text) {
+  if (title.includes("\n") || HEADER.test(text)) {
+    throw new Error(`notice block "${title.slice(0, 60)}" would break the section headers`);
+  }
+  return `${RULE}\n${title}\n${RULE}\n\n${text}\n`;
+}
+
+/** The licence of a row, as printed in the lists. */
+const licenceOf = (r) => r.license || "UNKNOWN";
+const byName = (a, b) => a.name.localeCompare(b.name, "en") || a.version.localeCompare(b.version, "en");
+
+/**
+ * THIRD_PARTY_NOTICES.txt for the shipped rows: contents, fonts, dictionary,
+ * Android libraries, the Apache-2.0 text, then one block per distinct licence
+ * text naming every package that ships it.
+ */
+export function noticesText({ npm, crates, fonts, dict, android, apache }) {
   const users = new Map();
   const without = [];
-  for (const r of rows) {
+  for (const r of [...npm, ...crates]) {
     const texts = noticeTexts(r.dirs);
     if (texts.length === 0) without.push(r);
     for (const text of texts) {
-      if (!users.has(text)) users.set(text, new Set());
-      users.get(text).add(`${r.name} ${r.version}`);
+      // Copies that differ only in line wrapping or spacing count as one.
+      const key = text.replace(/\s+/g, " ");
+      if (!users.has(key)) users.set(key, { text, names: new Set() });
+      users.get(key).names.add(`${r.name} ${r.version}`);
     }
   }
-  const line = "=".repeat(78);
-  const blocks = [...users.entries()]
-    .map(([text, names]) => ({ text, names: [...names].sort((a, b) => a.localeCompare(b, "en")) }))
-    .sort((a, b) => a.names[0].localeCompare(b.names[0], "en"))
-    .map((b) => `${line}\n${b.names.join(", ")}\n${line}\n\n${b.text}\n`);
-  const fonts = readFileSync("crates/export/fonts/OFL.txt", "utf8").replace(/\r\n/g, "\n").trim();
-  const dict = readFileSync("crates/export/dict/NOTICE.txt", "utf8").replace(/\r\n/g, "\n").trim();
-  return `Third-party licence texts and notices for opendocx
+  const blocks = [...users.values()]
+    .map((b) => ({ text: b.text, names: [...b.names].sort((x, y) => x.localeCompare(y, "en")) }))
+    .sort((a, b) => a.names[0].localeCompare(b.names[0], "en") || a.text.localeCompare(b.text, "en"))
+    .map((b) => section(b.names.join(", "), b.text));
+  const contents = [
+    "fonts: Liberation Sans, Serif and Mono 2.x (OFL-1.1)",
+    "dictionary: es_ES from RLA-ES (GPL-3.0-or-later)",
+    "android: AndroidX, Material Components, Kotlin and Jackson libraries, APK only (Apache-2.0)",
+    ...[...npm].sort(byName).map((r) => `npm: ${r.name} ${r.version} (${licenceOf(r)})`),
+    ...[...crates].sort(byName).map((r) => `crate: ${r.name} ${r.version} (${licenceOf(r)})`),
+  ];
+  return [
+    `Third-party licence texts and notices for opendocx
 
 Generated by \`pnpm licenses:check\` (scripts/licenses.mjs). Do not edit by hand.
-opendocx is GPL-3.0-or-later (see LICENSE). The list of packages and their
-licences is in THIRD_PARTY_LICENSES.md; the texts they ship are below.
-
-${line}
-Liberation Sans, Serif and Mono fonts (embedded in the PDF exporter)
-${line}
-
-${fonts}
-
-${line}
-Spanish spell-check dictionary (built into the app)
-${line}
-
-${dict}
-
-${blocks.join("\n")}
-${line}
-Packages that ship no licence file (their SPDX licence applies as published;
-the full Apache-2.0 and MIT texts are above, shipped by other packages)
-${line}
-
-${without
-  .sort((a, b) => a.name.localeCompare(b.name, "en"))
-  .map((r) => `${r.name} ${r.version}: ${r.license || "UNKNOWN"}`)
-  .join("\n")}
-`;
-}
-
-function table(rows) {
-  const sorted = [...rows].sort(
-    (a, b) => a.name.localeCompare(b.name, "en") || a.version.localeCompare(b.version, "en"),
-  );
-  return [
-    "| Package | Version | Licence |",
-    "|---|---|---|",
-    ...sorted.map((r) => `| ${r.name} | ${r.version} | ${r.license || "UNKNOWN"} |`),
+opendocx is free software under GPL-3.0-or-later (see LICENSE). It contains the
+third-party components listed below: the fonts and the dictionary, the npm
+packages of the user interface and the Rust crates of the Linux, Windows and
+Android builds. Their licence texts and notices follow, as the authors wrote
+them.
+`,
+    section(`Contents (${contents.length} components)`, contents.join("\n")),
+    section("Liberation Sans, Serif and Mono fonts (embedded in the PDF exporter)", fonts),
+    section("Spanish spell-check dictionary (built into the app)", dict),
+    section("Android libraries (inside the APK only)", android),
+    section(
+      "Apache License 2.0 (full text, for every component above or below licensed under Apache-2.0)",
+      apache,
+    ),
+    ...blocks,
+    section(
+      "Packages that ship no licence file (their licence applies as published; the full Apache-2.0 text is above)",
+      [...without].sort(byName).map((r) => `${r.name} ${r.version}: ${licenceOf(r)}`).join("\n") || "None.",
+    ),
   ].join("\n");
 }
 
-function main() {
-  const npm = npmPackages();
-  const cargo = cargoPackages();
-  const text = `# Third-party licences
+function table(rows) {
+  return [
+    "| Package | Version | Licence |",
+    "|---|---|---|",
+    ...[...rows].sort(byName).map((r) => `| ${r.name} | ${r.version} | ${licenceOf(r)} |`),
+  ].join("\n");
+}
+
+function listText(npm, cargo) {
+  return `# Third-party licences
 
 Generated by \`pnpm licenses:check\` (scripts/licenses.mjs). Do not edit by hand.
 
 opendocx is licensed under GPL-3.0-or-later. Every dependency below has a licence
 that can be combined with it; the check fails when one does not. This list covers
-build tools and development dependencies as well as what is shipped.
+build tools and development dependencies as well as what is shipped. The full
+licence texts and notices of the shipped code are in
+${NOTICES_FILE}, which the installers, the APK and
+«Ajustes → Acerca de» carry.
 
 Fonts: Arial is not bundled. Liberation Sans, Serif and Mono 2.x (SIL OFL-1.1,
 © 2012 Red Hat, Inc., © 2010 Google Corporation) are embedded in the PDF exporter as
@@ -206,6 +283,9 @@ Spell-check dictionary: es_ES from the RLA-ES project (GPL-3.0-or-later OR
 LGPL-3.0-or-later OR MPL-1.1-or-later, used under GPL-3.0-or-later); see
 crates/export/dict/NOTICE.txt.
 
+Android libraries inside the APK (AndroidX, Material Components, Kotlin, Jackson;
+all Apache-2.0): see scripts/licenses/android.txt.
+
 ## npm packages (${npm.length})
 
 ${table(npm)}
@@ -214,8 +294,52 @@ ${table(npm)}
 
 ${table(cargo)}
 `;
-  writeFileSync("THIRD_PARTY_LICENSES.md", text);
-  writeFileSync("THIRD_PARTY_NOTICES.txt", notices([...npm, ...cargo]));
+}
+
+/** Writes `text` to `path` unless it is already there; true when it changed. */
+function update(path, text) {
+  const full = join(ROOT, path);
+  let old = null;
+  try {
+    old = readFileSync(full, "utf8");
+  } catch {
+    // missing: written below
+  }
+  if (old === text) return false;
+  mkdirSync(dirname(full), { recursive: true });
+  writeFileSync(full, text);
+  return true;
+}
+
+function main() {
+  const npm = npmPackages();
+  const cargo = crateRows(cargoMetadata().packages);
+
+  const bundledDev = npm.filter((r) => BUNDLED_DEV.has(r.name));
+  const missingDev = [...BUNDLED_DEV].filter((name) => !bundledDev.some((r) => r.name === name));
+  if (missingDev.length > 0) throw new Error(`BUNDLED_DEV packages not installed: ${missingDev.join(", ")}`);
+  const shippedNpm = [...npmPackages(true), ...bundledDev];
+  const shippedCrateRows = crateRows(shippedCrates(cargoMetadata(SHIPPED_TARGETS)));
+  const tauri = shippedCrateRows.find((r) => r.name === "tauri");
+  const apache = tauri && noticeTexts(tauri.dirs).find((t) => /^\s*Apache License\s+Version 2\.0/.test(t));
+  if (!apache) throw new Error("the tauri crate ships no Apache-2.0 licence text");
+
+  const stale = [
+    [LIST_FILE, listText(npm, cargo)],
+    [
+      NOTICES_FILE,
+      noticesText({
+        npm: shippedNpm,
+        crates: shippedCrateRows,
+        fonts: clean(read("crates/export/fonts/OFL.txt")),
+        dict: clean(read("crates/export/dict/NOTICE.txt")),
+        android: clean(read("scripts/licenses/android.txt")),
+        apache,
+      }),
+    ],
+  ]
+    .filter(([path, text]) => update(path, text))
+    .map(([path]) => path);
 
   const bad = [
     ...npm.map((r) => ({ ...r, kind: "npm" })),
@@ -223,10 +347,17 @@ ${table(cargo)}
   ].filter((r) => !isAllowed(r.license));
   if (bad.length > 0) {
     console.error("Licences not allowed for a GPL-3.0-or-later project:");
-    for (const r of bad) console.error(`  [${r.kind}] ${r.name} ${r.version}: ${r.license || "UNKNOWN"}`);
+    for (const r of bad) console.error(`  [${r.kind}] ${r.name} ${r.version}: ${licenceOf(r)}`);
     process.exit(1);
   }
-  console.log(`Licences OK: ${npm.length} npm packages, ${cargo.length} crates.`);
+  if (stale.length > 0) {
+    console.error(`Out of date, now regenerated: ${stale.join(", ")}. Commit them (CI fails on stale licence files).`);
+    process.exit(1);
+  }
+  console.log(
+    `Licences OK: ${npm.length} npm packages, ${cargo.length} crates; ` +
+      `${shippedNpm.length} npm packages and ${shippedCrateRows.length} crates shipped.`,
+  );
 }
 
 // Run only when executed directly (works on Windows and with spaces in the path).

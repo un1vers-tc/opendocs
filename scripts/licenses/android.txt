@@ -1,0 +1,44 @@
+The APK also contains these Android libraries (compiled Java and Kotlin code).
+They come from the opendocx Android project
+(src-tauri/gen/android/app/build.gradle.kts) and from the Android parts of the
+tauri, tauri-plugin-dialog, tauri-plugin-fs and tauri-plugin-opener crates.
+They are licensed under the Apache License 2.0 (full text in the next
+section), and so are the AndroidX, Kotlin and Google libraries they pull in.
+Maintained by hand: update it when a Gradle dependency changes.
+
+- androidx.activity:activity-ktx, androidx.appcompat:appcompat,
+  androidx.browser:browser, androidx.core:core-ktx,
+  androidx.lifecycle:lifecycle-process, androidx.webkit:webkit
+  (The Android Open Source Project)
+- com.google.android.material:material (Material Components for Android,
+  The Android Open Source Project)
+- org.jetbrains.kotlin:kotlin-stdlib, org.jetbrains.kotlinx:kotlinx-coroutines
+  (JetBrains s.r.o. and Kotlin Programming Language contributors)
+- com.fasterxml.jackson.core:jackson-databind, jackson-core,
+  jackson-annotations and com.fasterxml.jackson.datatype:jackson-datatype-json-org
+  (Tatu Saloranta and the Jackson contributors; org.json itself is not
+  included, Android provides it)
+
+NOTICE file of Jackson (from the jackson-databind jar):
+
+# Jackson JSON processor
+
+Jackson is a high-performance, Free/Open Source JSON processing library.
+It was originally written by Tatu Saloranta (tatu.saloranta@iki.fi), and has
+been in development since 2007.
+It is currently developed by a community of developers.
+
+## Copyright
+
+Copyright 2007-, Tatu Saloranta (tatu.saloranta@iki.fi)
+
+## Licensing
+
+Jackson 2.x core and extension components are licensed under Apache License 2.0
+To find the details that apply to this artifact see the accompanying LICENSE file.
+
+## Credits
+
+A list of contributors may be found from CREDITS(-2.x) file, which is included
+in some artifacts (usually source distributions); but is always available
+from the source code management (SCM) system project uses.

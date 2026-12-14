@@ -2,11 +2,13 @@ import { defineConfig } from "vitest/config";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { svelteTesting } from "@testing-library/svelte/vite";
 import process from "node:process";
+import licensesGuard from "./scripts/vite-licenses.mjs";
 
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
-  plugins: [svelte(), svelteTesting()],
+  // licensesGuard: `pnpm build` fails if bundled npm code lacks its licence text (5.8b).
+  plugins: [svelte(), svelteTesting(), licensesGuard()],
   // Tauri expects a fixed port and must not have its Rust errors hidden.
   clearScreen: false,
   server: {

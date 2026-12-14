@@ -32,8 +32,7 @@
     "copyright": "© 2026 autores de opendocx. GPL-3.0-or-later.",
     "resources": {
       "../LICENSE": "LICENSE",
-      "../THIRD_PARTY_LICENSES.md": "THIRD_PARTY_LICENSES.md",
-      "../THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.txt"
+      "resources/licenses/THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.txt"
     },
     "shortDescription": "Plantillas de facturas y editor de documentos",
     "longDescription": "opendocx genera plantillas de facturas, presupuestos y albaranes, e incluye un editor de documentos y hojas de cálculo. Los datos se guardan solo en tus dispositivos.",

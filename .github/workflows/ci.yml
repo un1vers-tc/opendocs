@@ -46,7 +46,7 @@ jobs:
           cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Rust tests
         run: cargo test --workspace --locked
+      # Fails on a licence outside the allowlist and when THIRD_PARTY_LICENSES.md or
+      # src-tauri/resources/licenses/THIRD_PARTY_NOTICES.txt is out of date.
       - name: Licence gate
-        run: |
-          pnpm licenses:check
-          git diff --exit-code THIRD_PARTY_LICENSES.md THIRD_PARTY_NOTICES.txt
+        run: pnpm licenses:check
