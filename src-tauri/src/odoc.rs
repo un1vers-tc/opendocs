@@ -131,7 +131,32 @@ fn file_stem(title: &str) -> String {
     if cleaned.is_empty() {
         "Documento".to_owned()
     } else {
-        cleaned
+        not_a_device(cleaned)
+    }
+}
+
+/// Windows names that are devices, not files, whatever the extension.
+const DEVICES: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
+
+/// `stem` with `_` after its first part if Windows would take it for a
+/// device (`CON`, `nul.tema`, `COM1`…): writing there would not make a file.
+pub(crate) fn not_a_device(stem: String) -> String {
+    let first = stem.split('.').next().unwrap_or_default();
+    let name = first.trim_end().to_uppercase();
+    let numbered = ["COM", "LPT"].iter().any(|prefix| {
+        name.strip_prefix(prefix).is_some_and(|n| {
+            let mut digits = n.chars();
+            digits
+                .next()
+                .is_some_and(|d| d.is_ascii_digit() || matches!(d, '¹' | '²' | '³'))
+                && digits.next().is_none()
+        })
+    });
+    if DEVICES.contains(&name.as_str()) || numbered {
+        let at = first.trim_end().len();
+        format!("{}_{}", &stem[..at], &stem[at..])
+    } else {
+        stem
     }
 }
 
@@ -140,15 +165,23 @@ fn has_extension(path: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION))
 }
 
-/// Writes through a temporary file so a crash never leaves half a document.
+/// Writes through a temporary file, flushed to the disk before it replaces
+/// the document, so a crash or power cut never leaves half a document.
 fn write_atomic(path: &Path, content: &str) -> Result<(), CommandError> {
+    use std::io::Write;
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
-    std::fs::write(&tmp, content).map_err(|e| {
-        eprintln!("opendocx: cannot write {}: {e}", tmp.display());
-        failed("io")
-    })?;
+    std::fs::File::create(&tmp)
+        .and_then(|mut file| {
+            file.write_all(content.as_bytes())?;
+            file.sync_all()
+        })
+        .map_err(|e| {
+            eprintln!("opendocx: cannot write {}: {e}", tmp.display());
+            let _ = std::fs::remove_file(&tmp);
+            failed("io")
+        })?;
     std::fs::rename(&tmp, path).map_err(|e| {
         eprintln!("opendocx: cannot replace {}: {e}", path.display());
         let _ = std::fs::remove_file(&tmp);
@@ -686,6 +719,14 @@ mod tests {
     fn names_files_safely_and_never_overwrites() {
         assert_eq!(file_stem("../../etc/passwd"), "_.._etc_passwd");
         assert_eq!(file_stem("  "), "Documento");
+        // Windows device names never become file names.
+        assert_eq!(file_stem("CON"), "CON_");
+        assert_eq!(file_stem("nul.tema 1"), "nul_.tema 1");
+        assert_eq!(file_stem("com1"), "com1_");
+        assert_eq!(file_stem("LPT9 . x"), "LPT9_ . x");
+        assert_eq!(file_stem("Aux "), "Aux_");
+        assert_eq!(file_stem("Contacto"), "Contacto");
+        assert_eq!(file_stem("COM10"), "COM10");
         let dir = temp("create");
         let one = create_unique(&dir, "Apuntes: tema 1", &sample("a")).unwrap();
         let two = create_unique(&dir, "Apuntes: tema 1", &sample("b")).unwrap();

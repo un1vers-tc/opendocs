@@ -8,6 +8,7 @@
 
 use crate::commands::{open_db, AppState, CommandError};
 use crate::files::output_dir;
+use crate::odoc::not_a_device;
 use opendocx_export::editor::{editor_pdf, MAX_DOCUMENT_BYTES};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, State};
@@ -73,7 +74,7 @@ fn file_name(title: &str, extension: &str) -> String {
     let stem = if stem.is_empty() {
         "Documento".to_owned()
     } else {
-        stem
+        not_a_device(stem)
     };
     format!("{stem}.{extension}")
 }
@@ -252,6 +253,7 @@ mod tests {
     fn names_and_checks_exports() {
         assert_eq!(file_name("../Tema 1: redes", "pdf"), "_Tema 1_ redes.pdf");
         assert_eq!(file_name("  ", "docx"), "Documento.docx");
+        assert_eq!(file_name("prn", "pdf"), "prn_.pdf");
         assert!(check_export("docx", b"PK\x03\x04rest").is_ok());
         assert!(check_export("docx", b"<html>").is_err());
         assert!(check_export("html", b"<!DOCTYPE html><html lang=\"es\">").is_ok());
