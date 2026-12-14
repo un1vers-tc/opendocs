@@ -10,21 +10,27 @@ export const AUTOSAVE_DELAY_MS = 1500;
 export interface Autosave {
   /** The document changed. */
   touch(): void;
-  /** Saves now if something is pending (leaving the screen, Ctrl+S). */
-  flush(): Promise<void>;
+  /** Saves now if something is pending (leaving the screen, Ctrl+S); true when nothing is left unsaved. */
+  flush(): Promise<boolean>;
   /** Stops the timer without saving. */
   cancel(): void;
+  /** Forgets the pending changes (the user chose to leave without saving). */
+  discard(): void;
+  /** Why the last save failed, or null after a good save. */
+  readonly error: unknown;
 }
 
 export function createAutosave(options: {
   save: () => Promise<void>;
-  onStatus: (status: SaveStatus) => void;
+  /** `error` comes with the "error" status. */
+  onStatus: (status: SaveStatus, error?: unknown) => void;
   delay?: number;
 }): Autosave {
   const delay = options.delay ?? AUTOSAVE_DELAY_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let dirty = false;
   let running: Promise<void> | undefined;
+  let lastError: unknown = null;
 
   const run = (): Promise<void> => {
     if (running) return running;
@@ -35,12 +41,14 @@ export function createAutosave(options: {
           options.onStatus("saving");
           try {
             await options.save();
-          } catch {
+          } catch (error) {
             dirty = true;
-            options.onStatus("error");
+            lastError = error;
+            options.onStatus("error", error);
             return;
           }
         }
+        lastError = null;
         options.onStatus("saved");
       } finally {
         running = undefined;
@@ -60,9 +68,17 @@ export function createAutosave(options: {
       clearTimeout(timer);
       if (running) await running;
       if (dirty) await run();
+      return !dirty;
     },
     cancel() {
       clearTimeout(timer);
+    },
+    discard() {
+      clearTimeout(timer);
+      dirty = false;
+    },
+    get error() {
+      return lastError;
     },
   };
 }

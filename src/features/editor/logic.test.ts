@@ -108,10 +108,27 @@ describe("small helpers", () => {
     expect(save).toHaveBeenCalledTimes(1);
     expect(statuses.at(-1)).toBe("saved");
 
-    save.mockRejectedValueOnce(new Error("disco lleno"));
+    // A failed save is reported: leaving the screen can then ask first.
+    const full = new Error("disco lleno");
+    save.mockRejectedValue(full);
     autosave.touch();
-    await autosave.flush();
+    expect(await autosave.flush()).toBe(false);
     expect(statuses.at(-1)).toBe("error");
+    expect(autosave.error).toBe(full);
+    // Still pending: the next flush tries again.
+    expect(await autosave.flush()).toBe(false);
+    expect(save).toHaveBeenCalledTimes(3);
+
+    save.mockResolvedValue(undefined);
+    expect(await autosave.flush()).toBe(true);
+    expect(autosave.error).toBeNull();
+
+    // «Salir sin guardar»: nothing is left to save.
+    save.mockRejectedValue(full);
+    autosave.touch();
+    autosave.discard();
+    expect(await autosave.flush()).toBe(true);
+    expect(save).toHaveBeenCalledTimes(4);
     vi.useRealTimers();
   });
 });

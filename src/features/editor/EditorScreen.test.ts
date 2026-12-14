@@ -1,10 +1,12 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import axe from "axe-core";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { settled } from "../../lib/api/client";
 import { es } from "../../lib/i18n/es";
 import EditorHome from "./EditorHome.svelte";
 import { CLASS_FOOTER, newDocument, parseOdoc, serialize } from "./odoc";
+import { takeUnsaved } from "./unsaved";
 
 type Calls = [string, Record<string, unknown> | undefined][];
 
@@ -69,7 +71,11 @@ describe("editor", () => {
   beforeEach(() => {
     (globalThis as { isTauri?: boolean }).isTauri = true;
   });
-  afterEach(() => {
+  afterEach(async () => {
+    // Close the screen while the fake backend still answers, and forget what it kept.
+    cleanup();
+    await settled();
+    takeUnsaved();
     clearMocks();
     delete (globalThis as { isTauri?: boolean }).isTauri;
   });
@@ -192,5 +198,64 @@ describe("editor", () => {
     expect(parseOdoc(kept![1]!.content as string).content.content?.[0]).toMatchObject({
       content: [{ text: "Una kasa bonita." }],
     });
+  });
+
+  it("does not leave while the last changes are not saved, and says why", async () => {
+    const calls = backend({
+      odoc_save: () => {
+        throw { code: "io" };
+      },
+    });
+    render(EditorHome);
+    await fireEvent.click(await screen.findByRole("button", { name: "Apuntes" }));
+    const title = await screen.findByRole("textbox", { name: es.editor.docTitle });
+    await fireEvent.input(title, { target: { value: "Apuntes de redes" } });
+
+    // The reason is shown and read out at once (role="alert").
+    const alert = await screen.findByText(new RegExp(es.errors.codes.io!), { selector: "[role=alert] p" }, { timeout: 3000 });
+    expect(alert.textContent).toContain(es.editor.status.retryHint);
+    expect(screen.getByRole("button", { name: es.editor.status.retry })).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole("button", { name: new RegExp(es.editor.back) }));
+    const dialog = await screen.findByRole("alertdialog", { name: es.editor.leave.title });
+    expect(dialog.textContent).toContain(es.errors.codes.io);
+    expect(screen.getByRole("textbox", { name: es.editor.bodyLabel })).toBeTruthy();
+    await noViolations();
+
+    // «Volver a intentar» fails again: the dialog stays and says so.
+    await fireEvent.click(within(dialog).getByRole("button", { name: es.editor.status.retry }));
+    await waitFor(() => expect(dialog.textContent).toContain(es.editor.leave.failedAgain));
+    expect(screen.getByRole("textbox", { name: es.editor.docTitle })).toBeTruthy();
+
+    // «Salir sin guardar» goes back to the list and keeps nothing.
+    const saves = calls.filter(([c]) => c === "odoc_save").length;
+    await fireEvent.click(within(dialog).getByRole("button", { name: es.editor.leave.discard }));
+    expect(await screen.findByRole("button", { name: new RegExp(es.editor.newDoc) })).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls.filter(([c]) => c === "odoc_save").length).toBe(saves);
+  });
+
+  it("opens the document again when its screen closed before it could be saved", async () => {
+    const calls = backend({
+      odoc_save: () => {
+        throw { code: "io" };
+      },
+    });
+    const first = render(EditorHome);
+    await fireEvent.click(await screen.findByRole("button", { name: "Apuntes" }));
+    const title = await screen.findByRole("textbox", { name: es.editor.docTitle });
+    await fireEvent.input(title, { target: { value: "Apuntes sin guardar" } });
+
+    // Another tab is chosen: the screen goes away without asking.
+    first.unmount();
+    await waitFor(() => expect(calls.some(([c, a]) => c === "odoc_backup" && a?.force === true)).toBe(true));
+    const copy = calls.find(([c, a]) => c === "odoc_backup" && a?.force === true)![1]!;
+    expect(parseOdoc(copy.content as string).title).toBe("Apuntes sin guardar");
+
+    // Back to «Word y Excel»: the same text, still waiting to be saved.
+    render(EditorHome);
+    const again = await screen.findByRole("textbox", { name: es.editor.docTitle });
+    expect((again as HTMLInputElement).value).toBe("Apuntes sin guardar");
+    expect(screen.getByText(es.editor.status.dirty)).toBeTruthy();
   });
 });

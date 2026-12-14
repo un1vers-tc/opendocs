@@ -6,15 +6,18 @@
 -->
 <script lang="ts">
   import { Editor } from "@tiptap/core";
-  import { onMount, untrack } from "svelte";
-  import { errorMessage } from "../../lib/api/errors";
+  import { onMount, tick, untrack } from "svelte";
+  import { track } from "../../lib/api/client";
+  import { ApiError, errorMessage, toApiError } from "../../lib/api/errors";
   import { backupDoc, createDoc, saveDoc, saveDocAs } from "../../lib/api/odoc";
   import { spellCheck } from "../../lib/api/spell";
+  import { isPhone } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import { createAutosave, type SaveStatus } from "./autosave";
   import BackupsDialog from "./BackupsDialog.svelte";
+  import Dialog from "../../lib/ui/Dialog.svelte";
   import ClassPaperDialog, { type ClassPaperInput } from "./ClassPaperDialog.svelte";
   import FindBar from "./FindBar.svelte";
   import ImageDialog from "./ImageDialog.svelte";
@@ -24,6 +27,7 @@
     CLASS_FOOTER,
     CLASS_STYLE,
     MARGIN_PRESETS,
+    MAX_ODOC_BYTES,
     ODOC_FORMAT,
     PAGE_FIELD,
     PAGES_FIELD,
@@ -41,6 +45,7 @@
   import { editorExtensions, fontById } from "./setup";
   import SpellPanel from "./SpellPanel.svelte";
   import { textStats } from "./stats";
+  import { keepUnsaved, wasReopenedUnsaved } from "./unsaved";
 
   interface Props {
     /** The document to edit (the screen is created again for another one). */
@@ -55,6 +60,10 @@
   const uid = $props.id();
   const PX_PER_MM = 96 / 25.4;
   const start = untrack(() => structuredClone($state.snapshot(initial)));
+  /** Reopened because its last changes could not be saved when the tab was left. */
+  const reopenedUnsaved = wasReopenedUnsaved(start.id);
+  /** Phones have no «Guardar como…»: they export to Word instead. */
+  const phone = isPhone();
 
   /** Everything but the text, which lives in the editor. */
   const meta = $state({
@@ -68,9 +77,23 @@
   });
 
   let path = $state(untrack(() => initialPath));
-  let status = $state<SaveStatus | "new">(untrack(() => (initialPath ? "saved" : "new")));
-  /** Text of the polite live region: «Guardado» after each save, the error if it fails. */
+  let status = $state<SaveStatus | "new">(
+    untrack(() => (reopenedUnsaved ? "dirty" : initialPath ? "saved" : "new")),
+  );
+  /**
+   * Text of the polite live region: «Guardado» after the first save, Ctrl+S
+   * and a save that works again after an error (not after every pause).
+   */
   let spoken = $state("");
+  /** Say «Guardado» after the next good save. */
+  let sayNextSave = true;
+  /** Why the last save failed, in words (shown with role="alert"); "" once a save works. */
+  let saveError = $state("");
+  /** «Volver a documentos» found unsaved changes: ask what to do. */
+  let leaveOpen = $state(false);
+  let leaveBusy = $state(false);
+  /** Live region inside that dialog. */
+  let leaveSaid = $state("");
   let editor = $state.raw<Editor | null>(null);
   let version = $state(0);
   let ribbonTab = $state<RibbonTab>("rb-inicio");
@@ -114,6 +137,8 @@
   /** Writes the document; the first save creates its file in the output folder. */
   async function save(): Promise<void> {
     const content = serialize(snapshot());
+    // The backend refuses it too, but only after the whole text has crossed over.
+    if (content.length > MAX_ODOC_BYTES) throw new ApiError({ code: "odoc_too_big" });
     if (path === null) {
       path = (await createDoc(content)).path;
     } else {
@@ -122,13 +147,30 @@
     backupDoc(content).catch(() => {});
   }
 
+  /** Sets the polite live region, so the same text is read again. */
+  async function say(text: string): Promise<void> {
+    spoken = "";
+    await tick();
+    spoken = text;
+  }
+
+  /** The reason in plain words, and whether trying again can help. */
+  function failure(error: unknown): string {
+    const message = errorMessage(error);
+    return toApiError(error).code === "odoc_too_big" ? message : `${message} ${es.editor.status.retryHint}`;
+  }
+
   const autosave = createAutosave({
     save,
-    onStatus(next) {
+    onStatus(next, error) {
       status = next;
-      if (next === "saved") spoken = es.editor.status.saved;
-      else if (next === "error") spoken = es.editor.status.error;
-      else if (next === "dirty") spoken = "";
+      if (next === "saved") {
+        if (sayNextSave || saveError) void say(es.editor.status.saved);
+        sayNextSave = false;
+        saveError = "";
+      } else if (next === "error") {
+        saveError = failure(error);
+      }
     },
   });
 
@@ -166,6 +208,10 @@
       onUpdate: touch,
     });
     editor = ed;
+    if (reopenedUnsaved) {
+      autosave.touch();
+      announce(es.editor.reopened.replace("{t}", start.title || es.editor.untitled));
+    }
     const resize =
       typeof ResizeObserver === "function"
         ? new ResizeObserver(() => (bodyHeight = host?.offsetHeight ?? 0))
@@ -178,14 +224,78 @@
       window.removeEventListener("pagehide", leave);
       resize?.disconnect();
       frozen = ed.getJSON();
-      void autosave.flush();
+      // Locking waits for this (see lockApp), so the copy is written first.
+      track(closeOut());
       ed.destroy();
     };
   });
 
+  /**
+   * The screen closes without asking (another tab, the app locks): last save.
+   * If it fails, the text is kept in memory to reopen it, and as a copy.
+   */
+  async function closeOut(): Promise<void> {
+    if (await autosave.flush()) return;
+    const doc = snapshot();
+    keepUnsaved({ doc, path });
+    await backupDoc(serialize(doc), true).catch(() => {});
+  }
+
   async function back(): Promise<void> {
-    await autosave.flush();
+    if (await autosave.flush()) {
+      onclose();
+      return;
+    }
+    leaveSaid = "";
+    leaveOpen = true;
+  }
+
+  /** Ctrl+S or «Volver a intentar»: writes now and says «Guardado». */
+  async function saveNow(): Promise<boolean> {
+    sayNextSave = true;
+    autosave.touch();
+    return autosave.flush();
+  }
+
+  /** The changes are safe (or the user gave them up): leave the screen. */
+  function leaveNow(): void {
+    leaveOpen = false;
     onclose();
+  }
+
+  async function leaveAfter(work: () => Promise<boolean>): Promise<void> {
+    leaveBusy = true;
+    try {
+      if (await work()) leaveNow();
+    } finally {
+      leaveBusy = false;
+    }
+  }
+
+  function leaveRetry(): void {
+    void leaveAfter(async () => {
+      if (await saveNow()) return true;
+      // The page behind the dialog is inert: say it inside the dialog.
+      leaveSaid = "";
+      await tick();
+      leaveSaid = `${es.editor.leave.failedAgain} ${saveError}`;
+      return false;
+    });
+  }
+
+  function leaveKeepCopy(): void {
+    void leaveAfter(async () => {
+      if (!phone) return saveAs();
+      // The .odoc file still lacks the changes, but they are in the Word file.
+      const exported = await exportWith(io.exportDocx);
+      if (exported) autosave.discard();
+      return exported;
+    });
+  }
+
+  function leaveWithoutSaving(): void {
+    autosave.discard();
+    leaveNow();
   }
 
   function openPanel(which: "find" | "replace" | "spell"): void {
@@ -203,7 +313,7 @@
     const key = event.key.toLowerCase();
     if (mod && key === "f") openPanel("find");
     else if (mod && key === "h") openPanel("replace");
-    else if (mod && key === "s") void autosave.flush();
+    else if (mod && key === "s") void saveNow();
     else if (event.key === "F7") openPanel("spell");
     else return;
     event.preventDefault();
@@ -211,25 +321,32 @@
 
   // ---- Ribbon actions ----
 
-  async function exportWith(run: (doc: OdocDocument) => Promise<string | null>): Promise<void> {
+  /** True once the file is written (false if cancelled or failed). */
+  async function exportWith(run: (doc: OdocDocument) => Promise<string | null>): Promise<boolean> {
     try {
       const out = await run(snapshot());
       if (out) announce(es.editor.exported.replace("{path}", out), "ok");
+      return out !== null;
     } catch (e) {
       announce(errorMessage(e), "error");
+      return false;
     }
   }
 
-  async function saveAs(): Promise<void> {
+  /** True once the document is in its new file (false if cancelled or failed). */
+  async function saveAs(): Promise<boolean> {
     try {
       await autosave.flush();
       const result = await saveDocAs(serialize(snapshot()));
-      if (result) {
-        path = result.path;
-        announce(es.editor.exported.replace("{path}", result.path), "ok");
-      }
+      if (!result) return false;
+      path = result.path;
+      announce(es.editor.exported.replace("{path}", result.path), "ok");
+      // A save that failed before is now written to the new file.
+      await autosave.flush();
+      return true;
     } catch (e) {
       announce(errorMessage(e), "error");
+      return false;
     }
   }
 
@@ -404,8 +521,15 @@
       <span aria-hidden="true">{status === "saved" ? "✓" : status === "error" ? "⚠" : "…"}</span>
       {statusText}
     </p>
+    {#if status === "error"}
+      <Button onclick={() => void saveNow()}>{es.editor.status.retry}</Button>
+    {/if}
   </div>
   <p class="sr-only" role="status">{spoken}</p>
+  <!-- Always in the page, so the reason is read out as soon as it appears. -->
+  <div class="save-error" role="alert">
+    {#if status === "error" && saveError}<p>{saveError}</p>{/if}
+  </div>
 
   {#if editor}
     <Ribbon
@@ -503,6 +627,24 @@
 <PageSetupDialog bind:open={pageOpen} page={meta.page} style={meta.style} onapply={applyPage} />
 <ClassPaperDialog bind:open={classOpen} mode="apply" title={meta.title} ondone={applyClass} />
 <BackupsDialog bind:open={backupsOpen} docId={meta.id} onrestore={restore} />
+<Dialog
+  bind:open={leaveOpen}
+  role="alertdialog"
+  title={es.editor.leave.title}
+  describedby="{uid}-leave"
+  closeLabel={es.editor.leave.stay}
+>
+  <div id="{uid}-leave">
+    <p>{es.editor.leave.intro}</p>
+    {#if saveError}<p>{saveError}</p>{/if}
+  </div>
+  <p class="sr-only" role="status">{leaveSaid}</p>
+  {#snippet actions()}
+    <Button variant="primary" busy={leaveBusy} onclick={leaveRetry}>{es.editor.status.retry}</Button>
+    <Button busy={leaveBusy} onclick={leaveKeepCopy}>{phone ? es.editor.leave.exportDocx : es.editor.leave.saveAs}</Button>
+    <Button variant="danger" busy={leaveBusy} onclick={leaveWithoutSaving}>{es.editor.leave.discard}</Button>
+  {/snippet}
+</Dialog>
 
 <style>
   .screen {
@@ -539,6 +681,11 @@
   }
   .save[data-status="saved"] {
     color: var(--ok);
+  }
+  .save-error p {
+    margin: 0;
+    color: var(--danger);
+    font-weight: 600;
   }
 
   .desk {

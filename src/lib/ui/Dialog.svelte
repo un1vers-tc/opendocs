@@ -13,9 +13,24 @@
     /** Buttons at the bottom (the close button is always there). */
     actions?: Snippet;
     onclose?: () => void;
+    /** "alertdialog" for a question that interrupts the user (read out at once). */
+    role?: "dialog" | "alertdialog";
+    /** Id of the text that explains the dialog (read out when it opens). */
+    describedby?: string;
+    /** Name of the close button (default «Cerrar»). */
+    closeLabel?: string;
   }
 
-  let { open = $bindable(false), title, children, actions, onclose }: Props = $props();
+  let {
+    open = $bindable(false),
+    title,
+    children,
+    actions,
+    onclose,
+    role = "dialog",
+    describedby,
+    closeLabel = es.ui.closeDialog,
+  }: Props = $props();
 
   const uid = $props.id();
   let dialog: HTMLDialogElement | undefined = $state();
@@ -46,12 +61,18 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="{uid}-title" oncancel={cancel}>
+<dialog
+  bind:this={dialog}
+  role={role === "alertdialog" ? role : undefined}
+  aria-labelledby="{uid}-title"
+  aria-describedby={describedby}
+  oncancel={cancel}
+>
   <h2 id="{uid}-title">{title}</h2>
   <div class="body">{@render children()}</div>
   <div class="actions">
     {@render actions?.()}
-    <button type="button" class="btn" onclick={() => (open = false)}>{es.ui.closeDialog}</button>
+    <button type="button" class="btn" onclick={() => (open = false)}>{closeLabel}</button>
   </div>
 </dialog>
 
