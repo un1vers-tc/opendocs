@@ -12,7 +12,9 @@
  *   `fontSize` = "12pt"). Paragraph and heading attrs: `textAlign`
  *   (left/center/right/justify or null), `lineHeight` ("1"…"2" or null),
  *   `indent` (0–8 steps of 1.27 cm). Null means "the document style".
- * - `style`: default font, size, line spacing and alignment of the text.
+ * - `style`: default font, size, line spacing and alignment of the text
+ *   (the alignment applies to paragraphs; headings stay left unless their
+ *   `textAlign` says otherwise; headings are bold).
  * - `header` / `footer`: plain text; `{página}` and `{páginas}` are the page
  *   number and the page count (see `pageFieldParts`).
  */
