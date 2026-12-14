@@ -8,7 +8,7 @@ Android builds. Their licence texts and notices follow, as the authors wrote
 them.
 
 ==============================================================================
-Contents (769 components)
+Contents (773 components)
 ==============================================================================
 
 fonts: Liberation Sans, Serif and Mono 2.x (OFL-1.1)
@@ -50,6 +50,7 @@ npm: @types/trusted-types 2.0.7 (MIT)
 npm: @xmldom/xmldom 0.8.15, 0.9.12 (MIT)
 npm: argparse 3.0.4 (PSF-2.0)
 npm: base64-js 1.5.1 (MIT)
+npm: chevrotain 6.5.0 (Apache-2.0)
 npm: clsx 2.1.1 (MIT)
 npm: core-util-is 1.0.3 (MIT)
 npm: dingbat-to-unicode 1.0.2 (BSD-2-Clause)
@@ -59,6 +60,7 @@ npm: dompurify 3.5.1 ((MPL-2.0 OR Apache-2.0))
 npm: duck 0.1.12 (BSD-2-Clause)
 npm: entities 8.1.0 (BSD-2-Clause)
 npm: fflate 0.8.4 (MIT)
+npm: hyperformula 3.5.0 (GPL-3.0-only)
 npm: immediate 3.0.6 (MIT)
 npm: inherits 2.0.4 (ISC)
 npm: isarray 1.0.0 (MIT)
@@ -92,12 +94,14 @@ npm: prosemirror-transform 1.12.8 (MIT)
 npm: prosemirror-view 1.44.3 (MIT)
 npm: punycode.js 2.3.1 (MIT)
 npm: readable-stream 2.3.8 (MIT)
+npm: regexp-to-ast 0.4.0 (MIT)
 npm: rolldown 1.4.0 (MIT)
 npm: rope-sequence 1.3.4 (MIT)
 npm: safe-buffer 5.1.2 (MIT)
 npm: setimmediate 1.0.5 (MIT)
 npm: string_decoder 1.1.1 (MIT)
 npm: svelte 5.60.2 (MIT)
+npm: tiny-emitter 2.1.0 (MIT)
 npm: uc.micro 3.0.0 (MIT)
 npm: underscore 1.13.8 (MIT)
 npm: undici-types 8.9.0 (MIT)
@@ -28817,12 +28821,14 @@ Packages that ship no licence file (their licence applies as published; the full
 age 0.13.0: MIT OR Apache-2.0
 age-core 0.13.0: MIT OR Apache-2.0
 alloc-stdlib 0.3.0: BSD-3-Clause
+chevrotain 6.5.0: Apache-2.0
 comemo-macros 0.5.1: MIT OR Apache-2.0
 cookie-factory 0.3.3: MIT
 dlopen2 0.8.2: MIT
 dlopen2_derive 0.4.3: MIT
 fluent-langneg 0.13.1: Apache-2.0 OR MIT
 glidesort 0.1.2: MIT OR Apache-2.0
+hyperformula 3.5.0: GPL-3.0-only
 intl_pluralrules 7.0.2: Apache-2.0/MIT
 io_tee 0.1.1: MIT OR Apache-2.0
 isarray 1.0.0: MIT
@@ -28835,9 +28841,11 @@ libappindicator-sys 0.10.0: Apache-2.0 OR MIT
 ndk 0.9.0: MIT OR Apache-2.0
 ndk-context 0.1.1: MIT OR Apache-2.0
 ndk-sys 0.6.0+11769913: MIT OR Apache-2.0
+regexp-to-ast 0.4.0: MIT
 roman-numerals-rs 3.1.0: 0BSD OR CC0-1.0
 rustls-platform-verifier-android 0.2.0: MIT OR Apache-2.0
 selectors 0.41.0: MPL-2.0
+tiny-emitter 2.1.0: MIT
 typst 0.15.1: Apache-2.0
 typst-eval 0.15.1: Apache-2.0
 typst-html 0.15.1: Apache-2.0

@@ -31,6 +31,7 @@
     "docx": "^9.16.2",
     "docxtemplater": "^3.71.2",
     "dompurify": "^3.5.1",
+    "hyperformula": "^3.5.0",
     "jsqr": "^1.4.0",
     "mammoth": "^1.13.1",
     "markdown-it": "^15.0.3",

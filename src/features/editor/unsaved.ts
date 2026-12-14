@@ -1,15 +1,15 @@
 /**
- * A document whose last changes could not be saved when its screen had to
- * close without asking (another tab chosen, the app locked). It stays in
- * memory only, and the «Word y Excel» tab opens it again when it is shown
- * (REVIEW-phase4 H1).
+ * A document or spreadsheet whose last changes could not be saved when its
+ * screen had to close without asking (another tab chosen, the app locked).
+ * It stays in memory only, and the «Word y Excel» tab opens it again when it
+ * is shown (REVIEW-phase4 H1).
  */
+import type { OhojaSheet } from "../hoja/ohoja";
 import type { OdocDocument } from "./odoc";
 
-export interface Unsaved {
-  doc: OdocDocument;
-  path: string | null;
-}
+export type Unsaved =
+  | { kind: "doc"; doc: OdocDocument; path: string | null }
+  | { kind: "sheet"; doc: OhojaSheet; path: string | null };
 
 let kept: Unsaved | null = null;
 /** Id of the document just reopened, so its screen knows it is not saved yet. */
