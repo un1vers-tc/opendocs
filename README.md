@@ -142,9 +142,9 @@ desinstalar (se borran los datos del móvil) y volver a instalar.
 `node scripts/android-version.mjs` lo comprueba.
 
 **GitHub Actions (opcional):** el flujo «Android» compila y comprueba el APK en cada cambio, **sin
-firmar y sin acceso a la clave**. Solo lo firma el trabajo `sign`, y solo con una etiqueta `v*`
-(por ejemplo `v0.2.0`) o al lanzarlo a mano desde `main`, después de que tú lo apruebes. Para
-activarlo, en Settings → Environments crea el entorno `android-release`:
+firmar y sin acceso a la clave**. Solo lo firma el trabajo `sign`, y solo al publicar una versión
+(flujo «Release», ver «Publicar una versión») o al lanzarlo a mano desde `main`, después de que tú
+lo apruebes. Para activarlo, en Settings → Environments crea el entorno `android-release`:
 1. Marca «Required reviewers» y ponte a ti como revisor.
 2. En «Deployment branches and tags» elige «Selected branches and tags» y añade `main` y `v*`.
 3. Añade como **secretos del entorno** (no del repositorio) `ANDROID_KEYSTORE_BASE64` (lo que
@@ -157,6 +157,33 @@ El APK firmado con esa misma clave queda para descargar en la ejecución del flu
 
 Una versión de prueba (`pnpm tauri android dev`) lleva otra clave: desinstálala antes de instalar
 la versión firmada.
+
+### Publicar una versión (GitHub Actions)
+
+El flujo «Release» (`.github/workflows/release.yml`) crea los cuatro instaladores (`.deb`,
+AppImage, `-setup.exe` de Windows y el APK firmado) cuando subes una etiqueta `vX.Y.Z`:
+
+1. Sube la versión en `src-tauri/tauri.conf.json`, `package.json` y `Cargo.toml` (las tres
+   iguales y mayores que la última publicada) y haz commit en `main`.
+2. Comprueba: `node scripts/release-check.mjs v0.2.0`.
+3. Crea y sube la etiqueta: `git tag v0.2.0` y `git push origin v0.2.0`.
+4. Cuando GitHub lo pida, aprueba el trabajo `sign` (entorno `android-release`).
+5. En Releases queda un **borrador** con los cuatro archivos y `SHA256SUMS.txt`. Revísalo y
+   publícalo tú.
+
+El flujo se para si la etiqueta no coincide con la versión, si no es mayor que la última etiqueta
+`v…` (Android no instalaría la actualización), si la etiqueta no está en `main`, si cambia el
+identificador `es.opendocx.app` o si alguien añade actualización automática por red.
+
+**Secretos que necesita:** solo los del entorno `android-release` (ver arriba):
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+`ANDROID_KEY_PASSWORD` y la variable `ANDROID_CERT_SHA256`. El borrador usa el `GITHUB_TOKEN`
+automático. El instalador de Windows no se firma, así que no necesita más secretos.
+
+Cada versión se instala encima de la anterior y conserva los datos: el identificador
+(`es.opendocx.app`) y el paquete `opendocx` de Ubuntu/Debian no cambian, Windows instala siempre
+para el usuario actual y el APK va firmado con la misma clave. opendocx nunca busca ni descarga
+actualizaciones por su cuenta: para actualizar, descarga e instala la versión nueva.
 
 ## Pruebas
 
@@ -179,7 +206,11 @@ pnpm licenses:check
 ## Licencia
 
 [GPL-3.0-or-later](LICENSE). Software libre, sin garantía. Las licencias de las dependencias
-están en [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) y sus textos y avisos completos en
-[`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt); los instaladores incluyen los tres archivos.
+están en [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md). Los textos y avisos completos de lo
+que lleva la aplicación (programas, tipos de letra, diccionario y bibliotecas de Android) están en
+[`src-tauri/resources/licenses/THIRD_PARTY_NOTICES.txt`](src-tauri/resources/licenses/THIRD_PARTY_NOTICES.txt),
+que `pnpm licenses:check` genera y mantiene al día. Los instaladores y el APK lo llevan junto a
+`LICENSE`, y la aplicación muestra los dos sin conexión en Ajustes → Acerca de («Ver licencia» y
+«Ver licencias de terceros»).
 
 Word y Excel son marcas de Microsoft. opendocx no está afiliado a Microsoft.

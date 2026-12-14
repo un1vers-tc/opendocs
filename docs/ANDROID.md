@@ -44,10 +44,12 @@ Follow-up [user]: a share sheet («Compartir» by WhatsApp/e-mail) needs a small
 (`ACTION_SEND` + the existing FileProvider, cache path only).
 
 **Signing**: README «Firmar el APK», `scripts/sign-apk.sh`, `.github/workflows/android.yml`.
-CI has two jobs. `build` runs on every push and pull request with no secrets; it builds, runs
-`check-apk.sh` (id, versionCode, no Auto Backup, not debuggable, permissions; prints
-targetSdkVersion) and uploads the unsigned APK. `sign` (`needs: build`) runs only on a `v*` tag
-push or a `workflow_dispatch` from `main`, in the `android-release` environment. It installs and
+CI has two jobs. `build` runs on every push to `main` and pull request with no secrets; it builds,
+runs `check-apk.sh` (id, versionCode, no Auto Backup, not debuggable, permissions; prints
+targetSdkVersion) and uploads the unsigned APK. `sign` (`needs: build`) runs only when
+`release.yml` calls the workflow for a `v*` tag (`workflow_call`, `sign: true`; a tag push no
+longer starts `android.yml` by itself) or on a `workflow_dispatch` from `main`, in the
+`android-release` environment. It installs and
 builds nothing: it downloads the artifact and signs it with `$ANDROID_HOME/build-tools/36.0.0`
 passed as `OPENDOCX_BUILD_TOOLS` (absolute; `sign-apk.sh` and `check-apk.sh` then never look in
 PATH). All actions are pinned by commit SHA.
@@ -56,8 +58,17 @@ themselves as **required reviewer**, deployment branches and tags limited to `ma
 the four `ANDROID_KEY*` secrets as environment secrets (not repository secrets; delete old
 repository copies). Without the environment's secrets the `sign` job fails; `build` still works.
 
-**Licences**: the Gradle dependencies inside the APK (AndroidX, Material, Kotlin stdlib, all
-Apache-2.0) are not listed by `pnpm licenses:check` yet; add them before sharing an APK (5.8b).
+**Releases** (`.github/workflows/release.yml`, task 5.8, README «Publicar una versión»): a `v*`
+tag runs `scripts/release-check.mjs` first (tag = app version, versionCode higher than every
+earlier `vX.Y.Z` tag, id `es.opendocx.app`, no updater), then builds the .deb, AppImage and NSIS
+installer and calls `android.yml` with `sign: true`. **Secrets release.yml needs:** only the
+`android-release` environment's four `ANDROID_KEY*` secrets and the `ANDROID_CERT_SHA256`
+variable listed above; the draft GitHub release uses the automatic `GITHUB_TOKEN`.
+
+**Licences**: the Gradle libraries inside the APK (AndroidX, Material, Kotlin, Jackson; all
+Apache-2.0) are listed by hand in `scripts/licenses/android.txt`, with Jackson's NOTICE; `pnpm
+licenses:check` copies it into `src-tauri/resources/licenses/THIRD_PARTY_NOTICES.txt`, which the
+app shows in Ajustes → Acerca de. Update that file when a Gradle dependency changes.
 
 Not verifiable in the dev container: the Gradle build, the merged manifest, the camera prompt,
 the save screen and signing with real build-tools [CI][user].
