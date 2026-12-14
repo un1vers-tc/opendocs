@@ -10,6 +10,10 @@ Fonts: Arial is not bundled. Liberation Sans, Serif and Mono 2.x (SIL OFL-1.1,
 © 2012 Red Hat, Inc., © 2010 Google Corporation) are embedded in the PDF exporter as
 metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 
+Spell-check dictionary: es_ES from the RLA-ES project (GPL-3.0-or-later OR
+LGPL-3.0-or-later OR MPL-1.1-or-later, used under GPL-3.0-or-later); see
+crates/export/dict/NOTICE.txt.
+
 ## npm packages (195)
 
 | Package | Version | Licence |
@@ -210,7 +214,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | xmlchars | 2.2.0 | MIT |
 | zimmerframe | 1.1.5 | MIT |
 
-## Cargo crates (762)
+## Cargo crates (763)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -743,6 +747,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | softbuffer | 0.4.8 | MIT OR Apache-2.0 |
 | soup3 | 0.9.0 | MIT |
 | soup3-sys | 0.9.0 | MIT |
+| spellbook | 0.4.2 | MPL-2.0 |
 | spin | 0.9.9 | MIT |
 | spki | 0.8.1 | Apache-2.0 OR MIT |
 | sponge-cursor | 0.1.0 | MIT OR Apache-2.0 |
