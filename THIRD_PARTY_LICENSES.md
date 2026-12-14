@@ -10,7 +10,11 @@ Fonts: Arial is not bundled. Liberation Sans and Liberation Serif 2.x (SIL OFL-1
 © 2012 Red Hat, Inc., © 2010 Google Corporation) are embedded in the PDF exporter as
 metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 
-## npm packages (117)
+Spell-check dictionary: es_ES from the RLA-ES project (GPL-3.0-or-later OR
+LGPL-3.0-or-later OR MPL-1.1-or-later, used under GPL-3.0-or-later); see
+crates/export/dict/NOTICE.txt.
+
+## npm packages (164)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -37,6 +41,36 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | @testing-library/dom | 10.4.2 | MIT |
 | @testing-library/svelte | 5.4.2 | MIT |
 | @testing-library/svelte-core | 1.1.3 | MIT |
+| @tiptap/core | 3.35.2 | MIT |
+| @tiptap/extension-blockquote | 3.35.2 | MIT |
+| @tiptap/extension-bold | 3.35.2 | MIT |
+| @tiptap/extension-bullet-list | 3.35.2 | MIT |
+| @tiptap/extension-code | 3.35.2 | MIT |
+| @tiptap/extension-code-block | 3.35.2 | MIT |
+| @tiptap/extension-document | 3.35.2 | MIT |
+| @tiptap/extension-dropcursor | 3.35.2 | MIT |
+| @tiptap/extension-gapcursor | 3.35.2 | MIT |
+| @tiptap/extension-hard-break | 3.35.2 | MIT |
+| @tiptap/extension-heading | 3.35.2 | MIT |
+| @tiptap/extension-horizontal-rule | 3.35.2 | MIT |
+| @tiptap/extension-image | 3.35.2 | MIT |
+| @tiptap/extension-italic | 3.35.2 | MIT |
+| @tiptap/extension-link | 3.35.2 | MIT |
+| @tiptap/extension-list | 3.35.2 | MIT |
+| @tiptap/extension-list-item | 3.35.2 | MIT |
+| @tiptap/extension-list-keymap | 3.35.2 | MIT |
+| @tiptap/extension-ordered-list | 3.35.2 | MIT |
+| @tiptap/extension-paragraph | 3.35.2 | MIT |
+| @tiptap/extension-placeholder | 3.35.2 | MIT |
+| @tiptap/extension-strike | 3.35.2 | MIT |
+| @tiptap/extension-table | 3.35.2 | MIT |
+| @tiptap/extension-text | 3.35.2 | MIT |
+| @tiptap/extension-text-align | 3.35.2 | MIT |
+| @tiptap/extension-text-style | 3.35.2 | MIT |
+| @tiptap/extension-underline | 3.35.2 | MIT |
+| @tiptap/extensions | 3.35.2 | MIT |
+| @tiptap/pm | 3.35.2 | MIT |
+| @tiptap/starter-kit | 3.35.2 | MIT |
 | @types/aria-query | 5.0.4 | MIT |
 | @types/chai | 5.2.3 | MIT |
 | @types/deep-eql | 4.0.2 | MIT |
@@ -85,6 +119,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | lightningcss | 1.33.0 | MPL-2.0 |
 | lightningcss-linux-x64-gnu | 1.33.0 | MPL-2.0 |
 | lightningcss-linux-x64-musl | 1.33.0 | MPL-2.0 |
+| linkifyjs | 4.4.0 | MIT |
 | locate-character | 3.0.0 | MIT |
 | lru-cache | 11.6.0 | BlueOak-1.0.0 |
 | lz-string | 1.5.0 | MIT |
@@ -92,6 +127,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | mri | 1.2.0 | MIT |
 | nanoid | 3.3.20, 6.0.2 | MIT |
 | obug | 3.0.0 | MIT |
+| orderedmap | 2.1.1 | MIT |
 | pako | 2.2.0 | (MIT AND Zlib) |
 | parse5 | 8.1.1 | MIT |
 | parse5-parser-stream | 8.1.1 | MIT |
@@ -100,10 +136,24 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | pizzip | 3.3.0 | (MIT OR GPL-3.0) |
 | postcss | 8.5.34 | MIT |
 | pretty-format | 27.5.1 | MIT |
+| prosemirror-changeset | 2.4.7 | MIT |
+| prosemirror-commands | 1.7.2 | MIT |
+| prosemirror-dropcursor | 1.8.4 | MIT |
+| prosemirror-gapcursor | 1.4.1 | MIT |
+| prosemirror-history | 1.5.3 | MIT |
+| prosemirror-inputrules | 1.7.0 | MIT |
+| prosemirror-keymap | 1.2.3 | MIT |
+| prosemirror-model | 1.25.13 | MIT |
+| prosemirror-schema-list | 1.6.1 | MIT |
+| prosemirror-state | 1.4.4 | MIT |
+| prosemirror-tables | 1.8.5 | MIT |
+| prosemirror-transform | 1.13.0 | MIT |
+| prosemirror-view | 1.44.3 | MIT |
 | punycode | 2.3.1 | MIT |
 | react-is | 17.0.2 | MIT |
 | readdirp | 4.1.2 | MIT |
 | rolldown | 1.4.0 | MIT |
+| rope-sequence | 1.3.4 | MIT |
 | sade | 1.8.1 | MIT |
 | saxes | 6.0.0 | ISC |
 | source-map-js | 1.3.0 | BSD-3-Clause |
@@ -123,6 +173,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | vite | 8.4.2 | MIT |
 | vitefu | 1.1.4 | MIT |
 | vitest | 5.1.2 | MIT |
+| w3c-keyname | 2.2.8 | MIT |
 | w3c-xmlserializer | 6.0.0 | MIT |
 | webidl-conversions | 8.0.1 | BSD-2-Clause |
 | whatwg-mimetype | 5.0.0 | MIT |
@@ -132,7 +183,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | xmlchars | 2.2.0 | MIT |
 | zimmerframe | 1.1.5 | MIT |
 
-## Cargo crates (762)
+## Cargo crates (763)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -665,6 +716,7 @@ metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 | softbuffer | 0.4.8 | MIT OR Apache-2.0 |
 | soup3 | 0.9.0 | MIT |
 | soup3-sys | 0.9.0 | MIT |
+| spellbook | 0.4.2 | MPL-2.0 |
 | spin | 0.9.9 | MIT |
 | spki | 0.8.1 | Apache-2.0 OR MIT |
 | sponge-cursor | 0.1.0 | MIT OR Apache-2.0 |

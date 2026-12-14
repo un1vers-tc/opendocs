@@ -4,6 +4,8 @@ mod backup;
 mod commands;
 mod files;
 mod lock;
+mod odoc;
+mod spell;
 mod sync;
 mod templates;
 
@@ -101,6 +103,23 @@ pub fn run() {
             templates::set_default_template,
             templates::delete_template,
             templates::export_dotx,
+            odoc::odoc_recent,
+            odoc::odoc_forget,
+            odoc::odoc_create,
+            odoc::odoc_open,
+            odoc::odoc_open_recent,
+            odoc::odoc_save,
+            odoc::odoc_save_as,
+            odoc::odoc_backup,
+            odoc::odoc_backups,
+            odoc::odoc_read_backup,
+            odoc::odoc_author,
+            odoc::odoc_set_author,
+            spell::spell_check,
+            spell::spell_suggest,
+            spell::spell_personal,
+            spell::spell_add_word,
+            spell::spell_remove_word,
             lock::lock_status,
             lock::unlock,
             lock::recover_pin,

@@ -1,6 +1,6 @@
 [package]
 name = "opendocx-export"
-description = "opendocx exporters: PDF (Typst), quarterly xlsx report, docx helpers."
+description = "opendocx exporters: PDF (Typst), quarterly xlsx report, docx helpers, Spanish spell-check."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ opendocx-core.workspace = true
 rust_xlsxwriter = "0.105"
 serde.workspace = true
 serde_json.workspace = true
+spellbook = "0.4"
 typst = "0.15"
 typst-layout = "0.15"
 typst-pdf = "0.15"
