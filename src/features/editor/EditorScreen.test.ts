@@ -94,6 +94,14 @@ describe("editor", () => {
     expect(screen.getByRole("toolbar", { name: es.editor.tabs.inicio })).toBeTruthy();
     await noViolations();
 
+    // Title, header and footer have a visible name, not only a placeholder.
+    for (const name of [es.editor.docTitle, es.editor.page.header, es.editor.page.footer]) {
+      const field = screen.getByRole("textbox", { name });
+      const label = field.closest("label")!.querySelector("span")!;
+      expect(label.textContent).toBe(name);
+      expect(label.className).not.toContain("sr-only");
+    }
+
     // Esc inside the text goes back to the ribbon.
     text.focus();
     await fireEvent.keyDown(text, { key: "Escape" });

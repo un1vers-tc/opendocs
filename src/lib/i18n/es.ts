@@ -551,10 +551,8 @@ export const es = {
     },
     exported: "Guardado en {path}",
     page: {
-      header: "Encabezado",
-      footer: "Pie de página",
-      headerPlaceholder: "Encabezado (opcional)",
-      footerPlaceholder: "Pie de página (opcional)",
+      header: "Encabezado (opcional)",
+      footer: "Pie de página (opcional)",
       fieldsHint:
         "En el encabezado y el pie, «{página}» se cambia por el número de cada página y «{páginas}» por el total.",
       insertPage: "Poner nº de página",

@@ -562,7 +562,7 @@
       {es.editor.back}
     </Button>
     <label class="title">
-      <span class="sr-only">{es.editor.docTitle}</span>
+      <span class="field-label">{es.editor.docTitle}</span>
       <input
         type="text"
         bind:value={meta.title}
@@ -621,15 +621,14 @@
       style:--doc-align={meta.style.align}
     >
       <div class="margin top" style:min-height="{margins.top}mm">
-        <label>
-          <span class="sr-only">{es.editor.page.header}</span>
+        <label class="field">
+          <span class="field-label">{es.editor.page.header}</span>
           <input
             bind:this={headerInput}
             bind:value={meta.header}
             oninput={touch}
             onfocus={() => (lastMargin = "header")}
             aria-describedby="{uid}-fields"
-            placeholder={es.editor.page.headerPlaceholder}
             autocomplete="off"
             maxlength="300"
           />
@@ -644,14 +643,13 @@
         {/each}
       </div>
       <div class="margin bottom" style:min-height="{margins.bottom}mm">
-        <label>
-          <span class="sr-only">{es.editor.page.footer}</span>
+        <label class="field">
+          <span class="field-label">{es.editor.page.footer}</span>
           <input
             bind:this={footerInput}
             bind:value={meta.footer}
             oninput={touch}
             onfocus={() => (lastMargin = "footer")}
-            placeholder={es.editor.page.footerPlaceholder}
             autocomplete="off"
             maxlength="300"
             aria-describedby="{uid}-fields"
@@ -727,6 +725,18 @@
   }
   .title {
     flex: 1 1 14rem;
+  }
+  /* Small visible names: the fields have no placeholder-only labels (REVIEW-phase4 L10). */
+  .title,
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  .field-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-muted);
   }
   .title input {
     width: 100%;
