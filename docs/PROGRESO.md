@@ -1,6 +1,6 @@
 # PROGRESO — opendocx
 
-**Fase actual:** 4 (parada hasta que el usuario la pida) · Fases 0–3 terminadas y revisadas · **Fable calls: 1/5** (1 = plan, Fase 0)
+**Fase actual:** 4 (en curso) · Fases 0–3 terminadas y revisadas · **Fable calls: 1/5** (1 = plan, Fase 0)
 
 ## Roles
 - Roles de las primeras instrucciones (`docs/SPEC.md` §2, petición del usuario): `architect` (opus) plan + revisión de cada fase; `expert` (opus) para lo difícil; sesión principal con `/model sonnet`
@@ -19,7 +19,7 @@
 - Parados por el usuario, con commit wip en su rama: editor 4.1–4.6 (`worktree-agent-aa7ecd6329e48f77f`), hoja 5.1–5.3 (`worktree-agent-ad97d14784ae4899a`). Sync 3.1–3.5 y copia 3.6 sin guardar nada
 
 ## Siguiente paso exacto
-1. Esperar al usuario: probar el APK en el móvil con `docs/PRUEBAS-DISPOSITIVO.md` (necesita el keystore y el entorno `android-release` en GitHub), o retomar editor (Fase 4) / hoja (Fase 5) desde sus ramas wip Retomar editor/hoja solo si el usuario lo pide
+1. Fase 4 en curso (agentes en sus ramas, sobre la rama wip del editor): pantalla del editor 4.1–4.7 + 4.11; `expert`: abrir/exportar 4.8–4.10. Al terminar: fusionar, comprobar, revisión del `architect`. El usuario puede probar el APK con `docs/PRUEBAS-DISPOSITIVO.md` cuando quiera Retomar editor/hoja solo si el usuario lo pide
 2. LOW pendientes de REVIEW-phase1 (L10) cuando haya hueco
 
 ## Decisiones
