@@ -4,17 +4,29 @@
   and a status bar with «Guardado» and the word count. Autosave runs 1.5 s
   after the last change; Esc inside the text goes back to the ribbon.
 -->
+<script lang="ts" module>
+  /** Zoom of the page, in %; the last one chosen is kept while the app runs. */
+  export const ZOOMS = [100, 125, 150, 175, 200] as const;
+  let lastZoom: number | null = null;
+</script>
+
 <script lang="ts">
+  import { isTauri } from "@tauri-apps/api/core";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
   import { Editor } from "@tiptap/core";
-  import { onMount, untrack } from "svelte";
-  import { errorMessage } from "../../lib/api/errors";
+  import { onMount, tick, untrack } from "svelte";
+  import { track } from "../../lib/api/client";
+  import { ApiError, errorMessage, toApiError } from "../../lib/api/errors";
   import { backupDoc, createDoc, saveDoc, saveDocAs } from "../../lib/api/odoc";
   import { spellCheck } from "../../lib/api/spell";
+  import { isPhone } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
+  import { getTextSize } from "../../lib/ui/textSize.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import { createAutosave, type SaveStatus } from "./autosave";
   import BackupsDialog from "./BackupsDialog.svelte";
+  import Dialog from "../../lib/ui/Dialog.svelte";
   import ClassPaperDialog, { type ClassPaperInput } from "./ClassPaperDialog.svelte";
   import FindBar from "./FindBar.svelte";
   import ImageDialog from "./ImageDialog.svelte";
@@ -24,6 +36,7 @@
     CLASS_FOOTER,
     CLASS_STYLE,
     MARGIN_PRESETS,
+    MAX_ODOC_BYTES,
     ODOC_FORMAT,
     PAGE_FIELD,
     PAGES_FIELD,
@@ -41,6 +54,7 @@
   import { editorExtensions, fontById } from "./setup";
   import SpellPanel from "./SpellPanel.svelte";
   import { textStats } from "./stats";
+  import { keepUnsaved, wasReopenedUnsaved } from "./unsaved";
 
   interface Props {
     /** The document to edit (the screen is created again for another one). */
@@ -55,6 +69,10 @@
   const uid = $props.id();
   const PX_PER_MM = 96 / 25.4;
   const start = untrack(() => structuredClone($state.snapshot(initial)));
+  /** Reopened because its last changes could not be saved when the tab was left. */
+  const reopenedUnsaved = wasReopenedUnsaved(start.id);
+  /** Phones have no «Guardar como…»: they export to Word instead. */
+  const phone = isPhone();
 
   /** Everything but the text, which lives in the editor. */
   const meta = $state({
@@ -68,9 +86,25 @@
   });
 
   let path = $state(untrack(() => initialPath));
-  let status = $state<SaveStatus | "new">(untrack(() => (initialPath ? "saved" : "new")));
-  /** Text of the polite live region: «Guardado» after each save, the error if it fails. */
+  let status = $state<SaveStatus | "new">(
+    untrack(() => (reopenedUnsaved ? "dirty" : initialPath ? "saved" : "new")),
+  );
+  /**
+   * Text of the polite live region: «Guardado» after the first save, Ctrl+S
+   * and a save that works again after an error (not after every pause).
+   */
   let spoken = $state("");
+  /** Say «Guardado» after the next good save. */
+  let sayNextSave = true;
+  /** Why the last save failed, in words (shown with role="alert"); "" once a save works. */
+  let saveError = $state("");
+  /** «Volver a documentos» or closing the window found unsaved changes: ask what to do. */
+  let leaveOpen = $state(false);
+  /** What the user was doing when the dialog opened. */
+  let leaveKind: "back" | "window" = "back";
+  let leaveBusy = $state(false);
+  /** Live region inside that dialog. */
+  let leaveSaid = $state("");
   let editor = $state.raw<Editor | null>(null);
   let version = $state(0);
   let ribbonTab = $state<RibbonTab>("rb-inicio");
@@ -80,6 +114,11 @@
   let headerInput: HTMLInputElement | undefined = $state();
   let footerInput: HTMLInputElement | undefined = $state();
   let bodyHeight = $state(0);
+  /**
+   * The text is sized in pt and the page in mm, so the app's text size does
+   * not change them (WCAG 1.4.4): the zoom starts from it instead.
+   */
+  let zoom = $state(lastZoom ?? { normal: 100, grande: 125, "muy-grande": 150 }[getTextSize()]);
   /** The header or footer field used last, for «Nº de página» / «Total de páginas». */
   let lastMargin: "header" | "footer" = "footer";
   /** The text at the moment the screen closed, for the last save. */
@@ -114,6 +153,8 @@
   /** Writes the document; the first save creates its file in the output folder. */
   async function save(): Promise<void> {
     const content = serialize(snapshot());
+    // The backend refuses it too, but only after the whole text has crossed over.
+    if (content.length > MAX_ODOC_BYTES) throw new ApiError({ code: "odoc_too_big" });
     if (path === null) {
       path = (await createDoc(content)).path;
     } else {
@@ -122,13 +163,30 @@
     backupDoc(content).catch(() => {});
   }
 
+  /** Sets the polite live region, so the same text is read again. */
+  async function say(text: string): Promise<void> {
+    spoken = "";
+    await tick();
+    spoken = text;
+  }
+
+  /** The reason in plain words, and whether trying again can help. */
+  function failure(error: unknown): string {
+    const message = errorMessage(error);
+    return toApiError(error).code === "odoc_too_big" ? message : `${message} ${es.editor.status.retryHint}`;
+  }
+
   const autosave = createAutosave({
     save,
-    onStatus(next) {
+    onStatus(next, error) {
       status = next;
-      if (next === "saved") spoken = es.editor.status.saved;
-      else if (next === "error") spoken = es.editor.status.error;
-      else if (next === "dirty") spoken = "";
+      if (next === "saved") {
+        if (sayNextSave || saveError) void say(es.editor.status.saved);
+        sayNextSave = false;
+        saveError = "";
+      } else if (next === "error") {
+        saveError = failure(error);
+      }
     },
   });
 
@@ -166,26 +224,133 @@
       onUpdate: touch,
     });
     editor = ed;
+    if (reopenedUnsaved) {
+      autosave.touch();
+      announce(es.editor.reopened.replace("{t}", start.title || es.editor.untitled));
+    }
     const resize =
       typeof ResizeObserver === "function"
         ? new ResizeObserver(() => (bodyHeight = host?.offsetHeight ?? 0))
         : null;
     resize?.observe(host);
-    // The window is closing: save what is pending.
+    // The page is going away or out of sight (Android: the app goes to the
+    // background, where it may be closed without warning): save now.
     const leave = () => void autosave.flush();
+    const hidden = () => {
+      if (document.visibilityState === "hidden") void autosave.flush();
+    };
     window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hidden);
+    let stopWatching: (() => void) | undefined;
+    let gone = false;
+    void watchWindowClose().then((stop) => {
+      if (gone) stop?.();
+      else stopWatching = stop;
+    });
     return () => {
+      gone = true;
+      stopWatching?.();
       window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
       resize?.disconnect();
       frozen = ed.getJSON();
-      void autosave.flush();
+      // Locking waits for this (see lockApp), so the copy is written first.
+      track(closeOut());
       ed.destroy();
     };
   });
 
+  /**
+   * The screen closes without asking (another tab, the app locks): last save.
+   * If it fails, the text is kept in memory to reopen it, and as a copy.
+   */
+  async function closeOut(): Promise<void> {
+    if (await autosave.flush()) return;
+    const doc = snapshot();
+    keepUnsaved({ doc, path });
+    await backupDoc(serialize(doc), true).catch(() => {});
+  }
+
+  /**
+   * Desktop: closing the window first finishes the last save (an IPC call
+   * started on `pagehide` may never finish), and asks if it fails.
+   */
+  async function watchWindowClose(): Promise<(() => void) | undefined> {
+    if (!isTauri() || phone) return undefined;
+    try {
+      return await getCurrentWindow().onCloseRequested(async (event) => {
+        if (await autosave.flush()) return; // the window closes
+        event.preventDefault();
+        askLeave("window");
+      });
+    } catch {
+      return undefined; // no window API here: `pagehide` is all there is
+    }
+  }
+
+  function askLeave(kind: "back" | "window"): void {
+    leaveKind = kind;
+    leaveSaid = "";
+    leaveOpen = true;
+  }
+
   async function back(): Promise<void> {
-    await autosave.flush();
-    onclose();
+    if (await autosave.flush()) onclose();
+    else askLeave("back");
+  }
+
+  /** Ctrl+S or «Volver a intentar»: writes now and says «Guardado». */
+  async function saveNow(): Promise<boolean> {
+    sayNextSave = true;
+    autosave.touch();
+    return autosave.flush();
+  }
+
+  /** The changes are safe (or the user gave them up): leave the screen or close the window. */
+  function leaveNow(): void {
+    leaveOpen = false;
+    if (leaveKind === "back") {
+      onclose();
+      return;
+    }
+    getCurrentWindow()
+      .destroy()
+      .catch(() => {});
+  }
+
+  async function leaveAfter(work: () => Promise<boolean>): Promise<void> {
+    leaveBusy = true;
+    try {
+      if (await work()) leaveNow();
+    } finally {
+      leaveBusy = false;
+    }
+  }
+
+  function leaveRetry(): void {
+    void leaveAfter(async () => {
+      if (await saveNow()) return true;
+      // The page behind the dialog is inert: say it inside the dialog.
+      leaveSaid = "";
+      await tick();
+      leaveSaid = `${es.editor.leave.failedAgain} ${saveError}`;
+      return false;
+    });
+  }
+
+  function leaveKeepCopy(): void {
+    void leaveAfter(async () => {
+      if (!phone) return saveAs();
+      // The .odoc file still lacks the changes, but they are in the Word file.
+      const exported = await exportWith(io.exportDocx);
+      if (exported) autosave.discard();
+      return exported;
+    });
+  }
+
+  function leaveWithoutSaving(): void {
+    autosave.discard();
+    leaveNow();
   }
 
   function openPanel(which: "find" | "replace" | "spell"): void {
@@ -203,7 +368,7 @@
     const key = event.key.toLowerCase();
     if (mod && key === "f") openPanel("find");
     else if (mod && key === "h") openPanel("replace");
-    else if (mod && key === "s") void autosave.flush();
+    else if (mod && key === "s") void saveNow();
     else if (event.key === "F7") openPanel("spell");
     else return;
     event.preventDefault();
@@ -211,28 +376,35 @@
 
   // ---- Ribbon actions ----
 
-  async function exportWith(run: (doc: OdocDocument) => Promise<string | null>): Promise<void> {
+  /** True once the file is written (false if cancelled or failed). */
+  async function exportWith(run: (doc: OdocDocument) => Promise<string | null>): Promise<boolean> {
     try {
       const out = await run(snapshot());
       if (out) announce(es.editor.exported.replace("{path}", out), "ok");
+      return out !== null;
     } catch (e) {
       announce(errorMessage(e), "error");
+      return false;
     }
   }
 
-  async function saveAs(): Promise<void> {
+  /** True once the document is in its new file (false if cancelled or failed). */
+  async function saveAs(): Promise<boolean> {
     try {
       await autosave.flush();
       // The copy is another document: its own id, so its automatic copies are its own.
       const copy = { ...snapshot(), id: crypto.randomUUID() };
       const result = await saveDocAs(serialize(copy));
-      if (result) {
-        meta.id = copy.id;
-        path = result.path;
-        announce(es.editor.exported.replace("{path}", result.path), "ok");
-      }
+      if (!result) return false;
+      meta.id = copy.id;
+      path = result.path;
+      announce(es.editor.exported.replace("{path}", result.path), "ok");
+      // A save that failed before is now written to the new file.
+      await autosave.flush();
+      return true;
     } catch (e) {
       announce(errorMessage(e), "error");
+      return false;
     }
   }
 
@@ -325,20 +497,30 @@
     announce(es.editor.classDialog.applied, "ok");
   }
 
-  function restore(content: string, when: string): void {
+  /** Brings back an automatic copy; what is on screen is kept as a new copy first. */
+  async function restore(content: string, when: string): Promise<boolean> {
+    let doc: OdocDocument;
     try {
-      const doc = parseOdoc(content);
-      meta.title = doc.title;
-      meta.page = doc.page;
-      meta.style = doc.style;
-      meta.header = doc.header;
-      meta.footer = doc.footer;
-      editor?.commands.setContent(doc.content);
-      touch();
-      announce(es.editor.backups.restored.replace("{d}", when), "ok");
+      doc = parseOdoc(content);
     } catch (e) {
       announce(errorMessage(e), "error");
+      return false;
     }
+    try {
+      await backupDoc(serialize(snapshot()), true);
+    } catch (e) {
+      announce(`${es.editor.backups.keepFailed} ${errorMessage(e)}`, "error");
+      return false;
+    }
+    meta.title = doc.title;
+    meta.page = doc.page;
+    meta.style = doc.style;
+    meta.header = doc.header;
+    meta.footer = doc.footer;
+    editor?.commands.setContent(doc.content);
+    touch();
+    announce(es.editor.backups.restored.replace("{d}", when), "ok");
+    return true;
   }
 
   /** Inserts a page-number field where the cursor is in the header or footer. */
@@ -383,7 +565,7 @@
       {es.editor.back}
     </Button>
     <label class="title">
-      <span class="sr-only">{es.editor.docTitle}</span>
+      <span class="field-label">{es.editor.docTitle}</span>
       <input
         type="text"
         bind:value={meta.title}
@@ -397,8 +579,15 @@
       <span aria-hidden="true">{status === "saved" ? "✓" : status === "error" ? "⚠" : "…"}</span>
       {statusText}
     </p>
+    {#if status === "error"}
+      <Button onclick={() => void saveNow()}>{es.editor.status.retry}</Button>
+    {/if}
   </div>
   <p class="sr-only" role="status">{spoken}</p>
+  <!-- Always in the page, so the reason is read out as soon as it appears. -->
+  <div class="save-error" role="alert">
+    {#if status === "error" && saveError}<p>{saveError}</p>{/if}
+  </div>
 
   {#if editor}
     <Ribbon
@@ -425,6 +614,7 @@
   <div class="desk">
     <div
       class="page"
+      style:zoom={zoom / 100}
       style:width="{size.width}mm"
       style:padding-left="{margins.left}mm"
       style:padding-right="{margins.right}mm"
@@ -434,15 +624,14 @@
       style:--doc-align={meta.style.align}
     >
       <div class="margin top" style:min-height="{margins.top}mm">
-        <label>
-          <span class="sr-only">{es.editor.page.header}</span>
+        <label class="field">
+          <span class="field-label">{es.editor.page.header}</span>
           <input
             bind:this={headerInput}
             bind:value={meta.header}
             oninput={touch}
             onfocus={() => (lastMargin = "header")}
             aria-describedby="{uid}-fields"
-            placeholder={es.editor.page.headerPlaceholder}
             autocomplete="off"
             maxlength="300"
           />
@@ -457,14 +646,13 @@
         {/each}
       </div>
       <div class="margin bottom" style:min-height="{margins.bottom}mm">
-        <label>
-          <span class="sr-only">{es.editor.page.footer}</span>
+        <label class="field">
+          <span class="field-label">{es.editor.page.footer}</span>
           <input
             bind:this={footerInput}
             bind:value={meta.footer}
             oninput={touch}
             onfocus={() => (lastMargin = "footer")}
-            placeholder={es.editor.page.footerPlaceholder}
             autocomplete="off"
             maxlength="300"
             aria-describedby="{uid}-fields"
@@ -486,6 +674,17 @@
   <div class="statusbar">
     <span>{es.editor.page.stats.replace("{w}", String(stats.words)).replace("{c}", String(stats.characters))}</span>
     <span>{es.editor.page.pages.replace("{n}", String(pages))}</span>
+    <label class="zoom">
+      <span>{es.editor.page.zoom}</span>
+      <select
+        value={zoom}
+        onchange={(e) => (zoom = lastZoom = Number((e.currentTarget as HTMLSelectElement).value))}
+      >
+        {#each ZOOMS as z (z)}
+          <option value={z}>{`${z}\u00a0%`}</option>
+        {/each}
+      </select>
+    </label>
     <span id="{uid}-hint">{es.editor.escHint}</span>
     {#if path}<span class="path">{es.editor.savedIn.replace("{path}", path)}</span>{/if}
   </div>
@@ -496,6 +695,24 @@
 <PageSetupDialog bind:open={pageOpen} page={meta.page} style={meta.style} onapply={applyPage} />
 <ClassPaperDialog bind:open={classOpen} mode="apply" title={meta.title} ondone={applyClass} />
 <BackupsDialog bind:open={backupsOpen} docId={meta.id} onrestore={restore} />
+<Dialog
+  bind:open={leaveOpen}
+  role="alertdialog"
+  title={es.editor.leave.title}
+  describedby="{uid}-leave"
+  closeLabel={es.editor.leave.stay}
+>
+  <div id="{uid}-leave">
+    <p>{es.editor.leave.intro}</p>
+    {#if saveError}<p>{saveError}</p>{/if}
+  </div>
+  <p class="sr-only" role="status">{leaveSaid}</p>
+  {#snippet actions()}
+    <Button variant="primary" busy={leaveBusy} onclick={leaveRetry}>{es.editor.status.retry}</Button>
+    <Button busy={leaveBusy} onclick={leaveKeepCopy}>{phone ? es.editor.leave.exportDocx : es.editor.leave.saveAs}</Button>
+    <Button variant="danger" busy={leaveBusy} onclick={leaveWithoutSaving}>{es.editor.leave.discard}</Button>
+  {/snippet}
+</Dialog>
 
 <style>
   .screen {
@@ -511,6 +728,18 @@
   }
   .title {
     flex: 1 1 14rem;
+  }
+  /* Small visible names: the fields have no placeholder-only labels (REVIEW-phase4 L10). */
+  .title,
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  .field-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-muted);
   }
   .title input {
     width: 100%;
@@ -532,6 +761,11 @@
   }
   .save[data-status="saved"] {
     color: var(--ok);
+  }
+  .save-error p {
+    margin: 0;
+    color: var(--danger);
+    font-weight: 600;
   }
 
   .desk {
@@ -737,6 +971,20 @@
   }
   .path {
     overflow-wrap: anywhere;
+  }
+  .zoom {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .zoom select {
+    min-height: 2rem;
+    padding: 0 var(--space-1);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 1rem;
   }
 
   /* Phone: the page fills the width with small margins; no page guides. */

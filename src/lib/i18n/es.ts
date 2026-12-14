@@ -469,8 +469,20 @@ export const es = {
       saved: "Guardado",
       dirty: "Cambios sin guardar",
       saving: "Guardando…",
-      error: "No se ha podido guardar. Se volverá a intentar al seguir escribiendo.",
+      error: "No se ha podido guardar",
+      retryHint: "Se volverá a intentar cuando sigas escribiendo.",
+      retry: "Volver a intentar",
     },
+    leave: {
+      title: "Tus últimos cambios no se han guardado",
+      intro: "Si sales ahora, se perderán. Puedes volver a intentarlo o guardarlos en otro sitio.",
+      saveAs: "Guardar como…",
+      exportDocx: "Exportar a Word",
+      discard: "Salir sin guardar",
+      stay: "Seguir escribiendo",
+      failedAgain: "Tampoco se ha podido guardar esta vez.",
+    },
+    reopened: "«{t}» se ha vuelto a abrir porque sus últimos cambios no se habían guardado.",
     ribbon: "Cinta de opciones",
     tabs: { inicio: "Inicio", insertar: "Insertar", diseno: "Diseño", exportar: "Exportar" },
     tools: {
@@ -548,10 +560,8 @@ export const es = {
     },
     exportBusy: "Espera: todavía se está creando el archivo anterior.",
     page: {
-      header: "Encabezado",
-      footer: "Pie de página",
-      headerPlaceholder: "Encabezado (opcional)",
-      footerPlaceholder: "Pie de página (opcional)",
+      header: "Encabezado (opcional)",
+      footer: "Pie de página (opcional)",
       fieldsHint:
         "En el encabezado y el pie, «{página}» se cambia por el número de cada página y «{páginas}» por el total.",
       insertPage: "Poner nº de página",
@@ -559,6 +569,7 @@ export const es = {
       pageEnd: "Fin de la página {n}",
       pages: "Páginas: {n}",
       stats: "{w} palabras · {c} caracteres",
+      zoom: "Zoom",
     },
     find: {
       title: "Buscar y reemplazar",
@@ -600,7 +611,7 @@ export const es = {
       title: "Insertar imagen",
       editTitle: "Texto alternativo de la imagen",
       file: "Imagen",
-      fileHint: "PNG, JPG, GIF o WebP. Se guarda dentro del documento.",
+      fileHint: "PNG, JPG, GIF o WebP. Se guarda dentro del documento. Un GIF animado se guarda quieto.",
       alt: "Texto alternativo",
       altHint: "Describe la imagen para quien no puede verla. Ejemplo: «Esquema de una red con dos routers».",
       decorative: "Es decorativa (no hace falta describirla)",
@@ -658,7 +669,15 @@ export const es = {
       none: "Todavía no hay copias de este documento.",
       restore: "Recuperar",
       restoreLabel: "Recuperar la copia del {d}",
-      restored: "Copia del {d} recuperada. Si no era la que querías, usa Deshacer (Ctrl+Z).",
+      confirm: "¿Recuperar la copia del {d}?",
+      confirmKeep:
+        "Lo que tienes ahora se guarda antes como otra copia. Si te equivocas, la encontrarás en esta misma lista.",
+      confirmYes: "Sí, recuperar",
+      confirmNo: "No, volver a la lista",
+      restored:
+        "Copia del {d} recuperada. Lo que tenías antes está en «Copias automáticas», en la pestaña Exportar.",
+      keepFailed:
+        "No se ha podido guardar una copia de lo que tienes ahora, así que no se ha recuperado nada.",
     },
     opened: "«{t}» abierto.",
   },

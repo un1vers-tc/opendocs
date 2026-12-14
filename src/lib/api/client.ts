@@ -18,6 +18,19 @@ export async function call<T>(command: string, args?: InvokeArgs): Promise<T> {
   }
 }
 
+/**
+ * Makes `settled` also wait for this work: a screen that is closing and still
+ * saving (for example, the editor when the app locks).
+ */
+export function track(work: Promise<unknown>): void {
+  const done = work.then(
+    () => {},
+    () => {},
+  );
+  pending.push(done);
+  void done.then(() => (pending = pending.filter((p) => p !== done)));
+}
+
 /** Waits until every call made so far has answered (used before locking the app). */
 export async function settled(): Promise<void> {
   while (pending.length > 0) await Promise.allSettled(pending);

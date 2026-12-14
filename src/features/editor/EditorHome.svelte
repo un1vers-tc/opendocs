@@ -23,13 +23,15 @@
   import ClassPaperDialog, { type ClassPaperInput } from "./ClassPaperDialog.svelte";
   import { importFile } from "./io";
   import { classPaper, newDocument, parseOdoc, type OdocDocument } from "./odoc";
+  import { takeUnsaved } from "./unsaved";
 
   const t = es.editor;
   /** The editor (TipTap) loads only when a document is opened, so the app starts faster. */
   const loadScreen = () => import("./EditorScreen.svelte");
   const stamp = new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeStyle: "short" });
 
-  let open = $state<{ doc: OdocDocument; path: string | null } | null>(null);
+  // A document left with unsaved changes (tab switch, lock) comes back first.
+  let open = $state<{ doc: OdocDocument; path: string | null } | null>(takeUnsaved());
   let recent = $state<RecentDoc[] | null>(null);
   /** Computers: the file dialog. Phones: the documents of the output folder. */
   let folder = $state<DocFolder>({ picker: true, docs: [] });

@@ -25,6 +25,8 @@ import { FONTS, isSafeHref } from "./setup";
 
 export const ODOC_FORMAT = "opendocx-odoc";
 export const ODOC_VERSION = 1;
+/** Largest document the backend saves (`MAX_BYTES` in src-tauri/src/odoc.rs). */
+export const MAX_ODOC_BYTES = 50 * 1024 * 1024;
 
 export type Orientation = "portrait" | "landscape";
 

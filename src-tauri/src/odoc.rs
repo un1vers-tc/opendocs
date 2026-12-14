@@ -609,12 +609,14 @@ fn write_backup(
 }
 
 /// Keeps a local copy of the document in the app-data folder: at most one
-/// every 5 minutes, the last 10. True if a copy was written.
+/// every 5 minutes, the last 10. True if a copy was written. `force` skips
+/// the 5 minutes (before a copy is brought back, or when a save failed).
 #[tauri::command]
 pub fn odoc_backup(
     app: AppHandle,
     state: State<'_, AppState>,
     content: String,
+    force: bool,
 ) -> Result<bool, CommandError> {
     drop(open_db(&state)?); // refuses while the app is locked
     let header = check(&content)?;
@@ -622,7 +624,7 @@ pub fn odoc_backup(
         &backup_dir(&app, &header.id)?,
         &content,
         now_ms(),
-        BACKUP_EVERY_MS,
+        if force { 0 } else { BACKUP_EVERY_MS },
         MAX_BACKUPS,
     )
 }
