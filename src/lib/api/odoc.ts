@@ -23,4 +23,13 @@ export const openRecentDoc = (path: string) => call<OdocFile>("odoc_open_recent"
 export const saveDoc = (path: string, content: string) => call<void>("odoc_save", { path, content });
 /** Null when the user cancels the dialog. */
 export const saveDocAs = (content: string) => call<RecentDoc | null>("odoc_save_as", { content });
-export const backupDoc = (content: string) => call<void>("odoc_backup", { content });
+/** Keeps an automatic copy (at most one every 5 minutes, the last 10); true if written. */
+export const backupDoc = (content: string) => call<boolean>("odoc_backup", { content });
+/** Times (ms) of the automatic copies of a document, newest first. */
+export const docBackups = (id: string) => call<number[]>("odoc_backups", { id });
+/** The JSON text of one automatic copy. */
+export const readDocBackup = (id: string, atMs: number) =>
+  call<string>("odoc_read_backup", { id, atMs });
+/** Name written in the header of a class paper ("" if never set). */
+export const authorName = () => call<string>("odoc_author");
+export const setAuthorName = (name: string) => call<void>("odoc_set_author", { name });

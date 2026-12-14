@@ -1,7 +1,20 @@
 /**
  * The `.odoc` file format: plain JSON with the TipTap document, the page
- * settings and the timestamps. `version` lets a newer app change the format
- * while older ones refuse it with a clear message.
+ * settings, the document style, header, footer and the timestamps. `version`
+ * lets a newer app change the format while older ones refuse it with a clear
+ * message. The exporters (io/) read this type:
+ *
+ * - `content`: TipTap JSON. Nodes: paragraph, heading (1–3), bulletList,
+ *   orderedList, listItem, blockquote, codeBlock, horizontalRule, hardBreak,
+ *   image (`src` is always a `data:image/…;base64` URL, `alt` "" = decorative),
+ *   table/tableRow/tableHeader/tableCell. Marks: bold, italic, underline,
+ *   strike, code, link (`href`), textStyle (`fontFamily` = a FONTS stack,
+ *   `fontSize` = "12pt"). Paragraph and heading attrs: `textAlign`
+ *   (left/center/right/justify or null), `lineHeight` ("1"…"2" or null),
+ *   `indent` (0–8 steps of 1.27 cm). Null means "the document style".
+ * - `style`: default font, size, line spacing and alignment of the text.
+ * - `header` / `footer`: plain text; `{página}` and `{páginas}` are the page
+ *   number and the page count (see `pageFieldParts`).
  */
 import type { JSONContent } from "@tiptap/core";
 import { ApiError } from "../../lib/api/errors";
@@ -24,6 +37,23 @@ export interface PageSettings {
   margins: Margins;
 }
 
+export type FontId = "sans" | "serif" | "mono";
+export type DocAlign = "left" | "justify";
+
+/** Default look of the text; paragraphs and marks may override it. */
+export interface DocStyle {
+  font: FontId;
+  size_pt: number;
+  /** One of LINE_SPACINGS (layout.ts). */
+  line_height: string;
+  align: DocAlign;
+}
+
+export const DEFAULT_STYLE: DocStyle = { font: "sans", size_pt: 12, line_height: "1.15", align: "left" };
+
+/** «Trabajo de clase» (task 4.11): Arial / Liberation Sans 12 pt, 1.5 spacing, justified. */
+export const CLASS_STYLE: DocStyle = { font: "sans", size_pt: 12, line_height: "1.5", align: "justify" };
+
 export interface OdocDocument {
   format: typeof ODOC_FORMAT;
   version: number;
@@ -33,6 +63,7 @@ export interface OdocDocument {
   created_at: string;
   updated_at: string;
   page: PageSettings;
+  style: DocStyle;
   header: string;
   footer: string;
   content: JSONContent;
@@ -58,6 +89,7 @@ export function newDocument(title: string, now: Date = new Date()): OdocDocument
     created_at: stamp,
     updated_at: stamp,
     page: { orientation: "portrait", margins: { ...MARGIN_PRESETS.normal } },
+    style: { ...DEFAULT_STYLE },
     header: "",
     footer: "",
     content: structuredClone(EMPTY_CONTENT),
@@ -121,6 +153,7 @@ export function parseOdoc(source: string): OdocDocument {
   if (!content || content.type !== "doc") throw invalid();
 
   const page = isRecord(raw.page) ? raw.page : {};
+  const style = isRecord(raw.style) ? raw.style : {};
   const m = isRecord(page.margins) ? page.margins : {};
   const defaults = MARGIN_PRESETS.normal;
   const now = new Date().toISOString();
@@ -140,10 +173,87 @@ export function parseOdoc(source: string): OdocDocument {
         left: margin(m.left, defaults.left),
       },
     },
+    style: {
+      font: style.font === "serif" || style.font === "mono" ? style.font : "sans",
+      size_pt:
+        typeof style.size_pt === "number" && style.size_pt >= 6 && style.size_pt <= 96
+          ? style.size_pt
+          : DEFAULT_STYLE.size_pt,
+      line_height:
+        typeof style.line_height === "string" && /^[12](\.\d{1,2})?$/.test(style.line_height)
+          ? style.line_height
+          : DEFAULT_STYLE.line_height,
+      align: style.align === "justify" ? "justify" : "left",
+    },
     header: text(raw.header, "", 300),
     footer: text(raw.footer, "", 300),
     content,
   };
+}
+
+/** Page-number fields of the header and footer (accents and capitals do not matter). */
+export const PAGE_FIELD = "{página}";
+export const PAGES_FIELD = "{páginas}";
+
+export type FieldPart = { kind: "text"; text: string } | { kind: "page" } | { kind: "pages" };
+
+/**
+ * Splits a header or footer into text and page-number fields, for the
+ * exporters (Word PAGE / NUMPAGES fields, Typst counters) and the page view.
+ */
+export function pageFieldParts(line: string): FieldPart[] {
+  const parts: FieldPart[] = [];
+  const re = /\{p[aá]gina(s?)\}/giu;
+  let last = 0;
+  for (let m = re.exec(line); m; m = re.exec(line)) {
+    if (m.index > last) parts.push({ kind: "text", text: line.slice(last, m.index) });
+    parts.push({ kind: m[1] ? "pages" : "page" });
+    last = m.index + m[0].length;
+  }
+  if (last < line.length) parts.push({ kind: "text", text: line.slice(last) });
+  return parts;
+}
+
+/** The header or footer as shown for page `page` of `pages`. */
+export function fillPageFields(line: string, page: number, pages: number): string {
+  return pageFieldParts(line)
+    .map((p) => (p.kind === "text" ? p.text : String(p.kind === "page" ? page : pages)))
+    .join("");
+}
+
+/** Header of a class paper: "Nombre — Asignatura". */
+export function classHeader(author: string, subject: string): string {
+  return [author.trim(), subject.trim()].filter(Boolean).join(" — ");
+}
+
+export const CLASS_FOOTER = `Página ${PAGE_FIELD} de ${PAGES_FIELD}`;
+
+/**
+ * A new «Trabajo de clase»: class style, header with the name, footer with
+ * "Página X de Y" and the usual sections as bold headings.
+ */
+export function classPaper(
+  options: { author: string; subject: string; title: string; sections: readonly string[] },
+  now: Date = new Date(),
+): OdocDocument {
+  const title = options.title.trim() || options.subject.trim();
+  const doc = newDocument(title, now);
+  doc.style = { ...CLASS_STYLE };
+  doc.header = classHeader(options.author, options.subject);
+  doc.footer = CLASS_FOOTER;
+  const heading = (level: number, words: string): JSONContent => ({
+    type: "heading",
+    attrs: { level },
+    content: words ? [{ type: "text", text: words }] : undefined,
+  });
+  doc.content = {
+    type: "doc",
+    content: [
+      heading(1, title),
+      ...options.sections.flatMap((section) => [heading(2, section), { type: "paragraph" }]),
+    ],
+  };
+  return doc;
 }
 
 /** Page size in millimetres for the orientation. */
