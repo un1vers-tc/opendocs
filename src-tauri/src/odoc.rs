@@ -24,6 +24,12 @@ const MAX_BYTES: u64 = 50 * 1024 * 1024;
 const EXTENSION: &str = "odoc";
 /// Highest `version` this build can read.
 const MAX_VERSION: u64 = 1;
+/// Value of the `format` field of every `.odoc` file.
+const FORMAT: &str = "opendocx-odoc";
+/// A new backup is written at most this often while the user keeps typing.
+const BACKUP_EVERY_MS: u64 = 5 * 60 * 1000;
+/// Local setting with the name written in the header of a class paper.
+const AUTHOR_KEY: &str = "author_name";
 
 fn failed(code: &str) -> CommandError {
     CommandError::code(code)
@@ -63,6 +69,9 @@ fn check(content: &str) -> Result<Header, CommandError> {
     }
     let value: serde_json::Value =
         serde_json::from_str(content).map_err(|_| failed("odoc_invalid"))?;
+    if value.get("format").and_then(|v| v.as_str()) != Some(FORMAT) {
+        return Err(failed("odoc_invalid"));
+    }
     let version = value
         .get("version")
         .and_then(|v| v.as_u64())
@@ -204,11 +213,11 @@ fn load_recent(state: &AppState) -> Result<Vec<RecentDoc>, CommandError> {
     Ok(settings::get_local(open_db(state)?.conn(), RECENT_KEY)?.unwrap_or_default())
 }
 
-fn store_recent(state: &AppState, list: &Vec<RecentDoc>) -> Result<(), CommandError> {
+fn store_recent(state: &AppState, list: &[RecentDoc]) -> Result<(), CommandError> {
     Ok(settings::set_local(
         open_db(state)?.conn(),
         RECENT_KEY,
-        list,
+        &list,
     )?)
 }
 
@@ -390,39 +399,121 @@ fn backup_dir(app: &AppHandle, id: &str) -> Result<PathBuf, CommandError> {
     Ok(dir)
 }
 
-/// Writes `<ms>.odoc` in `dir` and deletes the oldest ones beyond `keep`.
-fn write_backup(dir: &Path, content: &str, at_ms: u64, keep: usize) -> Result<(), CommandError> {
-    write_atomic(&dir.join(format!("{at_ms:013}.{EXTENSION}")), content)?;
-    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
-        .map_err(|_| failed("io"))?
+/// The backups of a folder, oldest first (zero-padded milliseconds sort like numbers).
+fn list_backups(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut files: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .map(|e| e.path())
-        .filter(|p| has_extension(p))
+        .filter(|p| has_extension(p) && backup_time(p).is_some())
         .collect();
-    // Zero-padded milliseconds sort like numbers.
     files.sort();
+    files
+}
+
+/// The time in the name of a backup file `<ms>.odoc`.
+fn backup_time(path: &Path) -> Option<u64> {
+    let stem = path.file_stem()?.to_str()?;
+    if stem.len() == 13 && stem.bytes().all(|b| b.is_ascii_digit()) {
+        stem.parse().ok()
+    } else {
+        None
+    }
+}
+
+/// Writes `<ms>.odoc` in `dir` unless the newest backup is younger than
+/// `every_ms`, then deletes the oldest ones beyond `keep`. True if written.
+fn write_backup(
+    dir: &Path,
+    content: &str,
+    at_ms: u64,
+    every_ms: u64,
+    keep: usize,
+) -> Result<bool, CommandError> {
+    let newest = list_backups(dir).last().and_then(|p| backup_time(p));
+    if newest.is_some_and(|t| at_ms.saturating_sub(t) < every_ms) {
+        return Ok(false);
+    }
+    write_atomic(&dir.join(format!("{at_ms:013}.{EXTENSION}")), content)?;
+    let files = list_backups(dir);
     let extra = files.len().saturating_sub(keep);
     for old in files.into_iter().take(extra) {
         let _ = std::fs::remove_file(old);
     }
-    Ok(())
+    Ok(true)
 }
 
-/// Keeps a local copy of the document in the app-data folder (last 10).
+/// Keeps a local copy of the document in the app-data folder: at most one
+/// every 5 minutes, the last 10. True if a copy was written.
 #[tauri::command]
 pub fn odoc_backup(
     app: AppHandle,
     state: State<'_, AppState>,
     content: String,
-) -> Result<(), CommandError> {
+) -> Result<bool, CommandError> {
     drop(open_db(&state)?); // refuses while the app is locked
     let header = check(&content)?;
     write_backup(
         &backup_dir(&app, &header.id)?,
         &content,
         now_ms(),
+        BACKUP_EVERY_MS,
         MAX_BACKUPS,
     )
+}
+
+/// The automatic copies of a document, newest first (times in ms).
+#[tauri::command]
+pub fn odoc_backups(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<Vec<u64>, CommandError> {
+    drop(open_db(&state)?);
+    if !is_safe_id(&id) {
+        return Err(failed("odoc_invalid"));
+    }
+    let mut times: Vec<u64> = list_backups(&backup_dir(&app, &id)?)
+        .iter()
+        .filter_map(|p| backup_time(p))
+        .collect();
+    times.reverse();
+    Ok(times)
+}
+
+/// The JSON text of one automatic copy.
+#[tauri::command]
+pub fn odoc_read_backup(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    at_ms: u64,
+) -> Result<String, CommandError> {
+    drop(open_db(&state)?);
+    if !is_safe_id(&id) {
+        return Err(failed("odoc_invalid"));
+    }
+    let path = backup_dir(&app, &id)?.join(format!("{at_ms:013}.{EXTENSION}"));
+    read_file(&path)
+}
+
+/// The name written in the header of a class paper ("" if never set).
+#[tauri::command]
+pub fn odoc_author(state: State<'_, AppState>) -> Result<String, CommandError> {
+    Ok(settings::get_local(open_db(&state)?.conn(), AUTHOR_KEY)?.unwrap_or_default())
+}
+
+/// Remembers the name for the next class paper.
+#[tauri::command]
+pub fn odoc_set_author(state: State<'_, AppState>, name: String) -> Result<(), CommandError> {
+    let name: String = name.trim().chars().take(120).collect();
+    Ok(settings::set_local(
+        open_db(&state)?.conn(),
+        AUTHOR_KEY,
+        &name,
+    )?)
 }
 
 #[cfg(test)]
@@ -445,13 +536,18 @@ mod tests {
         assert_eq!(check(&sample("Apuntes")).unwrap().title, "Apuntes");
         assert_eq!(check("no json").err(), Some(failed("odoc_invalid")));
         assert_eq!(check("{}").err(), Some(failed("odoc_invalid")));
+        // Another JSON file is not a document.
         assert_eq!(
-            check(r#"{"version":2,"id":"a"}"#).err(),
+            check(r#"{"version":1,"id":"a"}"#).err(),
+            Some(failed("odoc_invalid"))
+        );
+        assert_eq!(
+            check(r#"{"format":"opendocx-odoc","version":2,"id":"a"}"#).err(),
             Some(failed("odoc_too_new"))
         );
         // An id with path characters would escape the backup folder.
         assert_eq!(
-            check(r#"{"version":1,"id":"../x"}"#).err(),
+            check(r#"{"format":"opendocx-odoc","version":1,"id":"../x"}"#).err(),
             Some(failed("odoc_invalid"))
         );
     }
@@ -470,10 +566,34 @@ mod tests {
     }
 
     #[test]
+    fn saves_and_reads_back() {
+        let dir = temp("save");
+        let path = create_unique(&dir, "Trabajo", &sample("Trabajo")).unwrap();
+        write_atomic(&path, &sample("Trabajo final")).unwrap();
+        let back = read_file(&path).unwrap();
+        assert_eq!(check(&back).unwrap().title, "Trabajo final");
+        // No temporary file is left behind.
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        // Only `.odoc` files with a document inside are read.
+        let other = dir.join("notas.txt");
+        std::fs::write(&other, sample("x")).unwrap();
+        assert_eq!(read_file(&other).err(), Some(failed("odoc_invalid")));
+        let broken = dir.join("roto.odoc");
+        std::fs::write(&broken, "{\"format\":\"opendocx-odoc\"").unwrap();
+        assert_eq!(read_file(&broken).err(), Some(failed("odoc_invalid")));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn keeps_only_the_last_backups() {
         let dir = temp("backup");
+        // A copy every minute for 14 minutes, but at most one every 5.
+        for minute in 0..14u64 {
+            write_backup(&dir, &sample("x"), minute * 60_000, BACKUP_EVERY_MS, 2).unwrap();
+        }
+        assert_eq!(list_backups(&dir).len(), 2); // minutes 5 and 10
         for n in 1..=14u64 {
-            write_backup(&dir, &sample("x"), n, MAX_BACKUPS).unwrap();
+            assert!(write_backup(&dir, &sample("x"), 10_000_000 + n, 0, MAX_BACKUPS).unwrap());
         }
         let mut names: Vec<String> = std::fs::read_dir(&dir)
             .unwrap()
@@ -481,7 +601,12 @@ mod tests {
             .collect();
         names.sort();
         assert_eq!(names.len(), 10);
-        assert_eq!(names[0], "0000000000005.odoc");
+        assert_eq!(names[0], "0000010000005.odoc");
+        assert_eq!(
+            backup_time(&dir.join("0000010000005.odoc")),
+            Some(10_000_005)
+        );
+        assert_eq!(backup_time(&dir.join("notas.odoc")), None);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

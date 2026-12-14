@@ -37,3 +37,7 @@ opt-level = 3
 
 [profile.dev.package.salsa20]
 opt-level = 3
+
+# The Spanish dictionary (spell-check) is parsed once; keep it quick in debug builds.
+[profile.dev.package.spellbook]
+opt-level = 3

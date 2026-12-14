@@ -1,0 +1,12 @@
+Spanish (Spain) spell-check dictionary: es_ES.aff, es_ES.dic
+
+Project:   RLA-ES, "Diccionarios de español" (https://github.com/sbosio/rla-es)
+Copyright: Santiago Bosio <santiago.bosio@gmail.com> and the RLA-ES contributors
+Licence:   GPL-3.0-or-later OR LGPL-3.0-or-later OR MPL-1.1-or-later (the user chooses).
+           opendocx uses it under GPL-3.0-or-later; the full text is in LICENSE
+           at the root of the opendocx repository.
+Source:    LibreOffice dictionaries 24.2.1 (dictionaries/es), as packaged by
+           Debian/Ubuntu in hunspell-es 1:24.2.1-1. The files are unchanged.
+
+The dictionary is built into the opendocx binary by crates/export/src/spell.rs
+and read with spellbook (MPL-2.0, https://github.com/helix-editor/spellbook).
