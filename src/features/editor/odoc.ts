@@ -20,6 +20,8 @@
  */
 import type { JSONContent } from "@tiptap/core";
 import { ApiError } from "../../lib/api/errors";
+import { LINE_SPACINGS, MAX_INDENT } from "./layout";
+import { FONTS, isSafeHref } from "./setup";
 
 export const ODOC_FORMAT = "opendocx-odoc";
 export const ODOC_VERSION = 1;
@@ -119,10 +121,69 @@ function margin(value: unknown, fallback: number): number {
 }
 
 const DATA_IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+const ALIGNS = new Set(["left", "center", "right", "justify"]);
+const PLAIN_MARKS = new Set(["bold", "italic", "underline", "strike", "code"]);
+
+function families(stack: string): string[] {
+  return stack.split(",").map((f) => f.replace(/["']/g, "").trim().toLowerCase());
+}
+
+/** One of the FONTS stacks for a stored `font-family` (its first family decides); null if unknown. */
+function safeFontFamily(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const first = families(value)[0] ?? "";
+  return FONTS.find((f) => families(f.stack).includes(first))?.stack ?? null;
+}
+
+/** "12pt" from "12pt" or "16px"; null for anything else. */
+function safeFontSize(value: unknown): string | null {
+  const match = typeof value === "string" ? /^\s*(\d{1,3}(?:\.\d+)?)\s*(pt|px)\s*$/i.exec(value) : null;
+  if (!match?.[1]) return null;
+  const pt = Number(match[1]) * (match[2]?.toLowerCase() === "px" ? 0.75 : 1);
+  return pt >= 1 && pt <= 400 ? `${Math.round(pt * 10) / 10}pt` : null;
+}
+
+/** The marks the editor knows, with checked attributes (they end up in inline CSS and links). */
+function safeMarks(marks: unknown): JSONContent["marks"] {
+  if (!Array.isArray(marks)) return undefined;
+  const out: NonNullable<JSONContent["marks"]> = [];
+  for (const mark of marks) {
+    if (!isRecord(mark) || typeof mark.type !== "string") continue;
+    const attrs = isRecord(mark.attrs) ? mark.attrs : {};
+    if (PLAIN_MARKS.has(mark.type)) {
+      out.push({ type: mark.type });
+    } else if (mark.type === "link") {
+      const href = typeof attrs.href === "string" ? attrs.href.trim() : "";
+      if (isSafeHref(href)) out.push({ type: "link", attrs: { href } });
+    } else if (mark.type === "textStyle") {
+      const fontFamily = safeFontFamily(attrs.fontFamily);
+      const fontSize = safeFontSize(attrs.fontSize);
+      if (fontFamily || fontSize) out.push({ type: "textStyle", attrs: { fontFamily, fontSize } });
+    }
+  }
+  return out;
+}
+
+/** Alignment, line spacing, indent and level of a paragraph or heading, checked where present. */
+function safeLayout(attrs: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...attrs };
+  const { textAlign: align, lineHeight: spacing, indent, level } = attrs;
+  if ("textAlign" in attrs) out.textAlign = typeof align === "string" && ALIGNS.has(align) ? align : null;
+  if ("lineHeight" in attrs) out.lineHeight = (LINE_SPACINGS as readonly unknown[]).includes(spacing) ? spacing : null;
+  if ("indent" in attrs) {
+    out.indent = typeof indent === "number" && Number.isFinite(indent) ? Math.min(MAX_INDENT, Math.max(0, Math.round(indent))) : 0;
+  }
+  if ("level" in attrs) {
+    out.level = typeof level === "number" && Number.isFinite(level) ? Math.min(3, Math.max(1, Math.round(level))) : 1;
+  }
+  return out;
+}
 
 /**
  * Drops what a document must not contain: images that are not embedded (they
- * would load from the network) and anything that is not a node object.
+ * would load from the network), anything that is not a node object, unknown
+ * marks, unsafe links, and fonts, sizes, alignments, spacings or indents the
+ * editor does not offer (a crafted `.odoc` would otherwise put them in CSS).
  */
 export function sanitizeContent(node: unknown): JSONContent | null {
   if (!isRecord(node) || typeof node.type !== "string") return null;
@@ -131,6 +192,14 @@ export function sanitizeContent(node: unknown): JSONContent | null {
     if (typeof src !== "string" || !DATA_IMAGE.test(src)) return null;
   }
   const out: JSONContent = { ...(node as JSONContent) };
+  if ((node.type === "paragraph" || node.type === "heading") && isRecord(node.attrs)) {
+    out.attrs = safeLayout(node.attrs);
+  }
+  if ("marks" in node) {
+    const marks = safeMarks(node.marks);
+    if (marks && marks.length > 0) out.marks = marks;
+    else delete out.marks;
+  }
   if (Array.isArray(node.content)) {
     out.content = node.content.flatMap((child) => sanitizeContent(child) ?? []);
   }
