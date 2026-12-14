@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import axe from "axe-core";
-import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { emit } from "@tauri-apps/api/event";
+import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { settled } from "../../lib/api/client";
 import { es } from "../../lib/i18n/es";
@@ -56,7 +57,7 @@ function backend(overrides: Record<string, Handler> = {}): Calls {
       default:
         throw { code: "unknown" };
     }
-  });
+  }, { shouldMockEvents: true });
   return calls;
 }
 
@@ -257,5 +258,52 @@ describe("editor", () => {
     const again = await screen.findByRole("textbox", { name: es.editor.docTitle });
     expect((again as HTMLInputElement).value).toBe("Apuntes sin guardar");
     expect(screen.getByText(es.editor.status.dirty)).toBeTruthy();
+  });
+
+  it("closing the window waits for the save, and asks when it fails", async () => {
+    mockWindows("main");
+    let failing = true;
+    const calls = backend({
+      odoc_save: () => {
+        if (failing) throw { code: "io" };
+        return null;
+      },
+      "plugin:window|destroy": () => null,
+    });
+    render(EditorHome);
+    await fireEvent.click(await screen.findByRole("button", { name: "Apuntes" }));
+    const title = await screen.findByRole("textbox", { name: es.editor.docTitle });
+    // The listener is registered once the window API has answered.
+    await new Promise((r) => setTimeout(r, 20));
+
+    // The save fails: the window stays open and the dialog asks.
+    await fireEvent.input(title, { target: { value: "Apuntes de redes" } });
+    await emit("tauri://close-requested");
+    const dialog = await screen.findByRole("alertdialog", { name: es.editor.leave.title });
+    expect(calls.some(([c]) => c === "plugin:window|destroy")).toBe(false);
+
+    // It works on the second try: then the window closes.
+    failing = false;
+    await fireEvent.click(within(dialog).getByRole("button", { name: es.editor.status.retry }));
+    await waitFor(() => expect(calls.some(([c]) => c === "plugin:window|destroy")).toBe(true));
+    const saved = calls.filter(([c]) => c === "odoc_save").at(-1)![1]!;
+    expect(parseOdoc(saved.content as string).title).toBe("Apuntes de redes");
+  });
+
+  it("saves at once when the app goes to the background", async () => {
+    const calls = backend();
+    render(EditorHome);
+    await fireEvent.click(await screen.findByRole("button", { name: "Apuntes" }));
+    const title = await screen.findByRole("textbox", { name: es.editor.docTitle });
+    await fireEvent.input(title, { target: { value: "Apuntes del móvil" } });
+
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    try {
+      document.dispatchEvent(new Event("visibilitychange"));
+      // Well before the 1.5 s pause.
+      await waitFor(() => expect(calls.some(([c]) => c === "odoc_save")).toBe(true), { timeout: 500 });
+    } finally {
+      delete (document as { visibilityState?: unknown }).visibilityState;
+    }
   });
 });

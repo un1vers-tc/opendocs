@@ -5,6 +5,8 @@
   after the last change; Esc inside the text goes back to the ribbon.
 -->
 <script lang="ts">
+  import { isTauri } from "@tauri-apps/api/core";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
   import { Editor } from "@tiptap/core";
   import { onMount, tick, untrack } from "svelte";
   import { track } from "../../lib/api/client";
@@ -89,8 +91,10 @@
   let sayNextSave = true;
   /** Why the last save failed, in words (shown with role="alert"); "" once a save works. */
   let saveError = $state("");
-  /** «Volver a documentos» found unsaved changes: ask what to do. */
+  /** «Volver a documentos» or closing the window found unsaved changes: ask what to do. */
   let leaveOpen = $state(false);
+  /** What the user was doing when the dialog opened. */
+  let leaveKind: "back" | "window" = "back";
   let leaveBusy = $state(false);
   /** Live region inside that dialog. */
   let leaveSaid = $state("");
@@ -217,11 +221,25 @@
         ? new ResizeObserver(() => (bodyHeight = host?.offsetHeight ?? 0))
         : null;
     resize?.observe(host);
-    // The window is closing: save what is pending.
+    // The page is going away or out of sight (Android: the app goes to the
+    // background, where it may be closed without warning): save now.
     const leave = () => void autosave.flush();
+    const hidden = () => {
+      if (document.visibilityState === "hidden") void autosave.flush();
+    };
     window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hidden);
+    let stopWatching: (() => void) | undefined;
+    let gone = false;
+    void watchWindowClose().then((stop) => {
+      if (gone) stop?.();
+      else stopWatching = stop;
+    });
     return () => {
+      gone = true;
+      stopWatching?.();
       window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
       resize?.disconnect();
       frozen = ed.getJSON();
       // Locking waits for this (see lockApp), so the copy is written first.
@@ -241,13 +259,32 @@
     await backupDoc(serialize(doc), true).catch(() => {});
   }
 
-  async function back(): Promise<void> {
-    if (await autosave.flush()) {
-      onclose();
-      return;
+  /**
+   * Desktop: closing the window first finishes the last save (an IPC call
+   * started on `pagehide` may never finish), and asks if it fails.
+   */
+  async function watchWindowClose(): Promise<(() => void) | undefined> {
+    if (!isTauri() || phone) return undefined;
+    try {
+      return await getCurrentWindow().onCloseRequested(async (event) => {
+        if (await autosave.flush()) return; // the window closes
+        event.preventDefault();
+        askLeave("window");
+      });
+    } catch {
+      return undefined; // no window API here: `pagehide` is all there is
     }
+  }
+
+  function askLeave(kind: "back" | "window"): void {
+    leaveKind = kind;
     leaveSaid = "";
     leaveOpen = true;
+  }
+
+  async function back(): Promise<void> {
+    if (await autosave.flush()) onclose();
+    else askLeave("back");
   }
 
   /** Ctrl+S or «Volver a intentar»: writes now and says «Guardado». */
@@ -257,10 +294,16 @@
     return autosave.flush();
   }
 
-  /** The changes are safe (or the user gave them up): leave the screen. */
+  /** The changes are safe (or the user gave them up): leave the screen or close the window. */
   function leaveNow(): void {
     leaveOpen = false;
-    onclose();
+    if (leaveKind === "back") {
+      onclose();
+      return;
+    }
+    getCurrentWindow()
+      .destroy()
+      .catch(() => {});
   }
 
   async function leaveAfter(work: () => Promise<boolean>): Promise<void> {
