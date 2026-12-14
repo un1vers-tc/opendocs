@@ -32,6 +32,9 @@ const MAX_VERSION: u64 = 1;
 const FORMAT: &str = "opendocx-odoc";
 /// A new backup is written at most this often while the user keeps typing.
 const BACKUP_EVERY_MS: u64 = 5 * 60 * 1000;
+/// The backups of a document are deleted this long after the newest one
+/// (the document was deleted, forgotten or not changed since).
+const BACKUP_KEEP_MS: u64 = 90 * 24 * 60 * 60 * 1000;
 /// Local setting with the name written in the header of a class paper.
 const AUTHOR_KEY: &str = "author_name";
 
@@ -303,11 +306,18 @@ pub struct DocFolder {
     pub docs: Vec<RecentDoc>,
 }
 
-/// Recent documents that still exist, newest first.
+/// Recent documents that still exist, newest first. Also deletes the
+/// automatic copies nobody has touched for 90 days.
 #[tauri::command]
-pub fn odoc_recent(state: State<'_, AppState>) -> Result<Vec<RecentDoc>, CommandError> {
+pub fn odoc_recent(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Vec<RecentDoc>, CommandError> {
     let mut list = load_recent(&state)?;
     list.retain(|r| Path::new(&r.path).is_file());
+    if let Ok(data) = app.path().app_data_dir() {
+        prune_backups(&data.join(BACKUPS), now_ms(), BACKUP_KEEP_MS);
+    }
     Ok(list)
 }
 
@@ -472,13 +482,16 @@ pub fn odoc_save_as(
     }
 }
 
+/// Folder of the automatic copies, in the app-data folder.
+const BACKUPS: &str = "odoc-backups";
+
 /// `<app data>/odoc-backups/<document id>`
 fn backup_dir(app: &AppHandle, id: &str) -> Result<PathBuf, CommandError> {
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|_| failed("io"))?
-        .join("odoc-backups")
+        .join(BACKUPS)
         .join(id);
     std::fs::create_dir_all(&dir).map_err(|e| {
         eprintln!("opendocx: cannot create {}: {e}", dir.display());
@@ -509,6 +522,35 @@ fn backup_time(path: &Path) -> Option<u64> {
     } else {
         None
     }
+}
+
+/// Deletes the backups of every document whose newest backup is older than
+/// `max_age_ms` (and folders left empty). Only backup files are deleted.
+/// Returns how many folders were emptied.
+fn prune_backups(root: &Path, at_ms: u64, max_age_ms: u64) -> usize {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return 0;
+    };
+    let mut pruned = 0;
+    for entry in entries.filter_map(Result::ok) {
+        // Real folders only: a link is never followed.
+        if !entry.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        let dir = entry.path();
+        let backups = list_backups(&dir);
+        let newest = backups.last().and_then(|p| backup_time(p));
+        if newest.is_some_and(|t| at_ms.saturating_sub(t) <= max_age_ms) {
+            continue;
+        }
+        for old in backups {
+            let _ = std::fs::remove_file(old);
+        }
+        if std::fs::remove_dir(&dir).is_ok() || newest.is_some() {
+            pruned += 1;
+        }
+    }
+    pruned
 }
 
 /// Writes `<ms>.odoc` in `dir` unless the newest backup is younger than
@@ -746,6 +788,36 @@ mod tests {
         assert!(in_folder(&dir, &inner.join("..").join("Tema 1.odoc")));
         assert!(!in_folder(&inner, &inner.join("..").join("Tema 1.odoc")));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn deletes_backups_untouched_for_90_days() {
+        let root = temp("prune");
+        let day = 24 * 60 * 60 * 1000;
+        let now = 200 * day;
+        let fresh = root.join("fresco");
+        let stale = root.join("viejo");
+        let empty = root.join("vacio");
+        for dir in [&fresh, &stale, &empty] {
+            std::fs::create_dir(dir).unwrap();
+        }
+        write_backup(&fresh, &sample("a"), now - 100 * day, 0, 10).unwrap();
+        write_backup(&fresh, &sample("a"), now - 89 * day, 0, 10).unwrap();
+        write_backup(&stale, &sample("b"), now - 91 * day, 0, 10).unwrap();
+        std::fs::write(stale.join("notas.txt"), "no es una copia").unwrap();
+        assert_eq!(prune_backups(&root, now, BACKUP_KEEP_MS), 2);
+        assert_eq!(list_backups(&fresh).len(), 2, "the newest copy is recent");
+        assert!(list_backups(&stale).is_empty());
+        assert!(
+            stale.join("notas.txt").is_file(),
+            "other files are never deleted"
+        );
+        assert!(!empty.exists());
+        assert_eq!(
+            prune_backups(&root.join("no-existe"), now, BACKUP_KEEP_MS),
+            0
+        );
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

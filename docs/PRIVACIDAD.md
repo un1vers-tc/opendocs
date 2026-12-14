@@ -35,6 +35,10 @@ su lugar).
 página web), opendocx quita los datos ocultos de la foto: posición GPS, cámara, fecha,
 comentarios (EXIF, XMP, IPTC). Solo deja la orientación, para que la foto no salga girada.
 
+**Copias automáticas de los documentos.** Mientras escribes, opendocx guarda copias del
+documento en la carpeta de datos de la aplicación (como mucho una cada 5 minutos, las 10
+últimas). Se borran solas 90 días después de la última copia.
+
 ## Qué no hace opendocx
 
 - No recoge datos de uso, no tiene analíticas ni publicidad.
