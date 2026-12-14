@@ -87,6 +87,14 @@
   /** nav: moving around; cell: typing in the cell; bar: typing in the formula bar. */
   let mode = $state<"nav" | "cell" | "bar">("nav");
   let draft = $state("");
+  /**
+   * Writing started by typing a character: the arrows keep the text and move
+   * on, as in other spreadsheets. After Enter, F2 or a double click they move
+   * inside the text.
+   */
+  let typedEntry = false;
+  /** The active cell had the focus when the pointer went down (a second tap edits it). */
+  let tappedFocused = false;
   /** Text of the cell box while the user types in it (null: it shows the selection). */
   let boxText = $state<string | null>(null);
   let boxError = $state("");
@@ -306,6 +314,7 @@
 
   function startEdit(initialText?: string): void {
     anchor = null;
+    typedEntry = initialText !== undefined;
     draft = initialText ?? activeRaw;
     mode = "cell";
   }
@@ -350,6 +359,12 @@
     } else if (event.key === "Escape") {
       event.preventDefault();
       cancel();
+    } else if (typedEntry && !event.shiftKey && !event.ctrlKey && !event.altKey) {
+      const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key];
+      if (step) {
+        event.preventDefault();
+        commitAndMove(step[0]!, step[1]!);
+      }
     }
   }
 
@@ -418,10 +433,17 @@
     return { row: Number(td.dataset.r), col: Number(td.dataset.c) };
   }
 
+  function onGridPointerdown(event: PointerEvent): void {
+    const td = (event.target as HTMLElement).closest("td");
+    tappedFocused = td !== null && td === document.activeElement;
+  }
+
   function onGridClick(event: MouseEvent): void {
     const at = cellOf(event);
     if (!at || mode === "cell") return;
-    const again = !event.shiftKey && !anchor && at.row === active.row && at.col === active.col;
+    const again =
+      tappedFocused && !event.shiftKey && !anchor && at.row === active.row && at.col === active.col;
+    tappedFocused = false;
     select(at, event.shiftKey);
     // A tap on the cell already chosen starts writing (phones have no F2).
     if (again) startEdit();
@@ -632,6 +654,9 @@
     {#if status === "error"}
       <Button onclick={() => void saveNow()}>{es.editor.status.retry}</Button>
     {/if}
+    {#if engine}
+      <Button onclick={() => void saveAs()}>{phone ? t.saveCopy : t.saveAs}</Button>
+    {/if}
   </div>
   <p class="sr-only" role="status">{spoken}</p>
   <div class="save-error" role="alert">
@@ -663,9 +688,6 @@
         <div class="buttons">
           <button type="button" class="btn tool" onclick={() => grow(10, 0)}>{t.addRows}</button>
           <button type="button" class="btn tool" onclick={() => grow(0, 1)}>{t.addCol}</button>
-          <button type="button" class="btn tool" onclick={() => void saveAs()}>
-            {phone ? t.saveCopy : t.saveAs}
-          </button>
         </div>
       </div>
     </div>
@@ -727,7 +749,6 @@
       </p>
     {/if}
 
-    <p id="{uid}-help" class="hint">{t.help} {t.helpTouch}</p>
 
     <div class="scroller">
       <table
@@ -742,6 +763,7 @@
         aria-rowcount={rows + 1}
         aria-colcount={cols + 1}
         onkeydown={onGridKeydown}
+        onpointerdown={onGridPointerdown}
         onclick={onGridClick}
         ondblclick={onGridDblclick}
       >
@@ -784,7 +806,7 @@
                       {@attach atEnd}
                     />
                   {:else}
-                    {#if view.error}<span aria-hidden="true">⚠ </span>{/if}{view.text}
+                    {#if view.error}<span class="warn" aria-hidden="true">⚠</span>{/if}{view.text}
                   {/if}
                 </td>
               {/each}
@@ -794,6 +816,8 @@
       </table>
     </div>
     <p class="sr-only" role="status" aria-atomic="true">{live}</p>
+    <!-- Below the grid so that phones see the grid sooner; the grid is described by it. -->
+    <p id="{uid}-help" class="hint">{t.help} {t.helpTouch}</p>
     {#if path}<p class="hint path">{t.savedIn.replace("{path}", path)}</p>{/if}
   {/if}
 </div>
@@ -1022,9 +1046,11 @@
     font-weight: 700;
     color: var(--danger);
   }
+  .warn {
+    margin-right: 0.25em;
+  }
   .cell-input {
     width: 100%;
-    min-width: 12rem;
     height: 100%;
     margin: 0;
     padding: 0;

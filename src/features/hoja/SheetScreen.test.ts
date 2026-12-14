@@ -183,6 +183,18 @@ describe("spreadsheet", () => {
     expect(cell("C4").textContent?.trim()).toBe("7");
     expect(document.activeElement).toBe(cell("C4"));
 
+    // Started by typing, an arrow keeps the text and moves on; after F2 it moves inside the text.
+    await fireEvent.keyDown(cell("C4"), { key: "8" });
+    const typed = screen.getByRole("textbox", { name: t.editing.replace("{cell}", "C4") });
+    expect(await fireEvent.keyDown(typed, { key: "ArrowRight" })).toBe(false);
+    expect(cell("C4").textContent?.trim()).toBe("8");
+    expect(document.activeElement).toBe(cell("D4"));
+    await fireEvent.keyDown(cell("D4"), { key: "F2" });
+    const f2 = screen.getByRole("textbox", { name: t.editing.replace("{cell}", "D4") });
+    expect(await fireEvent.keyDown(f2, { key: "ArrowLeft" })).toBe(true);
+    expect(document.activeElement).toBe(f2);
+    await fireEvent.keyDown(f2, { key: "Escape" });
+
     await fireEvent.input(box, { target: { value: "ZZ9" } });
     await fireEvent.keyDown(box, { key: "Enter" });
     const message = document.getElementById(box.getAttribute("aria-describedby")!)!;
