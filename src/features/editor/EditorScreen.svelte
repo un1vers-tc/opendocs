@@ -268,7 +268,7 @@
   async function closeOut(): Promise<void> {
     if (await autosave.flush()) return;
     const doc = snapshot();
-    keepUnsaved({ doc, path });
+    keepUnsaved({ kind: "doc", doc, path });
     await backupDoc(serialize(doc), true).catch(() => {});
   }
 
