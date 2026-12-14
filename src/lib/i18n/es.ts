@@ -536,6 +536,7 @@ export const es = {
       footer: "Pie de página",
       pageNumbers: "Número de página",
       saveAs: "Guardar como…",
+      saveCopy: "Guardar una copia…",
       docx: "Word (.docx)",
       dotx: "Plantilla de Word",
       html: "Página web",

@@ -110,6 +110,7 @@
   let ribbonTab = $state<RibbonTab>("rb-inicio");
   let panel = $state<"none" | "find" | "replace" | "spell">("none");
   let panelKey = $state(0);
+  let exporting = $state(false);
   let host: HTMLDivElement | undefined = $state();
   let headerInput: HTMLInputElement | undefined = $state();
   let footerInput: HTMLInputElement | undefined = $state();
@@ -378,6 +379,7 @@
 
   /** True once the file is written (false if cancelled or failed). */
   async function exportWith(run: (doc: OdocDocument) => Promise<string | null>): Promise<boolean> {
+    exporting = true;
     try {
       const out = await run(snapshot());
       if (out) announce(es.editor.exported.replace("{path}", out), "ok");
@@ -385,6 +387,8 @@
     } catch (e) {
       announce(errorMessage(e), "error");
       return false;
+    } finally {
+      exporting = false;
     }
   }
 
@@ -598,6 +602,8 @@
       footer={meta.footer}
       bind:selected={ribbonTab}
       {actions}
+      {phone}
+      {exporting}
     />
   {/if}
 

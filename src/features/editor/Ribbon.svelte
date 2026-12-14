@@ -52,9 +52,13 @@
     footer: string;
     selected: RibbonTab;
     actions: RibbonActions;
+    /** On a phone «Guardar como…» saves a copy in the documents folder. */
+    phone?: boolean;
+    /** One export at a time: the export buttons wait while one runs. */
+    exporting?: boolean;
   }
 
-  let { editor, version, page, style, footer, selected = $bindable(), actions }: Props = $props();
+  let { editor, version, page, style, footer, selected = $bindable(), actions, phone = false, exporting = false }: Props = $props();
 
   const t = es.editor.tools;
   const k = es.editor.keys;
@@ -268,14 +272,14 @@
   <div role="tabpanel" id="panel-rb-exportar" aria-labelledby="tab-rb-exportar" hidden={selected !== "rb-exportar"}>
     <div class="toolbar" role="toolbar" aria-label={es.editor.tabs.exportar} use:roving>
       <div class="group">
-        <ToolButton label={t.saveAs} glyph="⤓" onclick={actions.saveAs} />
+        <ToolButton label={phone ? t.saveCopy : t.saveAs} glyph="⤓" onclick={actions.saveAs} />
         <ToolButton label={t.backups} glyph="⟲" onclick={actions.backups} />
       </div>
       <div class="group">
-        <ToolButton label={t.docx} glyph="W" onclick={actions.exportDocx} />
-        <ToolButton label={t.dotx} glyph="W" onclick={actions.exportDotx} />
-        <ToolButton label={t.pdf} glyph="P" onclick={actions.exportPdf} />
-        <ToolButton label={t.html} glyph="◇" onclick={actions.exportHtml} />
+        <ToolButton label={t.docx} glyph="W" disabled={exporting} onclick={actions.exportDocx} />
+        <ToolButton label={t.dotx} glyph="W" disabled={exporting} onclick={actions.exportDotx} />
+        <ToolButton label={t.pdf} glyph="P" disabled={exporting} onclick={actions.exportPdf} />
+        <ToolButton label={t.html} glyph="◇" disabled={exporting} onclick={actions.exportHtml} />
       </div>
     </div>
   </div>
