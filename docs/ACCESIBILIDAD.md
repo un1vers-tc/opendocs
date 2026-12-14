@@ -27,6 +27,23 @@ construye; hoy solo existe la estructura base (secciones, tema y ajustes).
 - **Documentos exportados:** los PDF llevan título, idioma y orden de lectura; los .docx usan
   títulos reales y cabeceras de tabla.
 
+## Hoja de cálculo con teclado
+
+La hoja es una cuadrícula con una sola parada de Tab: Tab entra en la celda activa y el
+siguiente Tab sale de la hoja.
+
+- **Flechas:** cambian de celda. Ctrl + flecha va al borde; Inicio y Fin, al principio y al final
+  de la fila (con Ctrl, de la hoja); Re Pág y Av Pág, 10 filas.
+- **Mayúsculas + flechas:** seleccionan varias celdas; el formato de los números y Supr se
+  aplican a todas.
+- **Intro o F2:** escribir en la celda (las flechas mueven el cursor dentro del texto). También
+  se puede empezar a escribir directamente; entonces una flecha guarda y pasa a la celda de al lado.
+- **Intro** guarda y baja; **Tab** guarda y va a la derecha; **Esc** cancela.
+- **«Celda»:** escribe B3 o B2:B6 y pulsa Intro para ir allí. **«Contenido»** muestra la fórmula
+  de la celda activa y también sirve para escribir (es lo más cómodo en el móvil).
+- El lector de pantalla lee la celda, su valor y su fórmula; si hay un error, lo explica con
+  palabras (por ejemplo, «Se está dividiendo entre cero…»).
+
 ## Estado de las comprobaciones
 
 | Comprobación | Estado |

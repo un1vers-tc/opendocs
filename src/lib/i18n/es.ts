@@ -707,11 +707,9 @@ export const es = {
     cellLabel: "{cell}: {value}",
     empty: "vacía",
     formula: "fórmula {f}",
-    announceEdit: "Escribiendo en {cell}. Intro guarda y Esc cancela.",
     announceCancel: "Sin cambios en {cell}.",
     announceCleared: "{range} vaciado.",
     announceSelected: "Seleccionado {range}: {n} celdas.",
-    announceMoved: "Ahora estás en {cell}.",
     formatsLabel: "Formato de los números",
     formatsHint: "Se aplica a la celda o a las celdas seleccionadas.",
     formats: {
