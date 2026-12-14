@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import sample from "../../../../tests/fixtures/editor-sample.json";
 import { ApiError } from "../../../lib/api/errors";
 import { unframePicked } from "../../../lib/api/editorFiles";
-import { parseOdoc, type OdocDocument } from "../odoc";
+import { CLASS_STYLE, parseOdoc, type OdocDocument } from "../odoc";
 import { buildDocx, buildDotx } from "./docx";
 import { splitFields } from "./fields";
 import { buildHtml } from "./html";
@@ -80,6 +80,35 @@ describe("editor .docx export and import", () => {
     expect(body).toMatch(/w:w="16838"/);
     const dotx = await buildDotx(doc());
     expect(part(dotx, "[Content_Types].xml")).toContain("wordprocessingml.template.main+xml");
+  });
+});
+
+describe("document style in the exports", () => {
+  const paper = (): OdocDocument => ({ ...doc(), style: { ...CLASS_STYLE, font: "serif", size_pt: 13 } });
+
+  it("sets the .docx defaults: font, size, 1.5 spacing, justified text, left bold headings", async () => {
+    const styles = part(await buildDocx(paper()), "word/styles.xml");
+    const defaults = /<w:docDefaults>.*<\/w:docDefaults>/s.exec(styles)?.[0] ?? "";
+    expect(defaults).toContain('w:ascii="Times New Roman"');
+    expect(defaults).toContain('<w:sz w:val="26"/>');
+    expect(defaults).toMatch(/w:line="360"/);
+    expect(defaults).toContain('<w:jc w:val="both"/>');
+    const heading1 = /<w:style [^>]*w:styleId="Heading1".*?<\/w:style>/s.exec(styles)?.[0] ?? "";
+    expect(heading1).toContain('<w:jc w:val="left"/>');
+    expect(heading1).toContain("<w:b/>");
+    // The default style stays left-aligned with 1.15 spacing.
+    const plain = part(await buildDocx(doc()), "word/styles.xml");
+    expect(/<w:docDefaults>.*<\/w:docDefaults>/s.exec(plain)?.[0]).toContain('<w:jc w:val="left"/>');
+    expect(plain).toMatch(/w:line="276"/);
+  });
+
+  it("sets the HTML body font, size and spacing and justifies paragraphs only", () => {
+    const html = buildHtml(paper());
+    expect(html).toContain('body { font-family: "Times New Roman", "Liberation Serif"');
+    expect(html).toContain("font-size: 13pt; line-height: 1.5; }");
+    expect(html).toContain("main p { text-align: justify; }");
+    expect(html).toContain("h1, h2, h3 { font-weight: bold; text-align: left; }");
+    expect(buildHtml(doc())).not.toContain("text-align: justify; }");
   });
 });
 

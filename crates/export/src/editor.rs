@@ -41,9 +41,72 @@ const A4_MM: (f64, f64) = (210.0, 297.0);
 struct Odoc {
     title: String,
     page: PageIn,
+    style: StyleIn,
     header: String,
     footer: String,
     content: Node,
+}
+
+/// The document style (`DocStyle` in src/features/editor/odoc.ts).
+#[derive(Deserialize)]
+#[serde(default)]
+struct StyleIn {
+    font: String,
+    size_pt: f64,
+    line_height: String,
+    align: String,
+}
+
+impl Default for StyleIn {
+    fn default() -> Self {
+        Self {
+            font: "sans".into(),
+            size_pt: 12.0,
+            line_height: "1.15".into(),
+            align: "left".into(),
+        }
+    }
+}
+
+/// The style as the template uses it: a bundled font (never Arial), the
+/// size in points, the line spacing multiple and the paragraph alignment.
+#[derive(Serialize, Clone, Copy)]
+struct Style {
+    font: &'static str,
+    size: f64,
+    #[serde(skip)]
+    spacing: f64,
+    #[serde(skip)]
+    align: &'static str,
+}
+
+impl Style {
+    fn from_input(input: &StyleIn) -> Self {
+        Self {
+            font: match input.font.as_str() {
+                "serif" => "Liberation Serif",
+                "mono" => "Liberation Mono",
+                _ => "Liberation Sans",
+            },
+            size: if input.size_pt.is_finite() {
+                input.size_pt.clamp(6.0, 96.0)
+            } else {
+                12.0
+            },
+            spacing: input
+                .line_height
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|n| n.is_finite())
+                .map_or(1.15, |n| n.clamp(0.8, 3.0)),
+            align: if input.align == "justify" {
+                "justify"
+            } else {
+                "left"
+            },
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -110,6 +173,7 @@ struct View {
     width: f64,
     height: f64,
     margins: [f64; 4],
+    style: Style,
     header: Vec<Vec<Segment>>,
     footer: Vec<Vec<Segment>>,
     blocks: Vec<Block>,
@@ -198,6 +262,7 @@ enum Inline {
 struct Builder {
     images: Vec<Bytes>,
     content_width_pt: f64,
+    style: Style,
 }
 
 fn attr_str<'a>(attrs: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
@@ -213,18 +278,22 @@ fn attr_num(attrs: &Map<String, Value>, key: &str) -> Option<f64> {
     .filter(|n: &f64| n.is_finite())
 }
 
-fn align(attrs: &Map<String, Value>) -> &'static str {
+/// The block's own alignment, or `default` (the document style for
+/// paragraphs, left for headings) when it has none.
+fn align(attrs: &Map<String, Value>, default: &'static str) -> &'static str {
     match attr_str(attrs, "textAlign") {
+        Some("left") => "left",
         Some("center") => "center",
         Some("right") => "right",
         Some("justify") => "justify",
-        _ => "left",
+        _ => default,
     }
 }
 
-/// Line spacing as a multiple of single spacing (the editor's 1, 1.15, 1.5, 2).
-fn spacing(attrs: &Map<String, Value>) -> f64 {
-    attr_num(attrs, "lineHeight").map_or(1.15, |n| n.clamp(0.8, 3.0))
+/// Line spacing as a multiple of single spacing (the editor's 1, 1.15, 1.5,
+/// 2); `default` is the document style's.
+fn spacing(attrs: &Map<String, Value>, default: f64) -> f64 {
+    attr_num(attrs, "lineHeight").map_or(default, |n| n.clamp(0.8, 3.0))
 }
 
 fn indent(attrs: &Map<String, Value>) -> u8 {
@@ -412,15 +481,15 @@ impl Builder {
         }
         match node.kind.as_str() {
             "paragraph" => vec![Block::P {
-                align: align(a),
-                spacing: spacing(a),
+                align: align(a, self.style.align),
+                spacing: spacing(a, self.style.spacing),
                 indent: indent(a),
                 inlines: self.inlines(&node.content),
             }],
             "heading" => vec![Block::H {
                 level: attr_num(a, "level").map_or(1, |n| n.clamp(1.0, 6.0) as u8),
-                align: align(a),
-                spacing: spacing(a),
+                align: align(a, "left"),
+                spacing: spacing(a, self.style.spacing),
                 indent: indent(a),
                 inlines: self.inlines(&node.content),
             }],
@@ -521,8 +590,8 @@ impl Builder {
         collect_paragraphs(node, &mut out);
         out.into_iter()
             .map(|nodes| Block::P {
-                align: "left",
-                spacing: 1.15,
+                align: self.style.align,
+                spacing: self.style.spacing,
                 indent: 0,
                 inlines: self.inlines(&nodes),
             })
@@ -585,9 +654,11 @@ fn view(json: &str) -> Result<(View, Vec<Bytes>), PdfError> {
         margin(m.left),
     ];
     let content_width_pt = ((width - margins[1] - margins[3]) * MM_TO_PT).max(20.0);
+    let style = Style::from_input(&doc.style);
     let mut builder = Builder {
         images: Vec::new(),
         content_width_pt,
+        style,
     };
     let blocks = builder.blocks(&doc.content.content, 0);
     let title = clean(doc.title.trim());
@@ -600,6 +671,7 @@ fn view(json: &str) -> Result<(View, Vec<Bytes>), PdfError> {
         width,
         height,
         margins,
+        style,
         header: band(&doc.header),
         footer: band(&doc.footer),
         blocks,
@@ -745,6 +817,33 @@ mod tests {
                 s: "{otra} {pagina".into()
             }]
         );
+    }
+
+    #[test]
+    fn document_style_sets_font_size_spacing_and_paragraph_alignment() {
+        let json = r#"{"title":"T","style":{"font":"serif","size_pt":14,"line_height":"1.5","align":"justify"},
+            "content":{"type":"doc","content":[
+              {"type":"heading","attrs":{"level":1,"textAlign":null},"content":[{"type":"text","text":"Tema"}]},
+              {"type":"paragraph","attrs":{"textAlign":null,"lineHeight":null},"content":[{"type":"text","text":"a"}]},
+              {"type":"paragraph","attrs":{"textAlign":"left","lineHeight":"2"},"content":[{"type":"text","text":"b"}]}]}}"#;
+        let (styled, _) = view(json).unwrap();
+        let out = serde_json::to_value(&styled).unwrap();
+        assert_eq!(out["style"]["font"], "Liberation Serif");
+        assert_eq!(out["style"]["size"], 14.0);
+        let blocks = &out["blocks"];
+        assert_eq!(blocks[0]["align"], "left", "headings stay left");
+        assert_eq!(blocks[0]["spacing"], 1.5);
+        assert_eq!(blocks[1]["align"], "justify");
+        assert_eq!(blocks[1]["spacing"], 1.5);
+        assert_eq!(blocks[2]["align"], "left");
+        assert_eq!(blocks[2]["spacing"], 2.0);
+        // Without a style: the editor's default (sans, 12 pt, 1.15, left).
+        let (plain, _) =
+            view(r#"{"content":{"type":"doc","content":[{"type":"paragraph"}]}}"#).unwrap();
+        let plain = serde_json::to_value(&plain).unwrap();
+        assert_eq!(plain["style"]["font"], "Liberation Sans");
+        assert_eq!(plain["blocks"][0]["align"], "left");
+        assert_eq!(plain["blocks"][0]["spacing"], 1.15);
     }
 
     #[test]

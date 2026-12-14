@@ -35,7 +35,8 @@ import {
 } from "docx";
 import { toDotx } from "../../../lib/export/template";
 import type { OdocDocument } from "../odoc";
-import { fontOf } from "../setup";
+import { DEFAULT_STYLE, type DocStyle } from "../odoc";
+import { fontById, fontOf } from "../setup";
 import { bandLines, splitFields } from "./fields";
 import { decodeDataImage, displaySize } from "./images";
 
@@ -348,6 +349,20 @@ function numberingConfig(starts: Set<number>) {
   ];
 }
 
+/** The document style with safe values (older files may lack it). */
+export function documentStyle(style: Partial<DocStyle> | undefined): DocStyle & { lineHeight: number } {
+  const s = { ...DEFAULT_STYLE, ...(style ?? {}) };
+  const size = Number.isFinite(s.size_pt) ? Math.min(96, Math.max(6, s.size_pt)) : DEFAULT_STYLE.size_pt;
+  const lineHeight = Number.parseFloat(s.line_height);
+  return {
+    font: s.font === "serif" || s.font === "mono" ? s.font : "sans",
+    size_pt: size,
+    line_height: s.line_height,
+    lineHeight: Number.isFinite(lineHeight) ? Math.min(3, Math.max(0.8, lineHeight)) : 1.15,
+    align: s.align === "justify" ? "justify" : "left",
+  };
+}
+
 const mm = (value: number) => Math.round(Math.min(100, Math.max(0, value)) * TWIPS_PER_MM);
 
 /** The .docx of an editor document. */
@@ -360,10 +375,16 @@ export async function buildDocx(doc: OdocDocument): Promise<Uint8Array> {
   const body = blocks(doc.content.content ?? [], ctx, 0, null);
   if (body.length === 0) body.push(new Paragraph({}));
   const title = cleanText(doc.title.trim()) || "Documento";
-  const font = "Arial";
-  const heading = (size: number) => ({
-    run: { font, size, bold: true, color: "000000" },
-    paragraph: { spacing: { before: 240, after: 120 }, keepNext: true },
+  const style = documentStyle(doc.style);
+  // Named, never embedded: Arial / Times New Roman / Courier New when installed,
+  // their metric-compatible Liberation fonts otherwise (LibreOffice maps them).
+  const font = fontById(style.font).label;
+  const size = Math.round(style.size_pt * 2); // half-points
+  const line = Math.round(240 * style.lineHeight);
+  // Headings: bold, left unless their own alignment says otherwise, sized from the text.
+  const heading = (ratio: number, outlineLevel: number) => ({
+    run: { font, size: Math.round(size * ratio), bold: true, color: "000000" },
+    paragraph: { alignment: AlignmentType.LEFT, spacing: { before: 240, after: 120 }, keepNext: true, outlineLevel },
   });
 
   const file = new DocxDocument({
@@ -375,12 +396,15 @@ export async function buildDocx(doc: OdocDocument): Promise<Uint8Array> {
     styles: {
       default: {
         document: {
-          run: { font, size: 24, language: { value: LANGUAGE } },
-          paragraph: { spacing: { after: 120 } },
+          run: { font, size, language: { value: LANGUAGE } },
+          paragraph: {
+            alignment: style.align === "justify" ? AlignmentType.JUSTIFIED : AlignmentType.LEFT,
+            spacing: { after: 120, line, lineRule: LineRuleType.AUTO },
+          },
         },
-        heading1: { ...heading(36), paragraph: { ...heading(36).paragraph, outlineLevel: 0 } },
-        heading2: { ...heading(30), paragraph: { ...heading(30).paragraph, outlineLevel: 1 } },
-        heading3: { ...heading(26), paragraph: { ...heading(26).paragraph, outlineLevel: 2 } },
+        heading1: heading(1.5, 0),
+        heading2: heading(1.25, 1),
+        heading3: heading(1.1, 2),
       },
       paragraphStyles: [
         {
@@ -397,8 +421,8 @@ export async function buildDocx(doc: OdocDocument): Promise<Uint8Array> {
           name: "Código",
           basedOn: "Normal",
           quickFormat: true,
-          run: { font: MONO, size: 20 },
-          paragraph: { spacing: { after: 0 } },
+          run: { font: MONO, size: Math.round(size * 0.85) },
+          paragraph: { alignment: AlignmentType.LEFT, spacing: { after: 0, line: 240, lineRule: LineRuleType.AUTO } },
         },
       ],
     },

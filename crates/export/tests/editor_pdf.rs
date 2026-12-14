@@ -47,6 +47,21 @@ fn editor_pdf_is_tagged_spanish_titled_with_image_alt() {
 }
 
 #[test]
+fn class_style_in_serif_embeds_liberation_serif_only() {
+    let mut doc: Value = serde_json::from_str(SAMPLE).unwrap();
+    doc["style"] =
+        json!({ "font": "serif", "size_pt": 12, "line_height": "1.5", "align": "justify" });
+    let pdf = editor_pdf(&doc.to_string()).unwrap();
+    keep("documento-serif.pdf", &pdf);
+    assert!(
+        contains(&pdf, "LiberationSerif"),
+        "body text in Liberation Serif"
+    );
+    assert!(!contains(&pdf, "Arial"), "Arial is never embedded");
+    assert!(contains(&pdf, "/StructTreeRoot"), "still tagged");
+}
+
+#[test]
 fn footer_numbers_every_page_as_x_of_y() {
     let texts = editor_page_texts(&long_sample()).unwrap();
     let pages = texts.len();
