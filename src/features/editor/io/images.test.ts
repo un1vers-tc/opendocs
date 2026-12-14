@@ -116,4 +116,13 @@ describe("photo metadata", () => {
     expect(contains(zip.file(media[0]!)!.asUint8Array(), SECRET)).toBe(false);
     expect(buildHtml(doc)).toContain(cleanSrc);
   });
+
+  it("marks an image without alternative text as decorative in Word", async () => {
+    const doc = newDocument("Fotos");
+    const src = `data:image/jpeg;base64,${base64(photo())}`;
+    doc.content = { type: "doc", content: [{ type: "image", attrs: { src, alt: "" } }] };
+    const body = new PizZip(await buildDocx(doc)).file("word/document.xml")!.asText();
+    expect(body).toContain("adec:decorative");
+    expect(body).not.toContain('name="Imagen"');
+  });
 });

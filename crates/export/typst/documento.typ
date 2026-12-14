@@ -99,7 +99,7 @@
     line(length: 100%, stroke: 0.6pt + luma(120))
   } else if b.t == "img" {
     let alt = if b.alt != "" { b.alt } else { none }
-    if b.width != none {
+    let picture = if b.width != none {
       image(images.at(b.index), width: b.width * 1pt, alt: alt)
     } else {
       layout(size => {
@@ -107,6 +107,8 @@
         image(images.at(b.index), width: calc.min(natural, size.width), alt: alt)
       })
     }
+    // No alternative text: a decorative image, which screen readers skip.
+    if alt == none { pdf.artifact(picture) } else { picture }
   } else if b.t == "missing" {
     if b.alt != "" { par[\[#b.alt\]] }
   } else if b.t == "table" {

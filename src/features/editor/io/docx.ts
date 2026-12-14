@@ -192,7 +192,8 @@ function image(node: JSONContent, ctx: Context): Paragraph {
         type: picture.type,
         data: picture.bytes,
         transformation: size,
-        altText: { name: alt || "Imagen", description: alt, title: alt },
+        // No alternative text: marked decorative, as Word's «Marcar como decorativa».
+        ...(alt ? { altText: { name: alt, description: alt, title: alt } } : { decorative: true }),
       }),
     ],
   });

@@ -116,3 +116,27 @@ fn landscape_deep_nesting_bad_images_and_spans_still_compile() {
     assert!(editor_pdf("{\"content\":{\"type\":\"paragraph\"}}").is_err());
     assert!(editor_pdf("no es json").is_err());
 }
+
+#[test]
+fn an_image_without_alt_text_is_a_decorative_artifact() {
+    const PIXEL: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    let with_alt = |alt: &str| {
+        json!({
+            "title": "Imagen",
+            "content": { "type": "doc", "content": [
+                { "type": "paragraph", "content": [{ "type": "text", "text": "Antes" }] },
+                { "type": "image", "attrs": { "src": PIXEL, "alt": alt, "width": 40 } },
+            ]}
+        })
+        .to_string()
+    };
+    let described = editor_pdf(&with_alt("Logotipo del instituto")).unwrap();
+    assert!(contains(&described, "/Figure") && contains(&described, "/Alt"));
+    let decorative = editor_pdf(&with_alt("")).unwrap();
+    keep("imagen-decorativa.pdf", &decorative);
+    assert!(contains(&decorative, "Subtype/Image"), "the image is drawn");
+    assert!(
+        !contains(&decorative, "/Figure"),
+        "but it is no figure for screen readers"
+    );
+}
