@@ -99,7 +99,6 @@ pub fn run() {
             files::open_output_folder,
             files::store_logo,
             files::read_blob,
-            editor_files::editor_pick_import,
             editor_files::editor_save_export,
             editor_files::editor_export_pdf,
             templates::list_templates,

@@ -106,7 +106,6 @@
     if (!file) return;
     try {
       const imported = await importFile(file);
-      if (!imported) return;
       const doc = newDocument(imported.title);
       doc.header = imported.header;
       doc.footer = imported.footer;

@@ -3,26 +3,25 @@
  * (./import, ./docx, ./html; the PDF in crates/export/src/editor.rs); saving
  * always goes through Rust and the system dialog (src-tauri/src/editor_files.rs).
  */
-import { exportEditorPdf, pickImportFile, saveEditorExport } from "../../../lib/api/editorFiles";
+import { exportEditorPdf, saveEditorExport } from "../../../lib/api/editorFiles";
+import { ApiError } from "../../../lib/api/errors";
 import { serialize, type OdocDocument } from "../odoc";
 import { buildDocx, buildDotx } from "./docx";
 import { buildHtml } from "./html";
 import { cleanContentImages } from "./images";
-import { importBytes, type ImportedDocument } from "./import";
+import { importBytes, MAX_IMPORT_BYTES, type ImportedDocument } from "./import";
 
 export type { ImportedDocument, ImportKind } from "./import";
 export { PAGE_FIELD, PAGES_FIELD, PAGE_X_OF_Y } from "./fields";
 
 /**
- * Opens a .docx, .txt or .md. With `file` (an `<input type="file">` or a
- * dropped file, which also works on phones) that file is read; without it
- * the system file picker opens. Null if the user closes the picker.
+ * Opens a .docx, .txt or .md chosen in an `<input type="file">` (or dropped),
+ * which works the same on computers and phones.
  * Throws `ApiError` (import_unsupported, import_too_big, import_damaged…).
  */
-export async function importFile(file?: File): Promise<ImportedDocument | null> {
-  if (file) return importBytes(file.name, new Uint8Array(await file.arrayBuffer()));
-  const picked = await pickImportFile();
-  return picked ? importBytes(picked.name, picked.bytes) : null;
+export async function importFile(file: File): Promise<ImportedDocument> {
+  if (file.size > MAX_IMPORT_BYTES) throw new ApiError({ code: "import_too_big" });
+  return importBytes(file.name, new Uint8Array(await file.arrayBuffer()));
 }
 
 /** Saves the document as .docx; the saved path, or null if cancelled. */

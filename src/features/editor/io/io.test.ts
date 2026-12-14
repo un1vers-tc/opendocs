@@ -3,7 +3,6 @@ import PizZip from "pizzip";
 import { describe, expect, it } from "vitest";
 import sample from "../../../../tests/fixtures/editor-sample.json";
 import { ApiError } from "../../../lib/api/errors";
-import { unframePicked } from "../../../lib/api/editorFiles";
 import { CLASS_STYLE, parseOdoc, type OdocDocument } from "../odoc";
 import { buildDocx, buildDotx } from "./docx";
 import { splitFields } from "./fields";
@@ -222,12 +221,5 @@ describe("editor io helpers", () => {
       { field: "pages" },
     ]);
     expect(splitFields("{otra}")).toEqual([{ text: "{otra}" }]);
-  });
-
-  it("unframes the picked file", () => {
-    const name = new TextEncoder().encode("ñ.md");
-    const framed = new Uint8Array([name.length, 0, 0, 0, ...name, 35, 32, 72]);
-    expect(unframePicked(framed)).toEqual({ name: "ñ.md", bytes: new Uint8Array([35, 32, 72]) });
-    expect(unframePicked(new Uint8Array())).toBeNull();
   });
 });
