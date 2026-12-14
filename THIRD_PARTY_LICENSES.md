@@ -14,7 +14,7 @@ Spell-check dictionary: es_ES from the RLA-ES project (GPL-3.0-or-later OR
 LGPL-3.0-or-later OR MPL-1.1-or-later, used under GPL-3.0-or-later); see
 crates/export/dict/NOTICE.txt.
 
-## npm packages (195)
+## npm packages (199)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -95,6 +95,7 @@ crates/export/dict/NOTICE.txt.
 | bcp-47 | 2.1.2 | MIT |
 | bcp-47-match | 2.0.3 | MIT |
 | chai | 6.3.0 | MIT |
+| chevrotain | 6.5.0 | Apache-2.0 |
 | chokidar | 4.0.3 | MIT |
 | clsx | 2.1.1 | MIT |
 | core-util-is | 1.0.3 | MIT |
@@ -118,6 +119,7 @@ crates/export/dict/NOTICE.txt.
 | fdir | 6.5.0 | MIT |
 | fflate | 0.8.4 | MIT |
 | html-encoding-sniffer | 7.0.0 | MIT |
+| hyperformula | 3.5.0 | GPL-3.0-only |
 | immediate | 3.0.6 | MIT |
 | inherits | 2.0.4 | ISC |
 | is-alphabetical | 2.0.1 | MIT |
@@ -176,6 +178,7 @@ crates/export/dict/NOTICE.txt.
 | react-is | 17.0.2 | MIT |
 | readable-stream | 2.3.8 | MIT |
 | readdirp | 4.1.2 | MIT |
+| regexp-to-ast | 0.4.0 | MIT |
 | rolldown | 1.4.0 | MIT |
 | rope-sequence | 1.3.4 | MIT |
 | sade | 1.8.1 | MIT |
@@ -187,6 +190,7 @@ crates/export/dict/NOTICE.txt.
 | string_decoder | 1.1.1 | MIT |
 | svelte | 5.60.2 | MIT |
 | svelte-check | 4.7.9 | MIT |
+| tiny-emitter | 2.1.0 | MIT |
 | tinybench | 6.2.5 | MIT |
 | tinyexec | 1.5.1 | MIT |
 | tinyglobby | 0.2.17 | MIT |

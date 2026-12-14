@@ -77,9 +77,10 @@ export async function createEngine(
   cells: ReadonlyMap<string, string>,
   key: (row: number, col: number) => string,
 ): Promise<SheetEngine> {
-  const [{ HyperFormula }, { esES }] = await Promise.all([
+  // Only the Spanish pack, not every language of the library.
+  const [{ HyperFormula }, { default: esES }] = await Promise.all([
     import("hyperformula"),
-    import("hyperformula/i18n/languages"),
+    import("hyperformula/i18n/languages/esES"),
   ]);
   if (!HyperFormula.getRegisteredLanguagesCodes().includes("esES")) {
     HyperFormula.registerLanguage("esES", esES);
