@@ -1,12 +1,22 @@
 <!--
   «Word y Excel» tab (task 4.1): new document, «Trabajo de clase», open a
-  document or a Word / text / Markdown file, and the recent documents. Opening
-  one shows the editor; «Volver a documentos» comes back here.
+  document or a Word / text / Markdown file, and the recent documents. Phones
+  have no file dialog for documents, so they list every document of the output
+  folder («Todos mis documentos») instead of «Abrir documento…». Opening one
+  shows the editor; «Volver a documentos» comes back here.
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { errorMessage } from "../../lib/api/errors";
-  import { forgetDoc, openDocDialog, openRecentDoc, recentDocs, type RecentDoc } from "../../lib/api/odoc";
+  import {
+    docFolder,
+    forgetDoc,
+    openDocDialog,
+    openRecentDoc,
+    recentDocs,
+    type DocFolder,
+    type RecentDoc,
+  } from "../../lib/api/odoc";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
@@ -21,6 +31,8 @@
 
   let open = $state<{ doc: OdocDocument; path: string | null } | null>(null);
   let recent = $state<RecentDoc[] | null>(null);
+  /** Computers: the file dialog. Phones: the documents of the output folder. */
+  let folder = $state<DocFolder>({ picker: true, docs: [] });
   let classOpen = $state(false);
   let importInput: HTMLInputElement | undefined = $state();
 
@@ -30,6 +42,11 @@
     } catch {
       // Browser preview or locked app: no list.
       recent = [];
+    }
+    try {
+      folder = await docFolder();
+    } catch {
+      folder = { picker: true, docs: [] };
     }
   }
 
@@ -106,7 +123,7 @@
       await forgetDoc(entry.path);
       const index = recent?.indexOf(entry) ?? -1;
       await loadRecent();
-      announce(t.forgotten.replace("{t}", entry.title || t.untitled), "ok");
+      announce((folder.picker ? t.forgotten : t.forgottenPhone).replace("{t}", entry.title || t.untitled), "ok");
       await tick();
       // Focus the next entry, or the list heading when it is empty.
       const buttons = document.querySelectorAll<HTMLElement>(".recent .open-doc");
@@ -142,7 +159,9 @@
       </div>
     </div>
     <div class="files">
-      <Button onclick={openPicked}>{t.open}</Button>
+      {#if folder.picker}
+        <Button onclick={openPicked}>{t.open}</Button>
+      {/if}
       <Button onclick={() => importInput?.click()}>{t.import}</Button>
       <input
         bind:this={importInput}
@@ -173,6 +192,22 @@
               aria-label={t.forgetLabel.replace("{t}", entry.title || t.untitled)}
               onclick={() => forget(entry)}>{t.forget}</button
             >
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if !folder.picker && folder.docs.length > 0}
+      <h3 id="editor-all">{t.allDocs}</h3>
+      <ul class="recent">
+        {#each folder.docs as entry (entry.path)}
+          <li>
+            <div class="doc">
+              <button type="button" class="link-button" onclick={() => openRecent(entry)}>
+                {entry.title || t.untitled}
+              </button>
+              <span class="muted when">{t.changedAt.replace("{d}", stamp.format(entry.opened_ms))}</span>
+            </div>
           </li>
         {/each}
       </ul>
@@ -230,7 +265,7 @@
     flex-direction: column;
     min-width: 0;
   }
-  .open-doc {
+  .recent .link-button {
     font-size: 1.125rem;
   }
   .when,

@@ -13,15 +13,26 @@ export interface OdocFile {
   content: string;
 }
 
+/** How «Abrir documento…» works on this device. */
+export interface DocFolder {
+  /** Computers: the system file dialog opens documents from anywhere. */
+  picker: boolean;
+  /** Phones: every document of the output folder, last changed first (`opened_ms` = last change). */
+  docs: RecentDoc[];
+}
+
 export const recentDocs = () => call<RecentDoc[]>("odoc_recent");
+/** «Todos mis documentos» on phones; on computers `picker` is true and the list empty. */
+export const docFolder = () => call<DocFolder>("odoc_folder");
 export const forgetDoc = (path: string) => call<void>("odoc_forget", { path });
 /** Creates the file in the output folder (so autosave works at once). */
 export const createDoc = (content: string) => call<RecentDoc>("odoc_create", { content });
 /** Null when the user closes the file picker. */
 export const openDocDialog = () => call<OdocFile | null>("odoc_open");
+/** Opens a document of the recent list or of «Todos mis documentos». */
 export const openRecentDoc = (path: string) => call<OdocFile>("odoc_open_recent", { path });
 export const saveDoc = (path: string, content: string) => call<void>("odoc_save", { path, content });
-/** Null when the user cancels the dialog. */
+/** Null when the user cancels the dialog. Phones save a copy in the output folder. */
 export const saveDocAs = (content: string) => call<RecentDoc | null>("odoc_save_as", { content });
 /** Keeps an automatic copy (at most one every 5 minutes, the last 10); true if written. */
 export const backupDoc = (content: string) => call<boolean>("odoc_backup", { content });

@@ -4,7 +4,9 @@
 //!
 //! The web view never names a path to write: it may only save to a path that
 //! is in the recent list, and paths enter that list only through the system
-//! file dialog or by being created in the output folder.
+//! file dialog, by being created in the output folder, or by being opened
+//! from the output folder. Phones have no file dialog for `.odoc` files, so
+//! they list every document of the output folder («Todos mis documentos»).
 
 use crate::commands::{open_db, AppState, CommandError};
 use crate::files::output_dir;
@@ -17,6 +19,8 @@ use tauri::{AppHandle, Manager, State};
 /// Local (per-device) setting with the recent documents.
 const RECENT_KEY: &str = "odoc_recent";
 const MAX_RECENT: usize = 10;
+/// Documents listed from the output folder on phones (newest first).
+const MAX_LISTED: usize = 300;
 /// Backups kept per document.
 const MAX_BACKUPS: usize = 10;
 /// Largest document accepted (images are embedded in it).
@@ -233,13 +237,70 @@ fn remember(state: &AppState, path: &Path, title: &str) -> Result<RecentDoc, Com
     Ok(entry)
 }
 
-/// A path the UI may open or save: it must be in the recent list.
-fn known_path(state: &AppState, path: &str) -> Result<PathBuf, CommandError> {
-    if load_recent(state)?.iter().any(|r| r.path == path) {
+/// `path` if it is one of the entries of `list`.
+fn in_list(list: &[RecentDoc], path: &str) -> Result<PathBuf, CommandError> {
+    if list.iter().any(|r| r.path == path) {
         Ok(PathBuf::from(path))
     } else {
         Err(failed("not_found"))
     }
+}
+
+/// A path the UI may save to: it must be in the recent list.
+fn known_path(state: &AppState, path: &str) -> Result<PathBuf, CommandError> {
+    in_list(&load_recent(state)?, path)
+}
+
+/// True if `path` is a `.odoc` file directly inside `dir` (links resolved).
+fn in_folder(dir: &Path, path: &Path) -> bool {
+    let (Ok(dir), Ok(file)) = (dir.canonicalize(), path.canonicalize()) else {
+        return false;
+    };
+    has_extension(&file) && file.is_file() && file.parent() == Some(dir.as_path())
+}
+
+/// Modification time of a file in ms since 1970 (0 if unknown).
+fn modified_ms(meta: &std::fs::Metadata) -> u64 {
+    meta.modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// The `.odoc` files directly in `dir`, last changed first, at most `max`.
+/// The file name stands for the title, so no document has to be read.
+fn folder_documents(dir: &Path, max: usize) -> Vec<RecentDoc> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut docs: Vec<RecentDoc> = entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let path = entry.path();
+            let meta = entry.metadata().ok()?;
+            if !meta.is_file() || !has_extension(&path) {
+                return None;
+            }
+            Some(RecentDoc {
+                title: path.file_stem()?.to_string_lossy().into_owned(),
+                path: path.to_string_lossy().into_owned(),
+                opened_ms: modified_ms(&meta),
+            })
+        })
+        .collect();
+    docs.sort_by(|a, b| b.opened_ms.cmp(&a.opened_ms).then(a.title.cmp(&b.title)));
+    docs.truncate(max);
+    docs
+}
+
+/// How «Abrir documento…» works on this device.
+#[derive(Debug, Serialize)]
+pub struct DocFolder {
+    /// Computers: the system file dialog opens documents from anywhere.
+    pub picker: bool,
+    /// Phones: every document of the output folder, last changed first
+    /// (`opened_ms` is the time of the last change).
+    pub docs: Vec<RecentDoc>,
 }
 
 /// Recent documents that still exist, newest first.
@@ -248,6 +309,23 @@ pub fn odoc_recent(state: State<'_, AppState>) -> Result<Vec<RecentDoc>, Command
     let mut list = load_recent(&state)?;
     list.retain(|r| Path::new(&r.path).is_file());
     Ok(list)
+}
+
+/// «Todos mis documentos»: on phones, the documents of the output folder.
+#[tauri::command]
+pub fn odoc_folder(app: AppHandle, state: State<'_, AppState>) -> Result<DocFolder, CommandError> {
+    drop(open_db(&state)?); // refuses while the app is locked
+    if cfg!(mobile) {
+        Ok(DocFolder {
+            picker: false,
+            docs: folder_documents(&output_dir(&app, &state)?, MAX_LISTED),
+        })
+    } else {
+        Ok(DocFolder {
+            picker: true,
+            docs: Vec::new(),
+        })
+    }
 }
 
 /// Removes a document from the recent list (the file is not touched).
@@ -308,13 +386,19 @@ pub fn odoc_open(
     }
 }
 
-/// Opens a document of the recent list.
+/// Opens a document of the recent list or of the output folder (the list of
+/// «Todos mis documentos»); it then joins the recent list.
 #[tauri::command]
 pub fn odoc_open_recent(
+    app: AppHandle,
     state: State<'_, AppState>,
     path: String,
 ) -> Result<OdocFile, CommandError> {
-    let path = known_path(&state, &path)?;
+    let path = match known_path(&state, &path) {
+        Ok(known) => known,
+        Err(_) if in_folder(&output_dir(&app, &state)?, Path::new(&path)) => PathBuf::from(&path),
+        Err(e) => return Err(e),
+    };
     let content = read_file(&path)?;
     let header = check(&content)?;
     remember(&state, &path, &header.title)?;
@@ -345,7 +429,9 @@ pub fn odoc_save(
     Ok(())
 }
 
-/// Asks for a new file name and saves a copy there; `None` if the user cancels.
+/// Computers: asks for a new file name and saves a copy there; `None` if the
+/// user cancels. Phones (no file dialog): saves a copy named after the title
+/// in the output folder, next to the other documents.
 #[tauri::command(async)]
 pub fn odoc_save_as(
     app: AppHandle,
@@ -379,8 +465,10 @@ pub fn odoc_save_as(
     }
     #[cfg(mobile)]
     {
-        let _ = (app, state, content);
-        Err(failed("not_supported"))
+        let header = check(&content)?;
+        let dir = output_dir(&app, &state)?;
+        let path = create_unique(&dir, &header.title, &content)?;
+        Ok(Some(remember(&state, &path, &header.title)?))
     }
 }
 
@@ -607,6 +695,56 @@ mod tests {
             Some(10_000_005)
         );
         assert_eq!(backup_time(&dir.join("notas.odoc")), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn only_listed_paths_are_saved_to() {
+        let list = vec![RecentDoc {
+            path: "/d/Apuntes.odoc".into(),
+            title: "Apuntes".into(),
+            opened_ms: 1,
+        }];
+        assert_eq!(
+            in_list(&list, "/d/Apuntes.odoc").unwrap(),
+            PathBuf::from("/d/Apuntes.odoc")
+        );
+        // Any other path, even a near one, is refused.
+        for other in ["/d/Otro.odoc", "/d/../d/Apuntes.odoc", "/etc/passwd", ""] {
+            assert_eq!(in_list(&list, other).err(), Some(failed("not_found")));
+        }
+    }
+
+    #[test]
+    fn lists_the_documents_of_the_folder() {
+        let dir = temp("folder");
+        let old = dir.join("Tema 1.odoc");
+        std::fs::write(&old, sample("Tema 1")).unwrap();
+        let file = std::fs::File::options().write(true).open(&old).unwrap();
+        file.set_modified(SystemTime::now() - std::time::Duration::from_secs(3600))
+            .unwrap();
+        std::fs::write(dir.join("Tema 2.odoc"), sample("Tema 2")).unwrap();
+        std::fs::write(dir.join("notas.txt"), "x").unwrap();
+        std::fs::create_dir(dir.join("carpeta.odoc")).unwrap();
+        let docs = folder_documents(&dir, 10);
+        let titles: Vec<&str> = docs.iter().map(|d| d.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            ["Tema 2", "Tema 1"],
+            "newest first, .odoc files only"
+        );
+        assert_eq!(folder_documents(&dir, 1).len(), 1);
+        // Files listed there may be opened; nothing outside the folder.
+        assert!(in_folder(&dir, &old));
+        assert!(!in_folder(&dir, &dir.join("notas.txt")));
+        assert!(!in_folder(&dir, &dir.join("carpeta.odoc")));
+        assert!(!in_folder(&dir, &dir.join("no-existe.odoc")));
+        let inner = dir.join("dentro");
+        std::fs::create_dir(&inner).unwrap();
+        std::fs::write(inner.join("x.odoc"), sample("x")).unwrap();
+        assert!(!in_folder(&dir, &inner.join("x.odoc")));
+        assert!(in_folder(&dir, &inner.join("..").join("Tema 1.odoc")));
+        assert!(!in_folder(&inner, &inner.join("..").join("Tema 1.odoc")));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

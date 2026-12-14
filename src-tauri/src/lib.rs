@@ -109,6 +109,7 @@ pub fn run() {
             templates::export_dotx,
             odoc::odoc_recent,
             odoc::odoc_forget,
+            odoc::odoc_folder,
             odoc::odoc_create,
             odoc::odoc_open,
             odoc::odoc_open_recent,
