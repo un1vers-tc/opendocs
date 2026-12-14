@@ -22,7 +22,7 @@ use typst_layout::PagedDocument;
 use typst_pdf::PdfOptions;
 
 const TEMPLATE: &str = include_str!("../typst/factura.typ");
-const FONT_FILES: [&[u8]; 8] = [
+const FONT_FILES: [&[u8]; 10] = [
     include_bytes!("../fonts/LiberationSans-Regular.ttf"),
     include_bytes!("../fonts/LiberationSans-Bold.ttf"),
     include_bytes!("../fonts/LiberationSans-Italic.ttf"),
@@ -31,9 +31,12 @@ const FONT_FILES: [&[u8]; 8] = [
     include_bytes!("../fonts/LiberationSerif-Bold.ttf"),
     include_bytes!("../fonts/LiberationSerif-Italic.ttf"),
     include_bytes!("../fonts/LiberationSerif-BoldItalic.ttf"),
+    include_bytes!("../fonts/LiberationMono-Regular.ttf"),
+    include_bytes!("../fonts/LiberationMono-Bold.ttf"),
 ];
 
-static FONTS: LazyLock<(Vec<Font>, LazyHash<FontBook>)> = LazyLock::new(|| {
+/// The bundled fonts, shared with the editor's PDF (`crate::editor`).
+pub(crate) static FONTS: LazyLock<(Vec<Font>, LazyHash<FontBook>)> = LazyLock::new(|| {
     let fonts: Vec<Font> = FONT_FILES
         .iter()
         .flat_map(|data| Font::iter(Bytes::new(*data)))

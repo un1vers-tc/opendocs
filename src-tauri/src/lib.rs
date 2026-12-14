@@ -2,6 +2,7 @@
 
 mod backup;
 mod commands;
+mod editor_files;
 mod files;
 mod lock;
 mod odoc;
@@ -98,6 +99,9 @@ pub fn run() {
             files::open_output_folder,
             files::store_logo,
             files::read_blob,
+            editor_files::editor_pick_import,
+            editor_files::editor_save_export,
+            editor_files::editor_export_pdf,
             templates::list_templates,
             templates::import_template,
             templates::set_default_template,

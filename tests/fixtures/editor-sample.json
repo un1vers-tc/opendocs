@@ -1,0 +1,93 @@
+{
+  "format": "opendocx-odoc",
+  "version": 1,
+  "id": "muestra-editor-1",
+  "title": "Trabajo de redes: VLAN",
+  "created_at": "2026-12-01T10:00:00.000Z",
+  "updated_at": "2026-12-01T10:30:00.000Z",
+  "page": { "orientation": "portrait", "margins": { "top": 25, "right": 25, "bottom": 25, "left": 25 } },
+  "header": "Alumna Inventada — ASIR 1",
+  "footer": "Página {página} de {páginas}",
+  "content": {
+    "type": "doc",
+    "content": [
+      { "type": "heading", "attrs": { "level": 1, "textAlign": "center" }, "content": [{ "type": "text", "text": "Redes locales virtuales" }] },
+      {
+        "type": "paragraph",
+        "attrs": { "textAlign": "justify", "lineHeight": "1.5", "indent": 0 },
+        "content": [
+          { "type": "text", "text": "Una VLAN separa el tráfico " },
+          { "type": "text", "marks": [{ "type": "bold" }], "text": "sin cables nuevos" },
+          { "type": "text", "text": ". Texto con " },
+          { "type": "text", "marks": [{ "type": "italic" }], "text": "cursiva" },
+          { "type": "text", "text": ", " },
+          { "type": "text", "marks": [{ "type": "underline" }], "text": "subrayado" },
+          { "type": "text", "text": " y un " },
+          { "type": "text", "marks": [{ "type": "link", "attrs": { "href": "https://example.org/vlan" } }], "text": "enlace" },
+          { "type": "text", "text": ". Parece código Typst: #let x = 1 *no* $a$ <b> & \"c\"" }
+        ]
+      },
+      { "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "Ventajas" }] },
+      {
+        "type": "bulletList",
+        "content": [
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Seguridad" }] }] },
+          {
+            "type": "listItem",
+            "content": [
+              { "type": "paragraph", "content": [{ "type": "text", "text": "Menos difusión" }] },
+              {
+                "type": "orderedList",
+                "attrs": { "start": 1 },
+                "content": [
+                  { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Dominios más pequeños" }] }] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      { "type": "heading", "attrs": { "level": 3 }, "content": [{ "type": "text", "text": "Tabla de puertos" }] },
+      {
+        "type": "table",
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              { "type": "tableHeader", "attrs": { "colspan": 1, "rowspan": 1 }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Puerto" }] }] },
+              { "type": "tableHeader", "attrs": { "colspan": 1, "rowspan": 1 }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "VLAN" }] }] }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              { "type": "tableCell", "attrs": { "colspan": 1, "rowspan": 1 }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Fa0/1" }] }] },
+              { "type": "tableCell", "attrs": { "colspan": 1, "rowspan": 1 }, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "10" }] }] }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "image",
+        "attrs": {
+          "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGMI0FgARww4OQD8Vw0h1AuJ3gAAAABJRU5ErkJggg==",
+          "alt": "Esquema de la red con dos VLAN",
+          "title": null,
+          "width": 120
+        }
+      },
+      { "type": "blockquote", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Cita de ejemplo." }] }] },
+      { "type": "codeBlock", "attrs": { "language": null }, "content": [{ "type": "text", "text": "vlan 10\n name ALUMNOS" }] },
+      { "type": "paragraph" },
+      {
+        "type": "paragraph",
+        "attrs": { "indent": 1 },
+        "content": [
+          { "type": "text", "marks": [{ "type": "textStyle", "attrs": { "fontFamily": "\"Liberation Serif\", \"Times New Roman\", Times, serif", "fontSize": "14pt" } }], "text": "Final en otra letra" },
+          { "type": "hardBreak" },
+          { "type": "text", "text": "segunda línea" }
+        ]
+      }
+    ]
+  }
+}
