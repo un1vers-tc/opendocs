@@ -4,6 +4,12 @@
   and a status bar with «Guardado» and the word count. Autosave runs 1.5 s
   after the last change; Esc inside the text goes back to the ribbon.
 -->
+<script lang="ts" module>
+  /** Zoom of the page, in %; the last one chosen is kept while the app runs. */
+  export const ZOOMS = [100, 125, 150, 175, 200] as const;
+  let lastZoom: number | null = null;
+</script>
+
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
   import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -16,6 +22,7 @@
   import { isPhone } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
+  import { getTextSize } from "../../lib/ui/textSize.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import { createAutosave, type SaveStatus } from "./autosave";
   import BackupsDialog from "./BackupsDialog.svelte";
@@ -107,6 +114,11 @@
   let headerInput: HTMLInputElement | undefined = $state();
   let footerInput: HTMLInputElement | undefined = $state();
   let bodyHeight = $state(0);
+  /**
+   * The text is sized in pt and the page in mm, so the app's text size does
+   * not change them (WCAG 1.4.4): the zoom starts from it instead.
+   */
+  let zoom = $state(lastZoom ?? { normal: 100, grande: 125, "muy-grande": 150 }[getTextSize()]);
   /** The header or footer field used last, for «Nº de página» / «Total de páginas». */
   let lastMargin: "header" | "footer" = "footer";
   /** The text at the moment the screen closed, for the last save. */
@@ -599,6 +611,7 @@
   <div class="desk">
     <div
       class="page"
+      style:zoom={zoom / 100}
       style:width="{size.width}mm"
       style:padding-left="{margins.left}mm"
       style:padding-right="{margins.right}mm"
@@ -660,6 +673,17 @@
   <div class="statusbar">
     <span>{es.editor.page.stats.replace("{w}", String(stats.words)).replace("{c}", String(stats.characters))}</span>
     <span>{es.editor.page.pages.replace("{n}", String(pages))}</span>
+    <label class="zoom">
+      <span>{es.editor.page.zoom}</span>
+      <select
+        value={zoom}
+        onchange={(e) => (zoom = lastZoom = Number((e.currentTarget as HTMLSelectElement).value))}
+      >
+        {#each ZOOMS as z (z)}
+          <option value={z}>{`${z}\u00a0%`}</option>
+        {/each}
+      </select>
+    </label>
     <span id="{uid}-hint">{es.editor.escHint}</span>
     {#if path}<span class="path">{es.editor.savedIn.replace("{path}", path)}</span>{/if}
   </div>
@@ -934,6 +958,20 @@
   }
   .path {
     overflow-wrap: anywhere;
+  }
+  .zoom {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .zoom select {
+    min-height: 2rem;
+    padding: 0 var(--space-1);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 1rem;
   }
 
   /* Phone: the page fills the width with small margins; no page guides. */

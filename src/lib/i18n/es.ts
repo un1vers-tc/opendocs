@@ -562,6 +562,7 @@ export const es = {
       pageEnd: "Fin de la página {n}",
       pages: "Páginas: {n}",
       stats: "{w} palabras · {c} caracteres",
+      zoom: "Zoom",
     },
     find: {
       title: "Buscar y reemplazar",

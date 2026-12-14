@@ -5,6 +5,7 @@ import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { settled } from "../../lib/api/client";
 import { es } from "../../lib/i18n/es";
+import { setTextSize } from "../../lib/ui/textSize.svelte";
 import EditorHome from "./EditorHome.svelte";
 import { CLASS_FOOTER, newDocument, parseOdoc, serialize } from "./odoc";
 import { takeUnsaved } from "./unsaved";
@@ -339,5 +340,24 @@ describe("editor", () => {
     expect(margins.value).toBe("narrow");
     // Preset margins: «Personalizados» is no longer offered.
     expect(within(margins).queryByRole("option", { name: es.editor.tools.marginsCustom })).toBeNull();
+  });
+
+  it("zooms the page, starting from the app's text size", async () => {
+    setTextSize("grande");
+    try {
+      backend();
+      render(EditorHome);
+      await fireEvent.click(await screen.findByRole("button", { name: "Apuntes" }));
+      const text = await screen.findByRole("textbox", { name: es.editor.bodyLabel });
+      const page = text.closest<HTMLElement>(".page")!;
+      const zoom = screen.getByRole("combobox", { name: es.editor.page.zoom }) as HTMLSelectElement;
+      expect(zoom.value).toBe("125");
+      expect(page.style.zoom).toBe("1.25");
+
+      await fireEvent.change(zoom, { target: { value: "200" } });
+      expect(page.style.zoom).toBe("2");
+    } finally {
+      setTextSize("normal");
+    }
   });
 });
