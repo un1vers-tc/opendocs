@@ -7,8 +7,8 @@
  */
 import type { JSONContent } from "@tiptap/core";
 import type { OdocDocument } from "../odoc";
-import { fontOf } from "../setup";
-import { cleanText, safeHref, sizePt, textOf } from "./docx";
+import { fontById, fontOf } from "../setup";
+import { cleanText, documentStyle, safeHref, sizePt, textOf } from "./docx";
 import { bandLines, hasFields } from "./fields";
 import { decodeDataImage } from "./images";
 
@@ -27,7 +27,7 @@ const num = (value: unknown): number | null => {
 function blockStyle(node: JSONContent): string {
   const styles: string[] = [];
   const align = node.attrs?.textAlign;
-  if (typeof align === "string" && ALIGNS.has(align) && align !== "left") styles.push(`text-align: ${align}`);
+  if (typeof align === "string" && ALIGNS.has(align)) styles.push(`text-align: ${align}`);
   const spacing = num(node.attrs?.lineHeight);
   if (spacing) styles.push(`line-height: ${Math.min(3, Math.max(0.8, spacing))}`);
   const indent = Math.min(8, Math.max(0, Math.round(num(node.attrs?.indent) ?? 0)));
@@ -172,12 +172,12 @@ function band(text: string, tag: "header" | "footer"): string {
 
 const STYLE = `
 :root { color-scheme: light dark; }
-body { font-family: "Liberation Sans", Arial, Helvetica, sans-serif; font-size: 12pt; line-height: 1.5;
-  max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
+body { max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
 header, footer { color: GrayText; font-size: 0.9em; text-align: center; }
 header { border-bottom: 1px solid GrayText; margin-bottom: 1.5rem; }
 footer { border-top: 1px solid GrayText; margin-top: 1.5rem; }
-h1 { font-size: 1.6em; } h2 { font-size: 1.3em; } h3 { font-size: 1.1em; }
+h1, h2, h3 { font-weight: bold; text-align: left; }
+h1 { font-size: 1.5em; } h2 { font-size: 1.25em; } h3 { font-size: 1.1em; }
 table { border-collapse: collapse; width: 100%; margin: 1em 0; }
 th, td { border: 1px solid GrayText; padding: 0.3em 0.5em; text-align: left; vertical-align: top; }
 th p, td p { margin: 0; }
@@ -188,6 +188,13 @@ code, pre { font-family: "Liberation Mono", "Courier New", Courier, monospace; }
 a { color: LinkText; }
 @media print { body { max-width: none; margin: 0; } }
 `;
+
+/** The document style (font, size, line spacing, paragraph alignment) as CSS. */
+function styleCss(doc: OdocDocument): string {
+  const style = documentStyle(doc.style);
+  const body = `body { font-family: ${fontById(style.font).stack}; font-size: ${style.size_pt}pt; line-height: ${style.lineHeight}; }`;
+  return style.align === "justify" ? `${body}\nmain p { text-align: justify; }\n` : `${body}\n`;
+}
 
 /** The standalone HTML page of an editor document. */
 export function buildHtml(doc: OdocDocument): string {
@@ -200,7 +207,7 @@ export function buildHtml(doc: OdocDocument): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
 <meta name="generator" content="opendocx">
 <title>${escapeHtml(title)}</title>
-<style>${STYLE}</style>
+<style>${STYLE}${styleCss(doc)}</style>
 </head>
 <body>
 ${band(doc.header, "header")}<main>

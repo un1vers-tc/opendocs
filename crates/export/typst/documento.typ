@@ -7,22 +7,24 @@
 
 #set document(title: d.title)
 #set text(
-  font: "Liberation Sans",
-  size: 12pt,
+  font: d.style.font,
+  size: d.style.size * 1pt,
   lang: "es",
   region: "ES",
   top-edge: "ascender",
   bottom-edge: "descender",
 )
 #set par(spacing: 0.9em)
-#show raw: set text(font: "Liberation Mono", size: 10pt)
+// Absolute size: relative sizes would compound with raw's own 0.8em.
+#show raw: set text(font: "Liberation Mono", size: d.style.size * 0.85pt)
 #show link: set text(fill: rgb("#1a4fa0"))
 #show link: underline
 #show heading: set text(weight: "bold")
 #show heading: set block(above: 1.2em, below: 0.7em)
-#show heading.where(level: 1): set text(size: 18pt)
-#show heading.where(level: 2): set text(size: 15pt)
-#show heading.where(level: 3): set text(size: 13pt)
+// Heading sizes follow the document's text size (18 / 15 / 13 pt at 12 pt).
+#show heading.where(level: 1): set text(size: 1.5em)
+#show heading.where(level: 2): set text(size: 1.25em)
+#show heading.where(level: 3): set text(size: 1.1em)
 #show quote.where(block: true): set pad(left: 1.27cm)
 #show quote.where(block: true): set text(style: "italic")
 
