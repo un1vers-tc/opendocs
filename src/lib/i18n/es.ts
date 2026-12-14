@@ -602,7 +602,7 @@ export const es = {
       title: "Insertar imagen",
       editTitle: "Texto alternativo de la imagen",
       file: "Imagen",
-      fileHint: "PNG, JPG, GIF o WebP. Se guarda dentro del documento.",
+      fileHint: "PNG, JPG, GIF o WebP. Se guarda dentro del documento. Un GIF animado se guarda quieto.",
       alt: "Texto alternativo",
       altHint: "Describe la imagen para quien no puede verla. Ejemplo: «Esquema de una red con dos routers».",
       decorative: "Es decorativa (no hace falta describirla)",

@@ -1,6 +1,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAutosave, type SaveStatus } from "./autosave";
+import { imageDataUrl } from "./images";
 import { searchKey } from "./findReplace";
 import { normalizeHref } from "./LinkDialog.svelte";
 import { classPaper, fillPageFields, newDocument, pageFieldParts, parseOdoc, serialize } from "./odoc";
@@ -130,5 +131,26 @@ describe("small helpers", () => {
     expect(await autosave.flush()).toBe(true);
     expect(save).toHaveBeenCalledTimes(4);
     vi.useRealTimers();
+  });
+
+  it("turns a GIF into a still PNG and keeps a small PNG as it is", async () => {
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 40, height: 30, close: () => {} }));
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue({ drawImage: () => {} } as unknown as CanvasRenderingContext2D);
+    const toDataURL = vi
+      .spyOn(HTMLCanvasElement.prototype, "toDataURL")
+      .mockImplementation((type?: string) => `data:${type};base64,UE5H`);
+    try {
+      const gif = new File([new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])], "baile.gif", { type: "image/gif" });
+      expect(await imageDataUrl(gif)).toBe("data:image/png;base64,UE5H");
+      const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "esquema.png", { type: "image/png" });
+      expect(await imageDataUrl(png)).toBe("data:image/png;base64,iVBORw==");
+      expect(toDataURL).toHaveBeenCalledTimes(1);
+    } finally {
+      getContext.mockRestore();
+      toDataURL.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });
