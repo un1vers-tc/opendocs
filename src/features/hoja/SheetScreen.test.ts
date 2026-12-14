@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { settled } from "../../lib/api/client";
 import { es } from "../../lib/i18n/es";
 import EditorHome from "../editor/EditorHome.svelte";
-import { takeUnsaved } from "../editor/unsaved";
+import { keepUnsaved, takeUnsaved } from "../editor/unsaved";
 import { parseCellName } from "./address";
 import { newSheet, parseSheet, serializeSheet } from "./ohoja";
 
@@ -15,14 +15,15 @@ const FOLDER = "/datos/Documentos/opendocx"; // invented
 
 type Calls = [string, Record<string, unknown> | undefined][];
 
-/** Fake backend: one recent sheet (invented data). */
-function backend(): Calls {
+/** Fake backend: one recent sheet (invented data); `fail` makes those commands fail. */
+function backend(fail: string[] = []): Calls {
   const calls: Calls = [];
   const recent = newSheet("Notas de redes");
   recent.cells = { A1: "Examen", B1: "7,5", A2: "Prácticas", B2: "9", A3: "Media", B3: "=PROMEDIO(B1:B2)" };
   recent.formats = { B3: "number" };
   mockIPC((command, args) => {
     calls.push([command, args as Record<string, unknown> | undefined]);
+    if (fail.includes(command)) throw { code: "io" };
     switch (command) {
       case "odoc_recent":
         return [{ path: `${FOLDER}/Notas de redes.ohoja`, title: "Notas de redes", opened_ms: 0 }];
@@ -201,6 +202,27 @@ describe("spreadsheet", () => {
     expect(message.getAttribute("role")).toBe("alert");
     expect(message.textContent).toContain("«ZZ9» no es una celda");
     expect(box.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("keeps a sheet that could not be saved when the screen closes", async () => {
+    const calls = backend(["odoc_create"]);
+    await openNewSheet();
+    cell("A1").focus();
+    await typeIn("A1", "=2+3");
+    cleanup();
+    await settled();
+    const kept = takeUnsaved();
+    expect(kept?.kind).toBe("sheet");
+    expect(kept?.doc).toMatchObject({ format: "opendocx-ohoja", cells: { A1: "=2+3" } });
+    const copy = calls.find(([c, a]) => c === "odoc_backup" && a?.force === true);
+    expect(parseSheet(copy![1]!.content as string).cells).toEqual({ A1: "=2+3" });
+
+    // «Word y Excel» opens it again, still to be saved.
+    keepUnsaved(kept!);
+    render(EditorHome);
+    await screen.findByRole("grid");
+    expect(cell("A1").textContent?.trim()).toBe("5");
+    expect(screen.getByText(es.editor.status.dirty)).toBeTruthy();
   });
 
   it("opens a recent sheet with its results and fills the example of an empty one", async () => {
