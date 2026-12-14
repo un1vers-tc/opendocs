@@ -11,6 +11,7 @@ opendocx está hecho para que tus datos no salgan de tus dispositivos.
 | Facturas, presupuestos, albaranes y su estado de pago | Solo en tus dispositivos |
 | Los PDF y .docx que exportas, y los documentos del editor | En la carpeta que tú elijas |
 | Tema claro u oscuro y otras preferencias | Solo en el dispositivo |
+| Ayuda de IA, si la activas: dirección del servicio, modelo, tu clave de la API y la fecha de tu permiso | Solo en el dispositivo: no se sincroniza, no se exporta y no va en las copias de seguridad |
 
 Si eliges una carpeta que otro servicio sincroniza (Google Drive, OneDrive…), ese servicio
 recibe una copia de los archivos que guardes en ella. En el ordenador, si tienes Google Drive
@@ -27,7 +28,8 @@ En Android, la copia automática de Google (Auto Backup) y el traspaso a un móv
 desactivados: tus datos no se suben a Google Drive. Para llevarlos a otro móvil, usa «Copia de
 seguridad» (cifrada) o vincúlalo con el PC.
 
-Permisos en Android: **Internet** (solo para sincronizar por tu wifi) y **cámara** (solo para leer
+Permisos en Android: **Internet** (solo para sincronizar por tu wifi y, si la activas, para la
+ayuda de IA) y **cámara** (solo para leer
 el código QR al vincular el móvil; la imagen no se guarda ni se envía, y puedes pegar el texto en
 su lugar).
 
@@ -58,9 +60,30 @@ documento en la carpeta de datos de la aplicación (como mucho una cada 5 minuto
      dispositivo, y no salen de él.
    - **Copias de seguridad:** van cifradas con la contraseña que eliges. Si la olvidas, nadie
      (tampoco opendocx) puede abrir la copia: se pierde.
-2. **Funciones de IA** (opcionales, cuando estén disponibles): solo si las activas tú. Antes de
-   enviar cualquier texto a un servicio externo, opendocx te avisa y te pide permiso. La clave de
-   la API se guarda solo en tu dispositivo.
+2. **Ayuda de IA** (opcional y desactivada al instalar): en Ajustes → «Ayuda de IA» escribes la
+   dirección de un servicio de IA que elijas tú, el modelo y tu propia clave. Antes de enviar nada,
+   opendocx te dice a qué servidor irán los textos (por ejemplo `api.ejemplo.com`) y te pide
+   permiso; lo guarda con su fecha. Si cambias la dirección a otro servidor, vuelve a pedírtelo.
+   - **Qué se envía**: solo cuando pulsas «Corregir» o «Resumir» en el editor de «Word y Excel»,
+     el texto que hayas seleccionado o, sin selección, el párrafo donde estás («Corregir») o todo el
+     texto del documento («Resumir»), con el nombre del modelo y tu clave. No se envían el título,
+     el encabezado ni el pie de página, ni nada de «Facturas y albaranes» (facturas, presupuestos,
+     albaranes, clientes, tus datos de empresa).
+   - **A quién**: solo al servidor de esa dirección, por una conexión cifrada (https). Solo se
+     admite `http://` sin cifrar para un servidor de tu propio ordenador o de tu red local.
+     opendocx no sigue redirecciones a otros servidores. Si tu red usa un proxy (por ejemplo, la de
+     un centro educativo), la conexión pasa por él, cifrada.
+   - **Qué hace ese servicio con el texto** depende de sus condiciones, no de opendocx: léelas
+     antes. No envíes datos personales de otras personas.
+   - **El resultado** se muestra antes como vista previa: el documento no cambia hasta que lo
+     aceptas.
+   - **La clave** se guarda solo en el dispositivo, junto a la base de datos: no se sincroniza, no
+     se exporta, no va en las copias de seguridad y no se escribe en ningún registro.
+   - **Retirar el permiso** («Retirar el permiso y borrar la clave», en el mismo apartado de
+     Ajustes) apaga la ayuda y borra la clave del dispositivo, también de las copias internas que
+     opendocx guarda antes de actualizarse.
+   - El formato de la petición es el de «chat completions» compatible con OpenAI, que aceptan
+     muchos servicios; opendocx no incluye programas de ningún servicio concreto.
 
 Fuera de esos dos casos, opendocx no se conecta a Internet.
 
