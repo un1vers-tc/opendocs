@@ -38,6 +38,11 @@ describe("every error of the core has a Spanish message", () => {
   const syncCommands = syncRs.split("#[cfg(test)]")[0]!;
   const backupCommands = readFileSync(join(coreDir, "../../../src-tauri/src/backup.rs"), "utf8").split("#[cfg(test)]")[0]!;
   const backupCodeFn = backupRs.slice(backupRs.indexOf("pub fn code"), backupRs.indexOf("impl fmt::Display"));
+  // The editor's file commands and its import (src-tauri/src/{odoc,editor_files}.rs, io/import.ts).
+  const editorCommands = ["odoc.rs", "editor_files.rs"]
+    .map((name) => readFileSync(join(coreDir, "../../../src-tauri/src", name), "utf8").split("#[cfg(test)]")[0])
+    .join("\n");
+  const editorImport = readFileSync(join(coreDir, "../../../src/features/editor/io/import.ts"), "utf8");
 
   const codes = new Set([
     ...matches(source, /Rule\("([a-z_]+)"\)/g),
@@ -51,6 +56,8 @@ describe("every error of the core has a Spanish message", () => {
     ...matches(syncCommands, /(?:code|with_reason)\("([a-z_]+)"/g),
     ...matches(backupCommands, /code\("([a-z_]+)"/g),
     ...matches(pairingFailures.slice(0, pairingFailures.indexOf("];")), /"([a-z_]+)"/g),
+    ...matches(editorCommands, /failed\("([a-z_]+)"\)/g),
+    ...matches(editorImport, /fail\("([a-z_]+)"\)/g),
     ...["pair_refused", "peer_error", "schema_mismatch", "different_installation"],
   ]);
   const reasons = new Set([
