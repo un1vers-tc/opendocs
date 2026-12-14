@@ -15,6 +15,7 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { Editor } from "@tiptap/core";
   import { onMount, tick, untrack } from "svelte";
+  import { aiStatus, type AiTask } from "../../lib/api/ai";
   import { track } from "../../lib/api/client";
   import { ApiError, errorMessage, toApiError } from "../../lib/api/errors";
   import { backupDoc, createDoc, saveDoc, saveDocAs } from "../../lib/api/odoc";
@@ -24,6 +25,7 @@
   import Button from "../../lib/ui/Button.svelte";
   import { getTextSize } from "../../lib/ui/textSize.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
+  import AiDialog from "./AiDialog.svelte";
   import { createAutosave, type SaveStatus } from "./autosave";
   import BackupsDialog from "./BackupsDialog.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
@@ -125,6 +127,11 @@
   /** The text at the moment the screen closed, for the last save. */
   let frozen: OdocDocument["content"] | null = null;
 
+  /** Host of the AI help when it is on (Ajustes), "" when off. */
+  let aiHost = $state("");
+  let aiOpen = $state(false);
+  let aiTask = $state<AiTask>("correct");
+
   let imageOpen = $state(false);
   let imageMode = $state<"insert" | "alt">("insert");
   let imageAlt = $state("");
@@ -200,6 +207,12 @@
   function focusText(): void {
     editor?.commands.focus();
   }
+
+  onMount(() => {
+    aiStatus()
+      .then((ai) => (aiHost = ai.enabled ? ai.host : ""))
+      .catch(() => (aiHost = ""));
+  });
 
   onMount(() => {
     if (!host) return;
@@ -462,6 +475,10 @@
     exportHtml: () => void exportWith(io.exportHtml),
     exportPdf: () => void exportWith(io.exportPdf),
     backups: () => (backupsOpen = true),
+    ai: (task) => {
+      aiTask = task;
+      aiOpen = true;
+    },
   };
 
   function insertImage(src: string, alt: string): void {
@@ -604,6 +621,7 @@
       {actions}
       {phone}
       {exporting}
+      ai={aiHost !== ""}
     />
   {/if}
 
@@ -701,6 +719,7 @@
 <PageSetupDialog bind:open={pageOpen} page={meta.page} style={meta.style} onapply={applyPage} />
 <ClassPaperDialog bind:open={classOpen} mode="apply" title={meta.title} ondone={applyClass} />
 <BackupsDialog bind:open={backupsOpen} docId={meta.id} onrestore={restore} />
+{#if editor}<AiDialog bind:open={aiOpen} {editor} task={aiTask} host={aiHost} />{/if}
 <Dialog
   bind:open={leaveOpen}
   role="alertdialog"

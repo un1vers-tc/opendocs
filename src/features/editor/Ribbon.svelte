@@ -6,6 +6,7 @@
   so their options can be walked with the arrows.
 -->
 <script lang="ts" module>
+  import type { AiTask } from "../../lib/api/ai";
   import type { MARGIN_PRESETS as PRESETS, Orientation } from "./odoc";
 
   export type MarginPreset = keyof typeof PRESETS;
@@ -30,6 +31,8 @@
     exportHtml(): void;
     exportPdf(): void;
     backups(): void;
+    /** «Corregir» / «Resumir» with the optional AI help. */
+    ai(task: AiTask): void;
   }
 </script>
 
@@ -56,9 +59,11 @@
     phone?: boolean;
     /** One export at a time: the export buttons wait while one runs. */
     exporting?: boolean;
+    /** The AI help is on (Ajustes): show «Corregir» and «Resumir». */
+    ai?: boolean;
   }
 
-  let { editor, version, page, style, footer, selected = $bindable(), actions, phone = false, exporting = false }: Props = $props();
+  let { editor, version, page, style, footer, selected = $bindable(), actions, phone = false, exporting = false, ai = false }: Props = $props();
 
   const t = es.editor.tools;
   const k = es.editor.keys;
@@ -206,6 +211,12 @@
         <ToolButton label={t.find} title={k.find} glyph="⌕" onclick={actions.find} />
         <ToolButton label={t.spelling} title={k.spelling} glyph="✓" onclick={actions.spelling} />
       </div>
+      {#if ai}
+        <div class="group">
+          <ToolButton label={es.editor.ai.correct} title={es.editor.ai.correctHint} glyph="✎" onclick={() => actions.ai("correct")} />
+          <ToolButton label={es.editor.ai.summarize} title={es.editor.ai.summarizeHint} glyph="≡" onclick={() => actions.ai("summarize")} />
+        </div>
+      {/if}
     </div>
   </div>
 

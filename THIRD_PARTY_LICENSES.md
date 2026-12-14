@@ -8,6 +8,8 @@ build tools and development dependencies as well as what is shipped. The full
 licence texts and notices of the shipped code are in
 src-tauri/resources/licenses/THIRD_PARTY_NOTICES.txt, which the installers, the APK and
 «Ajustes → Acerca de» carry.
+Crates used only on other platforms (macOS, WebAssembly) are listed but never built,
+and not checked.
 
 Fonts: Arial is not bundled. Liberation Sans, Serif and Mono 2.x (SIL OFL-1.1,
 © 2012 Red Hat, Inc., © 2010 Google Corporation) are embedded in the PDF exporter as
@@ -220,7 +222,7 @@ all Apache-2.0): see scripts/licenses/android.txt.
 | xmlchars | 2.2.0 | MIT |
 | zimmerframe | 1.1.5 | MIT |
 
-## Cargo crates (763)
+## Cargo crates (780)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -471,6 +473,7 @@ all Apache-2.0): see scripts/licenses/android.txt.
 | httparse | 1.10.1 | MIT OR Apache-2.0 |
 | hybrid-array | 0.4.16 | MIT OR Apache-2.0 |
 | hyper | 1.13.1 | MIT |
+| hyper-rustls | 0.27.10 | Apache-2.0 OR ISC OR MIT |
 | hyper-util | 0.1.22 | MIT |
 | hypher | 0.1.8 | MIT OR Apache-2.0 |
 | i18n-config | 0.4.8 | MIT |
@@ -527,6 +530,8 @@ all Apache-2.0): see scripts/licenses/android.txt.
 | jiff-tzdb-platform | 0.1.3 | Unlicense OR MIT |
 | jiff-tzdb-platform | 1.0.0 | Unlicense OR MIT |
 | jni | 0.21.1 | MIT/Apache-2.0 |
+| jni | 0.22.4 | MIT OR Apache-2.0 |
+| jni-macros | 0.22.4 | MIT OR Apache-2.0 |
 | jni-sys | 0.3.1 | MIT OR Apache-2.0 |
 | jni-sys | 0.4.1 | MIT OR Apache-2.0 |
 | jni-sys-macros | 0.4.1 | MIT OR Apache-2.0 |
@@ -603,6 +608,7 @@ all Apache-2.0): see scripts/licenses/android.txt.
 | object | 0.39.1 | Apache-2.0 OR MIT |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
 | open | 5.4.5 | MIT |
+| openssl-probe | 0.2.2 | MIT OR Apache-2.0 |
 | option-ext | 0.2.0 | MPL-2.0 |
 | ordered-stream | 0.2.0 | MIT OR Apache-2.0 |
 | p256 | 0.14.0 | Apache-2.0 OR MIT |
@@ -702,11 +708,18 @@ all Apache-2.0): see scripts/licenses/android.txt.
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 |
 | rustc-hash | 2.1.4 | Apache-2.0 OR MIT |
 | rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| rustls | 0.23.49 | Apache-2.0 OR ISC OR MIT |
+| rustls-native-certs | 0.8.5 | Apache-2.0 OR ISC OR MIT |
+| rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 |
+| rustls-platform-verifier | 0.7.1 | MIT OR Apache-2.0 |
+| rustls-platform-verifier-android | 0.2.0 | MIT OR Apache-2.0 |
+| rustls-webpki | 0.103.17 | ISC |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 |
 | rustybuzz | 0.20.1 | MIT |
 | ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 |
 | salsa20 | 0.11.0 | MIT OR Apache-2.0 |
 | same-file | 1.0.6 | Unlicense/MIT |
+| schannel | 0.1.31 | MIT |
 | schemars | 0.8.22 | MIT |
 | schemars | 0.9.0 | MIT |
 | schemars | 1.2.3 | MIT |
@@ -715,6 +728,8 @@ all Apache-2.0): see scripts/licenses/android.txt.
 | scrypt | 0.12.0 | MIT OR Apache-2.0 |
 | sec1 | 0.8.1 | Apache-2.0 OR MIT |
 | secrecy | 0.10.3 | Apache-2.0 OR MIT |
+| security-framework | 3.7.0 | MIT OR Apache-2.0 |
+| security-framework-sys | 2.17.0 | MIT OR Apache-2.0 |
 | selectors | 0.41.0 | MPL-2.0 |
 | self_cell | 1.3.0 | Apache-2.0 OR GPL-2.0-only |
 | semver | 1.0.28 | MIT OR Apache-2.0 |
@@ -741,7 +756,9 @@ all Apache-2.0): see scripts/licenses/android.txt.
 | shlex | 2.0.1 | MIT OR Apache-2.0 |
 | signal-hook-registry | 1.4.9 | MIT OR Apache-2.0 |
 | signature | 3.0.0 | Apache-2.0 OR MIT |
+| simd_cesu8 | 1.2.1 | Apache-2.0 OR MIT |
 | simd-adler32 | 0.3.10 | MIT |
+| simdutf8 | 0.1.5 | MIT OR Apache-2.0 |
 | simplecss | 0.2.2 | Apache-2.0 OR MIT |
 | siphasher | 1.0.5 | MIT OR Apache-2.0 |
 | skrifa | 0.42.1 | MIT OR Apache-2.0 |
@@ -808,6 +825,7 @@ all Apache-2.0): see scripts/licenses/android.txt.
 | tinystr | 0.8.5 | Unicode-3.0 |
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT |
 | tokio | 1.54.1 | MIT |
+| tokio-rustls | 0.26.6 | MIT OR Apache-2.0 |
 | tokio-util | 0.7.20 | MIT |
 | toml | 0.5.11 | MIT/Apache-2.0 |
 | toml | 0.8.23 | MIT OR Apache-2.0 |
@@ -904,6 +922,7 @@ all Apache-2.0): see scripts/licenses/android.txt.
 | web-time | 1.1.0 | MIT OR Apache-2.0 |
 | webkit2gtk | 3.1.0 | MIT |
 | webkit2gtk-sys | 3.1.0 | MIT |
+| webpki-root-certs | 1.0.12 | CDLA-Permissive-2.0 |
 | webview2-com | 0.39.1 | MIT |
 | webview2-com-macros | 0.8.1 | MIT |
 | webview2-com-sys | 0.39.1 | MIT |

@@ -27,6 +27,14 @@ export const NOTICES_FILE = "src-tauri/resources/licenses/THIRD_PARTY_NOTICES.tx
 /** Platforms release.yml builds for: the crates linked for them are shipped. */
 const SHIPPED_TARGETS = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-linux-android"];
 
+/** Every target opendocx is built for (Linux, Windows, all Android ABIs). */
+const BUILT_TARGETS = [
+  ...SHIPPED_TARGETS,
+  "armv7-linux-androideabi",
+  "i686-linux-android",
+  "x86_64-linux-android",
+];
+
 /**
  * Dev dependencies whose code ends up in the web bundle: the Svelte runtime,
  * clsx (imported by it) and the small loaders that Vite and Rolldown add.
@@ -274,6 +282,8 @@ build tools and development dependencies as well as what is shipped. The full
 licence texts and notices of the shipped code are in
 ${NOTICES_FILE}, which the installers, the APK and
 «Ajustes → Acerca de» carry.
+Crates used only on other platforms (macOS, WebAssembly) are listed but never built,
+and not checked.
 
 Fonts: Arial is not bundled. Liberation Sans, Serif and Mono 2.x (SIL OFL-1.1,
 © 2012 Red Hat, Inc., © 2010 Google Corporation) are embedded in the PDF exporter as
@@ -313,7 +323,14 @@ function update(path, text) {
 
 function main() {
   const npm = npmPackages();
-  const cargo = crateRows(cargoMetadata().packages);
+  // Crates that only other platforms use (macOS, WebAssembly…) are never built
+  // or shipped: listed, but not gated. Example: webpki-root-certs
+  // (CDLA-Permissive-2.0), a WebAssembly-only dependency of rustls-platform-verifier.
+  const built = new Set(cargoMetadata(BUILT_TARGETS).packages.map((p) => p.id));
+  const cargoMeta = cargoMetadata().packages;
+  const cargo = crateRows(cargoMeta);
+  const builtNames = new Set(cargoMeta.filter((p) => built.has(p.id)).map((p) => `${p.name}@${p.version}`));
+  for (const r of cargo) r.built = builtNames.has(`${r.name}@${r.version}`);
 
   const bundledDev = npm.filter((r) => BUNDLED_DEV.has(r.name));
   const missingDev = [...BUNDLED_DEV].filter((name) => !bundledDev.some((r) => r.name === name));
@@ -345,6 +362,11 @@ function main() {
     ...npm.map((r) => ({ ...r, kind: "npm" })),
     ...cargo.map((r) => ({ ...r, kind: "cargo" })),
   ].filter((r) => !isAllowed(r.license));
+  const notBuilt = bad.filter((r) => r.built === false);
+  for (const r of notBuilt) {
+    console.log(`Not checked (never built for opendocx targets): ${r.name} ${r.version}: ${r.license}`);
+  }
+  bad.splice(0, bad.length, ...bad.filter((r) => r.built !== false));
   if (bad.length > 0) {
     console.error("Licences not allowed for a GPL-3.0-or-later project:");
     for (const r of bad) console.error(`  [${r.kind}] ${r.name} ${r.version}: ${licenceOf(r)}`);

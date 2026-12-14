@@ -681,6 +681,32 @@ export const es = {
         "No se ha podido guardar una copia de lo que tienes ahora, así que no se ha recuperado nada.",
     },
     opened: "«{t}» abierto.",
+    /** «Corregir» and «Resumir» with the optional AI help (task 5.6). */
+    ai: {
+      group: "Ayuda de IA",
+      correct: "Corregir",
+      correctHint: "Corregir con IA el texto seleccionado o el párrafo donde estás",
+      summarize: "Resumir",
+      summarizeHint: "Resumir con IA el texto seleccionado o todo el documento",
+      correctTitle: "Corregir con IA",
+      summaryTitle: "Resumir con IA",
+      sending: "Enviando a {host}…",
+      ready: "Resultado listo. Revísalo: no cambia nada hasta que lo aceptes.",
+      original: "Tu texto",
+      corrected: "Texto corregido",
+      summary: "Resumen",
+      formatNote: "Al cambiarlo, ese trozo pierde la negrita, la cursiva y los enlaces que tuviera.",
+      summaryNote: "El resumen se añade como párrafos nuevos después del texto resumido.",
+      acceptCorrect: "Cambiar por el texto corregido",
+      acceptSummary: "Añadir el resumen al documento",
+      discard: "Descartar",
+      cancel: "Cancelar",
+      retry: "Volver a intentarlo",
+      applied: "Texto corregido.",
+      added: "Resumen añadido al documento.",
+      discarded: "Resultado descartado. El documento no ha cambiado.",
+      changed: "El texto ha cambiado mientras esperabas, así que no se ha tocado. Vuelve a pedirlo.",
+    },
   },
   lock: {
     title: "opendocx está bloqueado",
@@ -821,6 +847,46 @@ export const es = {
   },
   ajustes: {
     title: "Ajustes",
+    /** Optional AI help (task 5.5). */
+    ai: {
+      title: "Ayuda de IA (opcional)",
+      help:
+        "Con tu propia cuenta de un servicio de IA, el editor de «Word y Excel» puede corregir o resumir el texto que elijas. Está desactivada hasta que la actives y des tu permiso. Nunca se envían facturas, clientes ni tus datos de empresa.",
+      format:
+        "opendocx envía las peticiones en el formato «chat completions» compatible con OpenAI, que aceptan muchos servicios y los programas que ejecutan un modelo en tu ordenador. No es un programa de ningún servicio concreto.",
+      off: "Desactivada: opendocx no envía nada.",
+      pending: "Desactivada hasta que des tu permiso: opendocx no envía nada.",
+      on: "Activada: lo que pidas corregir o resumir se envía a {host}. Diste tu permiso el {fecha}.",
+      endpoint: "Dirección del servicio",
+      endpointHint:
+        "La que indica tu servicio, empezando por https://. Por ejemplo: https://api.ejemplo.com/v1 (opendocx añade /chat/completions si falta).",
+      model: "Modelo",
+      modelHint: "El nombre del modelo tal como lo escribe tu servicio.",
+      apiKey: "Clave de la API (opcional si ya la guardaste)",
+      apiKeyHint:
+        "Se guarda solo en este dispositivo: no se sincroniza, no se exporta y no va en las copias de seguridad. Déjala vacía para mantener la que ya guardaste.",
+      apiKeyLocal: "Un servidor de tu ordenador o de tu red local puede no necesitarla.",
+      keySaved: "Hay una clave guardada en este dispositivo.",
+      noKey: "No hay ninguna clave guardada.",
+      save: "Guardar",
+      saved: "Ajustes de la ayuda de IA guardados.",
+      activate: "Activar la ayuda de IA…",
+      revoke: "Retirar el permiso y borrar la clave",
+      revoked: "Permiso retirado y clave borrada de este dispositivo. opendocx ya no envía nada.",
+      consentTitle: "¿Enviar tus textos a {host}?",
+      consentIntro: "Cada vez que pulses «Corregir» o «Resumir» en el editor, opendocx enviará a {host}:",
+      consentItems: [
+        "el texto que hayas seleccionado o, sin selección, el párrafo donde estás («Corregir») o todo el documento («Resumir»);",
+        "el nombre del modelo y tu clave de la API.",
+      ],
+      consentNever:
+        "Nunca se envían facturas, presupuestos, albaranes, clientes ni tus datos de empresa, y no se envía nada sin que pulses uno de esos botones.",
+      consentProvider:
+        "Lo que haga {host} con el texto depende de ese servicio y de sus condiciones: léelas antes. No envíes datos personales de otras personas.",
+      consentRevoke: "Puedes retirar el permiso cuando quieras aquí mismo; al hacerlo se borra la clave.",
+      consentYes: "Doy mi permiso",
+      consentGiven: "Ayuda de IA activada. Los textos que pidas se enviarán a {host}.",
+    },
     appearance: "Apariencia",
     appearanceHelp: "Elige entre tema claro y tema oscuro.",
     legal: "Aviso sobre facturación",
@@ -831,7 +897,7 @@ export const es = {
     privacy: "Privacidad",
     privacyItems: [
       "Tus datos (clientes, facturas, NIF, IBAN) se guardan solo en este dispositivo.",
-      "opendocx no recoge datos, no tiene publicidad y no se conecta a Internet.",
+      "opendocx no recoge datos, no tiene publicidad y no se conecta a Internet, salvo la ayuda de IA si tú la activas.",
       "Los datos guardados en el dispositivo no van cifrados: protege el dispositivo con contraseña, PIN o huella.",
       "Si guardas los documentos en una carpeta de Google Drive, Google guarda una copia.",
       "Si pierdes el móvil, opendocx no puede borrar sus datos a distancia.",
@@ -1038,6 +1104,24 @@ export const es = {
         "Ya has emitido facturas este año con opendocx, así que la numeración ya no se puede cambiar.",
       client_erased: "Los datos de este cliente se borraron y ya no se pueden cambiar.",
       internal: "Algo ha fallado. Cierra y abre opendocx.",
+      ai_off: "La ayuda de IA está desactivada. Actívala en Ajustes → «Ayuda de IA».",
+      ai_no_key: "Falta la clave de la API. Escríbela en Ajustes → «Ayuda de IA».",
+      ai_host_changed: "La dirección del servicio ha cambiado. Lee el aviso otra vez y vuelve a dar tu permiso.",
+      ai_unreachable:
+        "No se ha podido conectar con el servicio de IA. Comprueba tu conexión a Internet y la dirección del servicio en Ajustes.",
+      ai_unauthorized:
+        "El servicio de IA no acepta tu clave. Puede que esté mal copiada o caducada: revísala en Ajustes → «Ayuda de IA».",
+      ai_timeout:
+        "El servicio de IA ha tardado demasiado en contestar. Inténtalo otra vez dentro de un rato o con un texto más corto.",
+      ai_rate_limited:
+        "El servicio de IA no atiende más peticiones ahora mismo, o se ha acabado el saldo de tu cuenta. Espera un poco y vuelve a intentarlo.",
+      ai_rejected: "El servicio de IA no ha aceptado la petición. Revisa la dirección y el nombre del modelo en Ajustes.",
+      ai_server: "El servicio de IA tiene un problema ahora mismo. Inténtalo otra vez más tarde.",
+      ai_bad_reply:
+        "El servicio de IA ha contestado algo que opendocx no entiende. Comprueba que la dirección es de tipo «chat completions» compatible con OpenAI.",
+      ai_text_empty: "No hay texto que enviar. Escribe algo o selecciona un trozo del documento.",
+      ai_text_too_long: "El texto es demasiado largo para enviarlo de una vez. Selecciona un trozo más corto.",
+      ai_unavailable: "Esta versión de opendocx no incluye la ayuda de IA.",
       export_failed: "No se ha podido crear el archivo. Vuelve a intentarlo.",
       not_available: "Esto solo funciona en la aplicación instalada.",
       unknown: "Algo ha fallado. Vuelve a intentarlo.",
@@ -1136,6 +1220,7 @@ export const es = {
       too_many_decimals: "Revisa {campo}: tiene demasiados decimales.",
       too_long: "{campo} es demasiado largo.",
       too_big: "{campo} es demasiado grande (máximo 20 MB).",
+      insecure: "Revisa {campo}: debe empezar por https://.",
     },
     /** Clearer wording for some field + reason pairs. */
     specific: {
@@ -1159,6 +1244,10 @@ export const es = {
         "Una factura no puede tener total negativo. Para devolver o anular, usa «Corregir o anular» en la factura original.",
       "irpf_options.required": "Elige al menos una retención de IRPF.",
       "payment_terms_days.format": "Escribe un número de días entre 0 y 365.",
+      "ai_endpoint.format": "Escribe la dirección completa, empezando por https://. Por ejemplo: https://api.ejemplo.com/v1.",
+      "ai_endpoint.insecure":
+        "La dirección debe empezar por https:// para que el texto y la clave viajen cifrados. Solo se admite http:// para un servidor de tu ordenador o de tu red local.",
+      "ai_api_key.format": "Revisa la clave de la API: cópiala otra vez, sin espacios.",
       "template_file.format":
         "Este archivo no es un documento de Word. Ábrelo en Word o LibreOffice y guárdalo como «Documento de Word (.docx)».",
     },
@@ -1205,6 +1294,9 @@ export const es = {
       unit: "la unidad",
       template_name: "el nombre de la plantilla",
       template_file: "el archivo de la plantilla",
+      ai_endpoint: "la dirección del servicio",
+      ai_model: "el modelo",
+      ai_api_key: "la clave de la API",
     },
   },
 } as const;

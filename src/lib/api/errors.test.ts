@@ -43,6 +43,8 @@ describe("every error of the core has a Spanish message", () => {
     .map((name) => readFileSync(join(coreDir, "../../../src-tauri/src", name), "utf8").split("#[cfg(test)]")[0])
     .join("\n");
   const editorImport = readFileSync(join(coreDir, "../../../src/features/editor/io/import.ts"), "utf8");
+  // The optional AI help (src-tauri/src/ai.rs): every `ai_*` code and the plain ones.
+  const aiCommands = readFileSync(join(coreDir, "../../../src-tauri/src/ai.rs"), "utf8").split(/#\[cfg\((?:all\()?test/)[0]!;
 
   const codes = new Set([
     ...matches(source, /Rule\("([a-z_]+)"\)/g),
@@ -58,6 +60,8 @@ describe("every error of the core has a Spanish message", () => {
     ...matches(pairingFailures.slice(0, pairingFailures.indexOf("];")), /"([a-z_]+)"/g),
     ...matches(editorCommands, /failed\("([a-z_]+)"\)/g),
     ...matches(editorImport, /fail\("([a-z_]+)"\)/g),
+    ...matches(aiCommands, /"(ai_[a-z_]+)"/g),
+    ...matches(aiCommands, /code\("([a-z_]+)"/g),
     ...["pair_refused", "peer_error", "schema_mismatch", "different_installation"],
   ]);
   const reasons = new Set([
@@ -103,6 +107,16 @@ describe("messages", () => {
     expect(errorMessage({ code: "issued_document_immutable" })).toMatch(/rectificativa/);
     expect(errorMessage(new TypeError("boom"))).toBe(es.errors.codes.unknown);
     expect(errorMessage("texto")).toBe(es.errors.codes.unknown);
+  });
+
+  it("explains the AI errors without technical words", () => {
+    expect(errorMessage({ code: "ai_unauthorized" })).toMatch(/no acepta tu clave/);
+    expect(errorMessage({ code: "ai_no_key" })).toMatch(/^Falta la clave/);
+    expect(errorMessage({ code: "ai_timeout" })).toMatch(/demasiado/);
+    expect(errorMessage({ code: "ai_unreachable" })).toMatch(/No se ha podido conectar/);
+    for (const [code, text] of Object.entries(es.errors.codes).filter(([c]) => c.startsWith("ai_"))) {
+      expect(text, code).not.toMatch(/\b(4\d\d|5\d\d|HTTP|timeout|error)\b/i);
+    }
   });
 });
 
