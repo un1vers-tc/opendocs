@@ -5,6 +5,7 @@
  * reads.
  */
 import { fitInside } from "../../lib/image";
+import { cleanImageSrc } from "./io/images";
 
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
@@ -18,10 +19,11 @@ export function imageProblem(file: { type: string; size: number }): ImageProblem
   return null;
 }
 
+/** The file as a `data:` URL, without photo metadata (EXIF, GPS…). */
 function readAsDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
+    reader.onload = () => resolve(cleanImageSrc(String(reader.result)) ?? String(reader.result));
     reader.onerror = () => reject(reader.error ?? new Error("read"));
     reader.readAsDataURL(file);
   });

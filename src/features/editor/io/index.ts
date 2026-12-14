@@ -7,6 +7,7 @@ import { exportEditorPdf, pickImportFile, saveEditorExport } from "../../../lib/
 import { serialize, type OdocDocument } from "../odoc";
 import { buildDocx, buildDotx } from "./docx";
 import { buildHtml } from "./html";
+import { cleanContentImages } from "./images";
 import { importBytes, type ImportedDocument } from "./import";
 
 export type { ImportedDocument, ImportKind } from "./import";
@@ -39,7 +40,7 @@ export async function exportHtml(doc: OdocDocument): Promise<string | null> {
   return saveEditorExport("html", doc.title, new TextEncoder().encode(buildHtml(doc)));
 }
 
-/** Saves the document as a tagged PDF built in Rust; the path, or null. */
+/** Saves the document as a tagged PDF built in Rust (images without metadata); the path, or null. */
 export async function exportPdf(doc: OdocDocument): Promise<string | null> {
-  return exportEditorPdf(serialize(doc));
+  return exportEditorPdf(serialize({ ...doc, content: cleanContentImages(doc.content) }));
 }

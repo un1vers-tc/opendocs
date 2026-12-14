@@ -31,6 +31,10 @@ Permisos en Android: **Internet** (solo para sincronizar por tu wifi) y **cámar
 el código QR al vincular el móvil; la imagen no se guarda ni se envía, y puedes pegar el texto en
 su lugar).
 
+**Fotos en los documentos.** Al insertar una imagen, abrir un Word y exportar (PDF, Word,
+página web), opendocx quita los datos ocultos de la foto: posición GPS, cámara, fecha,
+comentarios (EXIF, XMP, IPTC). Solo deja la orientación, para que la foto no salga girada.
+
 ## Qué no hace opendocx
 
 - No recoge datos de uso, no tiene analíticas ni publicidad.

@@ -10,7 +10,7 @@ import type { OdocDocument } from "../odoc";
 import { fontById, fontOf } from "../setup";
 import { cleanText, documentStyle, safeHref, sizePt, textOf } from "./docx";
 import { bandLines, hasFields } from "./fields";
-import { decodeDataImage } from "./images";
+import { cleanImageSrc } from "./images";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 export const escapeHtml = (text: string): string => cleanText(text).replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
@@ -145,10 +145,9 @@ function block(node: JSONContent, depth: number): string {
       return "<hr>";
     case "image": {
       const alt = String(node.attrs?.alt ?? "");
-      const picture = decodeDataImage(node.attrs?.src);
-      if (!picture) return alt ? `<p>[${escapeHtml(alt)}]</p>` : "";
+      const src = cleanImageSrc(node.attrs?.src); // without photo metadata
+      if (!src) return alt ? `<p>[${escapeHtml(alt)}]</p>` : "";
       const width = num(node.attrs?.width);
-      const src = String(node.attrs?.src).replace(/\s+/g, "");
       return `<p><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${width ? ` width="${Math.round(width)}"` : ""}></p>`;
     }
     case "table":

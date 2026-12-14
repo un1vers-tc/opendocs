@@ -19,6 +19,7 @@ import { zipTooBig } from "../../../lib/export/template";
 import { EMPTY_CONTENT, sanitizeContent } from "../odoc";
 import { editorExtensions } from "../setup";
 import { PAGE_FIELD, PAGES_FIELD } from "./fields";
+import { cleanContentImages } from "./images";
 
 export type ImportKind = "docx" | "txt" | "md";
 
@@ -66,7 +67,7 @@ const SANITIZE = {
   FORBID_ATTR: ["srcset"],
 };
 
-/** Sanitised HTML → TipTap JSON with the editor's schema. */
+/** Sanitised HTML → TipTap JSON with the editor's schema; images lose their metadata. */
 export function htmlToContent(html: string): JSONContent {
   const clean = DOMPurify.sanitize(html, SANITIZE)
     // The editor has three heading levels.
@@ -74,7 +75,7 @@ export function htmlToContent(html: string): JSONContent {
   const json = generateJSON(clean, editorExtensions({ onEscape: () => {} })) as JSONContent;
   const content = sanitizeContent(json);
   return content && content.type === "doc" && (content.content?.length ?? 0) > 0
-    ? content
+    ? cleanContentImages(content)
     : structuredClone(EMPTY_CONTENT);
 }
 
