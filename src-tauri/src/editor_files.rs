@@ -31,6 +31,19 @@ fn format_label(extension: &str) -> Option<&'static str> {
     }
 }
 
+/// Title of the save dialog, written out for each format (not lower-cased
+/// from the label, which gave «documento de word»).
+#[cfg(desktop)]
+fn save_title(extension: &str) -> &'static str {
+    match extension {
+        "docx" => "Guardar como documento de Word",
+        "dotx" => "Guardar como plantilla de Word",
+        "html" => "Guardar como página web",
+        "pdf" => "Guardar como PDF",
+        _ => "Guardar como",
+    }
+}
+
 /// Checks that the bytes the UI built are of the kind they claim to be.
 fn check_export(extension: &str, bytes: &[u8]) -> Result<(), CommandError> {
     let ok = bytes.len() <= MAX_BYTES
@@ -108,7 +121,7 @@ fn save(
         let Some(picked) = app
             .dialog()
             .file()
-            .set_title(format!("Guardar como {}", label.to_lowercase()))
+            .set_title(save_title(extension))
             .set_directory(&dir)
             .set_file_name(&name)
             .add_filter(label, &[extension])

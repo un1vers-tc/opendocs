@@ -2,7 +2,8 @@
  * Pictures inserted into a document: they are embedded as `data:` URLs (the
  * document never loads anything from the network). Big photos are drawn again
  * at most 1600 px wide, so autosave stays quick; WebP becomes PNG, which Word
- * reads.
+ * reads. GIFs become a still PNG (their first frame): an animation cannot be
+ * paused and ignores reduced motion, and Word and the PDF show only that frame.
  */
 import { fitInside } from "../../lib/image";
 
@@ -29,14 +30,11 @@ function readAsDataUrl(file: Blob): Promise<string> {
 
 /** The picture as a `data:` URL, smaller if it is very big. */
 export async function imageDataUrl(file: File): Promise<string> {
-  // Animated GIFs would lose their animation in a canvas: kept as they are.
-  if (file.type === "image/gif" || typeof createImageBitmap !== "function") {
-    return readAsDataUrl(file);
-  }
+  if (typeof createImageBitmap !== "function") return readAsDataUrl(file);
   try {
     const bitmap = await createImageBitmap(file);
     const big = bitmap.width > MAX_SIDE_PX || bitmap.height > MAX_SIDE_PX;
-    if (!big && file.type !== "image/webp") {
+    if (!big && file.type !== "image/webp" && file.type !== "image/gif") {
       bitmap.close();
       return readAsDataUrl(file);
     }

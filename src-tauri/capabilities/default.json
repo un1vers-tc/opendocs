@@ -3,5 +3,11 @@
   "identifier": "default",
   "description": "Capability for the main window: core APIs only, no network, no shell.",
   "windows": ["main"],
-  "permissions": ["core:app:default", "core:event:default", "core:window:default"]
+  "permissions": [
+    "core:app:default",
+    "core:event:default",
+    "core:window:default",
+    "core:window:allow-destroy",
+    "core:webview:allow-set-webview-zoom"
+  ]
 }
