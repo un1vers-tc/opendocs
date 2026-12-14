@@ -11,11 +11,12 @@
   import Button from "../../lib/ui/Button.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import ClassPaperDialog, { type ClassPaperInput } from "./ClassPaperDialog.svelte";
-  import EditorScreen from "./EditorScreen.svelte";
   import { importFile } from "./io";
   import { classPaper, newDocument, parseOdoc, type OdocDocument } from "./odoc";
 
   const t = es.editor;
+  /** The editor (TipTap) loads only when a document is opened, so the app starts faster. */
+  const loadScreen = () => import("./EditorScreen.svelte");
   const stamp = new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeStyle: "short" });
 
   let open = $state<{ doc: OdocDocument; path: string | null } | null>(null);
@@ -118,7 +119,9 @@
 
 {#if open}
   {#key open.doc.id}
-    <EditorScreen initial={open.doc} initialPath={open.path} onclose={close} />
+    {#await loadScreen() then { default: EditorScreen }}
+      <EditorScreen initial={open.doc} initialPath={open.path} onclose={close} />
+    {/await}
   {/key}
 {:else}
   <section class="home" aria-labelledby="editor-title">
