@@ -1,5 +1,6 @@
 //! Thin Tauri layer: every command delegates to the `opendocx-*` crates.
 
+mod ai;
 mod backup;
 mod commands;
 mod editor_files;
@@ -153,6 +154,11 @@ pub fn run() {
             sync::sync_recovery_preview,
             sync::sync_alerts,
             sync::sync_mark_alert_read,
+            ai::ai_status,
+            ai::ai_save,
+            ai::ai_consent,
+            ai::ai_revoke,
+            ai::ai_run,
         ])
         .run(tauri::generate_context!())
         .expect("error while running opendocx");
