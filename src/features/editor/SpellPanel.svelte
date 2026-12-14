@@ -1,8 +1,11 @@
 <!--
   Spelling panel (task 4.7): goes through the underlined words in order, with
   their suggestions as buttons, «Omitir» and «Añadir a mi diccionario». Every
-  step is announced, so it works with the keyboard and a screen reader alone.
-  Esc closes it and gives the focus back to the text.
+  step is announced, so it works with the keyboard and a screen reader alone:
+  one live region, always in the page, says each word and its position, and
+  after a change the focus goes to the next word's first suggestion (or to
+  «Cerrar ortografía» when none is left). Esc closes it and gives the focus
+  back to the text.
 -->
 <script lang="ts">
   import type { Editor } from "@tiptap/core";
@@ -28,11 +31,18 @@
 
   let current = $state.raw<SpellError | null>(null);
   let suggestions = $state<string[] | null>(null);
+  /** Text of the live region: the word shown, after what was just done. */
   let said = $state("");
   let personal = $state<string[] | null>(null);
   let panel: HTMLElement | undefined = $state();
   /** The first word was shown: its first suggestion got the focus. */
   let focusedOnce = false;
+  /** «Cambiar», «Omitir» or «Añadir» was used: focus the next word once it shows. */
+  let wantFocus = false;
+  /** What was just done («Cambiado por…»), said together with the next word. */
+  let done = "";
+  /** «No hay faltas…» is on screen (and was said once). */
+  let noneShown = false;
 
   const view = $derived.by(() => {
     void version;
@@ -42,13 +52,37 @@
 
   const index = $derived(current ? view.errors.findIndex((e) => e.from === current!.from) : -1);
 
+  /** Sets the live region, so the same text is read again. */
+  async function say(text: string): Promise<void> {
+    said = "";
+    await tick();
+    said = text;
+  }
+
+  /** «kasa» no está en el diccionario. Palabra 1 de 3. */
+  function wordText(error: SpellError): string {
+    const i = view.errors.findIndex((e) => e.from === error.from);
+    const where = i >= 0 ? ` ${t.position.replace("{i}", String(i + 1)).replace("{n}", String(view.errors.length))}.` : "";
+    return `${t.word.replace("{w}", error.word)}${where}`;
+  }
+
   /** Shows the error at or after `pos` (round to the first one). */
   async function show(pos: number): Promise<void> {
     const error = nextError(view.errors, pos);
     current = error;
     suggestions = null;
     if (storage().current !== (error?.from ?? null)) editor.commands.setSpellCurrent(error?.from ?? null);
-    if (!error) return;
+    void say([done, error ? wordText(error) : t.none].filter(Boolean).join(" "));
+    done = "";
+    noneShown = !error;
+    if (!error) {
+      if (wantFocus) {
+        wantFocus = false;
+        await tick();
+        panel?.querySelector<HTMLElement>("[data-close]")?.focus();
+      }
+      return;
+    }
     editor.commands.setTextSelection({ from: error.from, to: error.to });
     await tick();
     const marked = document.querySelector(".spell-current");
@@ -59,8 +93,9 @@
     } catch {
       if (current === error) suggestions = [];
     }
-    if (!focusedOnce && current === error) {
+    if ((wantFocus || !focusedOnce) && current === error) {
       focusedOnce = true;
+      wantFocus = false;
       void focusFirst();
     }
   }
@@ -76,6 +111,7 @@
     if (view.pending || view.unavailable) return;
     const shown = current;
     if (shown && view.errors.some((e) => e.from === shown.from && e.word === shown.word)) return;
+    if (!shown && noneShown && view.errors.length === 0) return;
     void show(shown?.from ?? editor.state.selection.from);
   });
 
@@ -85,7 +121,19 @@
 
   async function focusFirst(): Promise<void> {
     await tick();
-    panel?.querySelector<HTMLElement>("[data-first]")?.focus();
+    (panel?.querySelector<HTMLElement>("[data-first]") ?? panel)?.focus();
+  }
+
+  /**
+   * The button just used is about to go away (the panel shows «Revisando…»
+   * while the text is checked again): keep the focus in the panel until the
+   * next word shows.
+   */
+  function next(message: string): void {
+    done = message;
+    wantFocus = true;
+    panel?.focus();
+    current = null; // the effect shows the next one
   }
 
   function use(word: string): void {
@@ -98,16 +146,13 @@
         return true;
       })
       .run();
-    said = t.changed.replace("{s}", word);
-    current = null; // the effect shows the next one
-    void focusFirst();
+    next(t.changed.replace("{s}", word));
   }
 
   function ignore(): void {
     if (!current) return;
     editor.commands.ignoreWord(current.word);
-    current = null;
-    void focusFirst();
+    next("");
   }
 
   async function add(): Promise<void> {
@@ -116,10 +161,8 @@
     try {
       await addPersonalWord(error.word);
       editor.commands.markCorrect(error.word);
-      said = t.added.replace("{w}", error.word);
       if (personal) personal = [...personal, error.word];
-      current = null;
-      void focusFirst();
+      next(t.added.replace("{w}", error.word));
     } catch (e) {
       announce(errorMessage(e), "error");
     }
@@ -171,7 +214,7 @@
   {:else if !current}
     <p class="ok"><span aria-hidden="true">✓</span> {t.none}</p>
   {:else}
-    <p class="word" role="status">
+    <p class="word" id="{uid}-word">
       <strong>{t.word.replace("{w}", current.word)}</strong>
       {#if index >= 0}
         <span class="muted">({t.position.replace("{i}", String(index + 1)).replace("{n}", String(view.errors.length))})</span>
@@ -191,6 +234,7 @@
               class="btn"
               data-first={i === 0 ? "" : undefined}
               aria-label={t.useSuggestion.replace("{s}", suggestion)}
+              aria-describedby="{uid}-word"
               onclick={() => use(suggestion)}
             >
               {suggestion}
@@ -200,8 +244,10 @@
       </ul>
     {/if}
     <div class="buttons">
-      <Button onclick={ignore} data-first={suggestions?.length ? undefined : ""}>{t.ignore}</Button>
-      <Button onclick={add}>{t.add}</Button>
+      <Button onclick={ignore} data-first={suggestions?.length ? undefined : ""} aria-describedby="{uid}-word">
+        {t.ignore}
+      </Button>
+      <Button onclick={add} aria-describedby="{uid}-word">{t.add}</Button>
       <Button onclick={skip}>{t.next}</Button>
     </div>
   {/if}
@@ -228,7 +274,7 @@
   </details>
 
   <div class="buttons close">
-    <Button onclick={onclose}>{t.close}</Button>
+    <Button onclick={onclose} data-close="">{t.close}</Button>
   </div>
 </section>
 

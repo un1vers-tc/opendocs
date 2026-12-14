@@ -161,9 +161,22 @@ describe("editor", () => {
     expect(await screen.findByText(es.editor.spell.word.replace("{w}", "kasa"), {}, { timeout: 3000 })).toBeTruthy();
     const fix = await screen.findByRole("button", { name: es.editor.spell.useSuggestion.replace("{s}", "casa") });
     await waitFor(() => expect(document.activeElement).toBe(fix));
+    // The word and its position are read out, and the suggestion says which word it fixes.
+    const panel = screen.getByRole("region", { name: es.editor.spell.title });
+    const live = within(panel).getAllByRole("status")[0]!;
+    await waitFor(() => expect(live.textContent).toBe("«kasa» no está en el diccionario. Palabra 1 de 1."));
+    expect(fix.getAttribute("aria-describedby")).toBeTruthy();
+    expect(document.getElementById(fix.getAttribute("aria-describedby")!)?.textContent).toContain("«kasa»");
     await noViolations();
+
+    // After the change the focus stays in the panel, never on a removed button.
     await fireEvent.click(fix);
-    expect(await screen.findByText(es.editor.spell.none)).toBeTruthy();
+    expect(panel.contains(document.activeElement)).toBe(true);
+    expect(await screen.findByText(es.editor.spell.none, {}, { timeout: 3000 })).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: es.editor.spell.close })),
+    );
+    expect(live.textContent).toBe(`${es.editor.spell.changed.replace("{s}", "casa")} ${es.editor.spell.none}`);
 
     await waitFor(() => expect(calls.some(([c]) => c === "odoc_save")).toBe(true), { timeout: 3000 });
     const saved = calls.find(([c]) => c === "odoc_save")![1]!;
