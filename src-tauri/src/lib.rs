@@ -6,6 +6,7 @@ mod files;
 mod lock;
 mod sync;
 mod templates;
+mod odoc;
 
 use commands::AppState;
 use opendocx_core::db::Db;
@@ -101,6 +102,14 @@ pub fn run() {
             templates::set_default_template,
             templates::delete_template,
             templates::export_dotx,
+            odoc::odoc_recent,
+            odoc::odoc_forget,
+            odoc::odoc_create,
+            odoc::odoc_open,
+            odoc::odoc_open_recent,
+            odoc::odoc_save,
+            odoc::odoc_save_as,
+            odoc::odoc_backup,
             lock::lock_status,
             lock::unlock,
             lock::recover_pin,
