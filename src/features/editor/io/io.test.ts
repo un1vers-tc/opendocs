@@ -180,6 +180,27 @@ describe("editor import of Markdown and text", () => {
     expect(decodeText(new Uint8Array([0x61, 0xf1, 0x6f]))).toBe("año");
   });
 
+  it("refuses a .docx that would unzip to too much (zip bomb) before unzipping it", async () => {
+    // A tiny zip whose directory says its one part is 200 MiB once unzipped.
+    const zip = new PizZip();
+    zip.file("word/document.xml", "x");
+    const bytes = zip.generate({ type: "uint8array", compression: "STORE" });
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let i = 0; i + 4 <= bytes.length; i++) {
+      const signature = view.getUint32(i, true);
+      if (signature === 0x04034b50) view.setUint32(i + 22, 200 * 1024 * 1024, true); // local header
+      if (signature === 0x02014b50) view.setUint32(i + 24, 200 * 1024 * 1024, true); // directory
+    }
+    await expect(importBytes("bomba.docx", bytes)).rejects.toHaveProperty("code", "import_too_big");
+    // Too many parts.
+    const many = new PizZip();
+    for (let i = 0; i <= 2000; i++) many.file(`word/media/p${i}.xml`, "");
+    await expect(importBytes("partes.docx", many.generate({ type: "uint8array" }))).rejects.toHaveProperty(
+      "code",
+      "import_too_big",
+    );
+  });
+
   it("refuses other kinds of file and damaged Word files", async () => {
     await expect(importBytes("virus.exe", new Uint8Array([1]))).rejects.toEqual(new ApiError({ code: "import_unsupported" }));
     await expect(importBytes("viejo.docx", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]))).rejects.toHaveProperty(

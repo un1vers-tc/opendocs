@@ -15,6 +15,7 @@ import mammoth from "mammoth";
 import MarkdownIt from "markdown-it";
 import PizZip from "pizzip";
 import { ApiError } from "../../../lib/api/errors";
+import { zipTooBig } from "../../../lib/export/template";
 import { EMPTY_CONTENT, sanitizeContent } from "../odoc";
 import { editorExtensions } from "../setup";
 import { PAGE_FIELD, PAGES_FIELD } from "./fields";
@@ -178,14 +179,8 @@ export function bandText(part: Document): string {
 }
 
 /** Header, footer and title of a .docx (default header/footer of the last section). */
-export function docxParts(bytes: Uint8Array): { header: string; footer: string; title: string } {
+export function docxParts(zip: PizZip): { header: string; footer: string; title: string } {
   const out = { header: "", footer: "", title: "" };
-  let zip: PizZip;
-  try {
-    zip = new PizZip(bytes);
-  } catch {
-    return out;
-  }
   const main = xml(zip, "word/document.xml");
   const rels = xml(zip, "word/_rels/document.xml.rels");
   if (main && rels) {
@@ -231,7 +226,12 @@ async function docxToHtml(bytes: Uint8Array): Promise<string> {
 
 const fail = (code: string) => new ApiError({ code });
 
-/** Converts the bytes of a picked file. Throws `ApiError` (import_unsupported, import_too_big, import_damaged). */
+/**
+ * Converts the bytes of a picked file. Throws `ApiError` (import_unsupported,
+ * import_too_big, import_damaged). A .docx is refused before anything is
+ * unzipped if its zip directory announces too many parts or too many bytes
+ * (a "zip bomb" would freeze the web view, worst on a phone).
+ */
 export async function importBytes(name: string, bytes: Uint8Array): Promise<ImportedDocument> {
   const kind = importKind(name);
   if (!kind) throw fail("import_unsupported");
@@ -246,13 +246,20 @@ export async function importBytes(name: string, bytes: Uint8Array): Promise<Impo
   }
   // A .docx is a ZIP; an old .doc renamed or a damaged file is not.
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw fail("import_damaged");
+  let zip: PizZip;
+  try {
+    zip = new PizZip(bytes);
+  } catch {
+    throw fail("import_damaged");
+  }
+  if (zipTooBig(zip)) throw fail("import_too_big");
   let html: string;
   try {
     html = await docxToHtml(bytes);
   } catch {
     throw fail("import_damaged");
   }
-  const parts = docxParts(bytes);
+  const parts = docxParts(zip);
   return {
     kind,
     title: parts.title || fallbackTitle,

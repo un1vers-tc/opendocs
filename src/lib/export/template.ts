@@ -157,9 +157,24 @@ function mainType(zip: PizZip): "docx" | "dotx" {
 }
 
 /** Most parts a real template has; more looks like a "zip bomb". */
-const MAX_PARTS = 2000;
+export const MAX_PARTS = 2000;
 /** Most bytes once unzipped (a "zip bomb" would fill the phone's memory). */
-const MAX_INFLATED = 100 * 1024 * 1024;
+export const MAX_INFLATED = 100 * 1024 * 1024;
+
+/**
+ * True if the package has more than MAX_PARTS parts or more than MAX_INFLATED
+ * bytes once unzipped. The sizes come from the zip directory, so nothing is
+ * unzipped to know it. Also used by the editor's .docx import.
+ */
+export function zipTooBig(zip: PizZip): boolean {
+  const names = Object.keys(zip.files);
+  if (names.length > MAX_PARTS) return true;
+  const inflated = names.reduce((sum, name) => {
+    const entry = zip.files[name] as unknown as { _data?: { uncompressedSize?: number } };
+    return sum + (entry._data?.uncompressedSize ?? 0);
+  }, 0);
+  return inflated > MAX_INFLATED;
+}
 const EXTERNAL = /TargetMode\s*=\s*["']External["']/i;
 const HYPERLINK = /Type\s*=\s*["'][^"']*\/hyperlink["']/i;
 const ALT_CHUNK = /Type\s*=\s*["'][^"']*\/aFChunk["']/i;
@@ -171,14 +186,8 @@ const ACTIVE_FIELD = /\b(DDE|DDEAUTO|INCLUDE|INCLUDETEXT|INCLUDEPICTURE|IMPORT|L
  * The saved copy loses the download mark, so Word would open it unprotected.
  */
 function checkPackage(zip: PizZip): void {
+  if (zipTooBig(zip)) throw new TemplateFileError("too_big");
   const names = Object.keys(zip.files);
-  if (names.length > MAX_PARTS) throw new TemplateFileError("too_big");
-  // Sizes from the zip directory, read before anything is unzipped.
-  const inflated = names.reduce((sum, name) => {
-    const entry = zip.files[name] as unknown as { _data?: { uncompressedSize?: number } };
-    return sum + (entry._data?.uncompressedSize ?? 0);
-  }, 0);
-  if (inflated > MAX_INFLATED) throw new TemplateFileError("too_big");
   const refuse = (): never => {
     throw new TemplateFileError("external");
   };
