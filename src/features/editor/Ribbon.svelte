@@ -130,11 +130,6 @@
     );
   }
 
-  function onMargins(value: string): void {
-    if (value === "custom") actions.pageSetup();
-    else actions.margins(value as MarginPreset);
-  }
-
   const value = (event: Event) => (event.currentTarget as HTMLSelectElement).value;
 </script>
 
@@ -245,11 +240,16 @@
         </label>
         <label class="pick">
           <span>{t.margins}</span>
-          <select data-roving value={marginPreset} onchange={(e) => onMargins(value(e))}>
+          <!-- Choosing never opens a dialog (WCAG 3.2.2): the arrows change the value
+               of a closed list. «Personalizados» is only shown; «Configurar
+               página…» edits them. -->
+          <select data-roving value={marginPreset} onchange={(e) => actions.margins(value(e) as MarginPreset)}>
             <option value="normal">{t.marginsNormal}</option>
             <option value="narrow">{t.marginsNarrow}</option>
             <option value="wide">{t.marginsWide}</option>
-            <option value="custom">{t.marginsCustom}</option>
+            {#if marginPreset === "custom"}
+              <option value="custom" disabled>{t.marginsCustom}</option>
+            {/if}
           </select>
         </label>
         <ToolButton label={t.pageSetup} glyph="⚙" onclick={actions.pageSetup} />

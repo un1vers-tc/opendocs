@@ -319,4 +319,25 @@ describe("editor", () => {
       delete (document as { visibilityState?: unknown }).visibilityState;
     }
   });
+
+  it("the «Márgenes» list never opens a dialog while you go through it", async () => {
+    const doc = newDocument("Márgenes raros");
+    doc.page.margins = { top: 20, right: 20, bottom: 20, left: 20 };
+    backend({ odoc_open_recent: () => ({ path: `${FOLDER}/Apuntes.odoc`, content: serialize(doc) }) });
+    render(EditorHome);
+    await fireEvent.click(await screen.findByRole("button", { name: "Apuntes" }));
+    await screen.findByRole("textbox", { name: es.editor.bodyLabel });
+    await fireEvent.click(screen.getByRole("tab", { name: es.editor.tabs.diseno }));
+
+    const margins = screen.getByRole("combobox", { name: es.editor.tools.margins }) as HTMLSelectElement;
+    const custom = within(margins).getByRole("option", { name: es.editor.tools.marginsCustom }) as HTMLOptionElement;
+    expect(margins.value).toBe("custom");
+    expect(custom.disabled).toBe(true);
+
+    await fireEvent.change(margins, { target: { value: "narrow" } });
+    expect(screen.queryByRole("dialog", { name: es.editor.pageSetup.title })).toBeNull();
+    expect(margins.value).toBe("narrow");
+    // Preset margins: «Personalizados» is no longer offered.
+    expect(within(margins).queryByRole("option", { name: es.editor.tools.marginsCustom })).toBeNull();
+  });
 });
