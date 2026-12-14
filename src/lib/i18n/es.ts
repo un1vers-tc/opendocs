@@ -541,6 +541,12 @@ export const es = {
       spelling: "Ortografía (F7)",
     },
     exported: "Guardado en {path}",
+    exporting: {
+      pdf: "Creando el PDF… Puede tardar un poco si el documento es largo.",
+      word: "Creando el documento de Word…",
+      html: "Creando la página web…",
+    },
+    exportBusy: "Espera: todavía se está creando el archivo anterior.",
     page: {
       header: "Encabezado",
       footer: "Pie de página",

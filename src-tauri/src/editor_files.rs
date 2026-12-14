@@ -10,6 +10,8 @@ use crate::commands::{open_db, AppState, CommandError};
 use crate::files::output_dir;
 use crate::odoc::not_a_device;
 use opendocx_export::editor::{editor_pdf, MAX_DOCUMENT_BYTES};
+use serde::Deserialize;
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, State};
 
@@ -135,22 +137,55 @@ fn save(
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
-/// Saves a .docx, .dotx or .html built by the UI. `format` is the extension;
-/// `title` names the file. Returns the path, or `None` if cancelled.
+/// What the UI says about the bytes it sends.
+#[derive(Debug, Deserialize, PartialEq)]
+struct ExportHead {
+    /// The extension.
+    format: String,
+    /// Names the file.
+    title: String,
+}
+
+/// Longest JSON head accepted (a title has at most a few hundred characters).
+const MAX_HEAD: usize = 4096;
+
+/// Splits the raw body of `editor_save_export`: the JSON head's length
+/// (u32, little endian), the head, then the file (no JSON array of numbers,
+/// which is about four times bigger).
+fn unframe(body: &[u8]) -> Option<(ExportHead, &[u8])> {
+    let length = u32::from_le_bytes(body.get(..4)?.try_into().ok()?) as usize;
+    if length > MAX_HEAD {
+        return None;
+    }
+    let head = serde_json::from_slice(body.get(4..4 + length)?).ok()?;
+    Some((head, &body[4 + length..]))
+}
+
+/// The bytes of a request body: raw on computers; Android's web view cannot
+/// send raw bodies, so Tauri turns them into a JSON array of numbers there.
+fn body_bytes(body: &tauri::ipc::InvokeBody) -> Option<Cow<'_, [u8]>> {
+    match body {
+        tauri::ipc::InvokeBody::Raw(bytes) => Some(Cow::Borrowed(bytes)),
+        tauri::ipc::InvokeBody::Json(value) => Vec::<u8>::deserialize(value).ok().map(Cow::Owned),
+    }
+}
+
+/// Saves a .docx, .dotx or .html built by the UI, sent as a raw body (see
+/// `unframe`). Returns the path, or `None` if cancelled.
 #[tauri::command(async)]
 pub fn editor_save_export(
     app: AppHandle,
     state: State<'_, AppState>,
-    format: String,
-    title: String,
-    bytes: Vec<u8>,
+    request: tauri::ipc::Request<'_>,
 ) -> Result<Option<String>, CommandError> {
     drop(open_db(&state)?); // refuses while the app is locked
-    if format == "pdf" {
+    let body = body_bytes(request.body()).ok_or_else(|| failed("export_failed"))?;
+    let (head, bytes) = unframe(&body).ok_or_else(|| failed("export_failed"))?;
+    if head.format == "pdf" {
         return Err(failed("export_failed")); // the PDF is built here, see below
     }
-    check_export(&format, &bytes)?;
-    save(&app, &state, &format, &title, &bytes)
+    check_export(&head.format, bytes)?;
+    save(&app, &state, &head.format, &head.title, bytes)
 }
 
 /// Builds the tagged PDF of a `.odoc` document (its JSON text) and saves it.
@@ -191,5 +226,31 @@ mod tests {
         assert!(check_export("html", b"<!DOCTYPE html><html lang=\"es\">").is_ok());
         assert!(check_export("html", b"<script>").is_err());
         assert!(check_export("exe", b"MZ").is_err());
+    }
+
+    #[test]
+    fn unframes_the_raw_export_body() {
+        let head = br#"{"format":"docx","title":"Tema 1: redes"}"#;
+        let mut body = (head.len() as u32).to_le_bytes().to_vec();
+        body.extend_from_slice(head);
+        body.extend_from_slice(b"PK\x03\x04");
+        let (got, bytes) = unframe(&body).unwrap();
+        assert_eq!(got.format, "docx");
+        assert_eq!(got.title, "Tema 1: redes");
+        assert_eq!(bytes, b"PK\x03\x04");
+        // Short, oversized or broken heads are refused.
+        assert!(unframe(&body[..3]).is_none());
+        assert!(unframe(&body[..10]).is_none());
+        assert!(unframe(&[255, 255, 255, 255, b'{']).is_none());
+        let mut broken = 2u32.to_le_bytes().to_vec();
+        broken.extend_from_slice(b"{}");
+        assert!(unframe(&broken).is_none());
+        // Android sends the same body as a JSON array of numbers.
+        use tauri::ipc::InvokeBody;
+        let raw = InvokeBody::Raw(body.clone());
+        let json = InvokeBody::Json(serde_json::json!(body));
+        assert_eq!(body_bytes(&raw).unwrap().as_ref(), body.as_slice());
+        assert_eq!(body_bytes(&json).unwrap().as_ref(), body.as_slice());
+        assert!(body_bytes(&InvokeBody::Json(serde_json::json!({ "bytes": [1] }))).is_none());
     }
 }

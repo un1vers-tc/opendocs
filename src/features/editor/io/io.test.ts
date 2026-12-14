@@ -1,13 +1,17 @@
 import type { JSONContent } from "@tiptap/core";
 import PizZip from "pizzip";
-import { describe, expect, it } from "vitest";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { afterEach, describe, expect, it } from "vitest";
 import sample from "../../../../tests/fixtures/editor-sample.json";
 import { ApiError } from "../../../lib/api/errors";
+import { es } from "../../../lib/i18n/es";
+import { getToasts } from "../../../lib/ui/toast.svelte";
 import { CLASS_STYLE, parseOdoc, type OdocDocument } from "../odoc";
 import { buildDocx, buildDotx } from "./docx";
 import { splitFields } from "./fields";
 import { buildHtml } from "./html";
 import { decodeText, importBytes } from "./import";
+import { exportHtml, exportPdf } from "./index";
 
 const doc = (): OdocDocument => parseOdoc(JSON.stringify(sample));
 
@@ -221,5 +225,40 @@ describe("editor io helpers", () => {
       { field: "pages" },
     ]);
     expect(splitFields("{otra}")).toEqual([{ text: "{otra}" }]);
+  });
+});
+
+describe("saving exports", () => {
+  afterEach(() => {
+    clearMocks();
+    delete (globalThis as { isTauri?: boolean }).isTauri;
+  });
+
+  it("sends raw bytes, says it is working and runs one export at a time", async () => {
+    (globalThis as { isTauri?: boolean }).isTauri = true;
+    const bodies: unknown[] = [];
+    let finish: (path: string) => void = () => {};
+    mockIPC((command, args) => {
+      if (command === "editor_export_pdf") return new Promise<string>((resolve) => (finish = resolve));
+      bodies.push(args);
+      return "/datos/Trabajo.html";
+    });
+    const pdf = exportPdf(doc());
+    expect(getToasts().map((t) => t.text)).toContain(es.editor.exporting.pdf);
+    // A second click while the PDF is being made only says to wait.
+    expect(await exportHtml(doc())).toBeNull();
+    expect(getToasts().map((t) => t.text)).toContain(es.editor.exportBusy);
+    finish("/datos/Trabajo.pdf");
+    expect(await pdf).toBe("/datos/Trabajo.pdf");
+
+    expect(await exportHtml(doc())).toBe("/datos/Trabajo.html");
+    const body = bodies[0] as Uint8Array;
+    expect(body).toBeInstanceOf(Uint8Array);
+    const length = new DataView(body.buffer, body.byteOffset).getUint32(0, true);
+    expect(JSON.parse(new TextDecoder().decode(body.subarray(4, 4 + length)))).toEqual({
+      format: "html",
+      title: "Trabajo de redes: VLAN",
+    });
+    expect(new TextDecoder().decode(body.subarray(4 + length, 4 + length + 15))).toBe("<!DOCTYPE html>");
   });
 });
