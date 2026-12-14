@@ -32,7 +32,7 @@
 - Rectificativa: una acción «Corregir o anular» crea un borrador con las líneas en negativo (rectificación por diferencias); para corregir solo una parte se editan las líneas antes de emitir
 
 ## Problemas abiertos
-- Sin acceso a GitHub en esta sesión (token de `gh` inválido, sin remoto): el repo público `un1vers-tc/opendocx` no está creado; commits solo locales
+- GitHub: remoto `origin` = `un1vers-tc/opendocs` (la app sigue llamándose opendocx). `gh` no funciona (token inválido): solo `git push`; las Actions las comprueba el usuario en GitHub
 - Sin SDK de Android ni Windows aquí: esos builds van por CI y los verifica el usuario; el keystore lo crea el usuario en su máquina
 - Pendiente de la revisión de la Fase 2: L5 hecho pero sin probar en Windows/Android
 - `licenses:check` aún no lista las librerías Android (Gradle) que van dentro del APK
