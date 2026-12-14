@@ -16,3 +16,5 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 sha2 = "0.11"
 argon2 = "0.6"
 getrandom = "0.4"
+# Checks the address of the optional AI service (already in the tree through reqwest).
+url = "2"
