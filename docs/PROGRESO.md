@@ -19,7 +19,7 @@
 - **Fase 4:** fusionadas en main la pantalla del editor 4.1–4.7 + 4.11 (TipTap; recientes, autoguardado 1,5 s, copias cada 5 min ×10, cinta con pestañas, vista A4 con encabezado/pie `{página}`/`{páginas}`, buscar/reemplazar, corrector spellbook + RLA-ES dentro del binario, «Trabajo de clase») y abrir/exportar 4.8–4.10 (`expert`: .docx/.txt/.md → editor; .docx/.dotx/HTML/PDF Typst). 430 Vitest pasan. `expert` hace que las exportaciones usen `style` (letra, tamaño, interlineado, alineación). Página de progreso para el usuario: artefacto «opendocx · progreso». Hoja 5.1–5.3 parada en `worktree-agent-ad97d14784ae4899a`
 
 ## Siguiente paso exacto
-1. Fase 4: fusionar la rama del `expert` (exportar con `style`), comprobar todo, subir main, revisión del `architect` → `docs/REVIEW-phase4.md`, corregir. Actualizar el artefacto de progreso tras cada paso. El usuario puede probar el APK con `docs/PRUEBAS-DISPOSITIVO.md` cuando quiera
+1. Fase 4: exportar con `style` fusionado; `docs/REVIEW-phase4.md` (0 BLOCKER, 3 HIGH, 7 MEDIUM, 15 LOW). Dos agentes corrigen en sus ramas: pantalla (H1, H2, M1, M2, M4–M6, L2, L8, L10, L14) y `expert` (H3/4.12, M3, M7, L3–L7, L9, L11–L13). Al terminar: fusionar, comprobar, subir, cerrar la Fase 4. Actualizar el artefacto de progreso tras cada paso. El usuario puede probar el APK con `docs/PRUEBAS-DISPOSITIVO.md` cuando quiera
 2. LOW pendientes de REVIEW-phase1 (L10) cuando haya hueco
 
 ## Decisiones
