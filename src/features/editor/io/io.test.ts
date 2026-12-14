@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { JSONContent } from "@tiptap/core";
 import PizZip from "pizzip";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
@@ -40,8 +42,8 @@ describe("editor .docx export and import", () => {
     expect(part(bytes, "word/styles.xml")).toContain('w:lang w:val="es-ES"');
     const footers = Object.keys(new PizZip(bytes).files).filter((f) => /^word\/footer\d*\.xml$/.test(f));
     const footer = footers.map((f) => part(bytes, f)).join("");
-    expect(footer).toMatch(/PAGE/);
-    expect(footer).toMatch(/NUMPAGES/);
+    expect(footer).toMatch(/<w:instrText[^>]*>\s*PAGE\s*</);
+    expect(footer).toMatch(/<w:instrText[^>]*>\s*NUMPAGES\s*</);
     expect(part(bytes, "docProps/core.xml")).toContain("Trabajo de redes: VLAN");
   });
 
@@ -73,6 +75,25 @@ describe("editor .docx export and import", () => {
     expect(marks).toEqual(
       expect.arrayContaining(["bold:sin cables nuevos", "italic:cursiva", "underline:subrayado", "link:enlace"]),
     );
+  });
+
+  it("reads a .docx saved by LibreOffice: page fields, no metafile, no javascript: link, no remote image", async () => {
+    // tests/fixtures/editor-libreoffice.docx: invented text, saved by LibreOffice 24.2 from a flat ODT.
+    const file = readFileSync(join(__dirname, "../../../../tests/fixtures/editor-libreoffice.docx"));
+    const imported = await importBytes("practica.docx", new Uint8Array(file));
+    expect(imported.title).toBe("Práctica inventada");
+    expect(imported.footer).toBe("Página {página} de {páginas}");
+    expect(nodes(imported.content, "heading").map(text)).toEqual(["Práctica inventada"]);
+    const links = nodes(imported.content, "text").flatMap((t) =>
+      (t.marks ?? []).filter((m) => m.type === "link").map((m) => [t.text, m.attrs?.href]),
+    );
+    expect(links).toEqual([["seguro", "https://example.org/apuntes"]]);
+    expect(nodes(imported.content, "text").map((t) => t.text).join("")).toContain("enlace peligroso");
+    // The EMF picture (Word cannot be shown here) and the linked one are not kept.
+    expect(nodes(imported.content, "image")).toEqual([]);
+    const json = JSON.stringify(imported.content);
+    expect(json).not.toContain("javascript:");
+    expect(json).not.toContain("remota.png");
   });
 
   it("writes landscape pages and a .dotx whose main part is a template", async () => {
