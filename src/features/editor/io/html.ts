@@ -169,22 +169,29 @@ function band(text: string, tag: "header" | "footer"): string {
   return lines.length > 0 ? `<${tag}>\n${lines.map((l) => `<p>${escapeHtml(l)}</p>`).join("\n")}\n</${tag}>\n` : "";
 }
 
+/**
+ * Fixed colours, light and dark (system colours such as GrayText are too pale
+ * in some browsers): text ≥ 7:1, header and footer ≥ 4.5:1, lines ≥ 3:1.
+ */
 const STYLE = `
-:root { color-scheme: light dark; }
-body { max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
-header, footer { color: GrayText; font-size: 0.9em; text-align: center; }
-header { border-bottom: 1px solid GrayText; margin-bottom: 1.5rem; }
-footer { border-top: 1px solid GrayText; margin-top: 1.5rem; }
+:root { color-scheme: light dark; --text: #1a1a1a; --page: #ffffff; --muted: #4d4d4d; --line: #767676; --link: #0b57d0; }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #f0f0f0; --page: #121212; --muted: #c4c4c4; --line: #8f8f8f; --link: #a8c7fa; }
+}
+body { max-width: 48rem; margin: 2rem auto; padding: 0 1rem; color: var(--text); background: var(--page); }
+header, footer { color: var(--muted); font-size: 0.9em; text-align: center; }
+header { border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; }
+footer { border-top: 1px solid var(--line); margin-top: 1.5rem; }
 h1, h2, h3 { font-weight: bold; text-align: left; }
 h1 { font-size: 1.5em; } h2 { font-size: 1.25em; } h3 { font-size: 1.1em; }
 table { border-collapse: collapse; width: 100%; margin: 1em 0; }
-th, td { border: 1px solid GrayText; padding: 0.3em 0.5em; text-align: left; vertical-align: top; }
+th, td { border: 1px solid var(--line); padding: 0.3em 0.5em; text-align: left; vertical-align: top; }
 th p, td p { margin: 0; }
 img { max-width: 100%; height: auto; }
 blockquote { margin-left: 1.27cm; font-style: italic; }
 pre { background: rgba(127, 127, 127, 0.12); padding: 0.6em; overflow-x: auto; white-space: pre-wrap; }
 code, pre { font-family: "Liberation Mono", "Courier New", Courier, monospace; }
-a { color: LinkText; }
+a { color: var(--link); }
 @media print { body { max-width: none; margin: 0; } }
 `;
 

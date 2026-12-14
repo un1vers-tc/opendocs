@@ -124,6 +124,9 @@ describe("editor HTML export", () => {
     expect(html).toContain("&lt;b&gt; &amp; &quot;c&quot;");
     expect(html).toContain('<a href="https://example.org/vlan" rel="noopener noreferrer">');
     expect(html).toContain("<header>\n<p>Alumna Inventada — ASIR 1</p>\n</header>");
+    // Fixed colours with a dark variant (GrayText is 3.9:1 in some browsers).
+    expect(html).not.toContain("GrayText");
+    expect(html).toContain("@media (prefers-color-scheme: dark)");
     // Page numbers mean nothing on a web page.
     expect(html).not.toContain("{página}");
     expect(html).not.toContain("<footer>");
