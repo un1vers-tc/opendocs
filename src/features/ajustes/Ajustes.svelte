@@ -3,6 +3,7 @@
   import { getAppInfo, type AppInfo } from "../../lib/api/app";
   import ThemeToggle from "../../lib/ui/ThemeToggle.svelte";
   import SyncSettings from "../sync/SyncSettings.svelte";
+  import AiSettings from "./AiSettings.svelte";
   import BackupSettings from "./BackupSettings.svelte";
   import IssuerSettings from "./IssuerSettings.svelte";
   import LockSettings from "./LockSettings.svelte";
@@ -33,6 +34,7 @@
   <LockSettings />
   <SyncSettings />
   <BackupSettings />
+  <AiSettings />
 
   <div class="card">
     <h3>{es.ajustes.appearance}</h3>
