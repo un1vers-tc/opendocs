@@ -993,6 +993,19 @@ export const es = {
     licenseDetail: "Software libre, sin garantía. Puedes usarlo, estudiarlo, modificarlo y compartirlo.",
     copyright: "© 2026 autores de opendocx.",
     trademarks: "Word y Excel son marcas de Microsoft. opendocx no está afiliado a Microsoft.",
+    viewLicense: "Ver licencia",
+    viewThirdParty: "Ver licencias de terceros",
+    licenseTitle: "Licencia de opendocx",
+    licenseIntro:
+      "Es el texto oficial de la GPL, versión 3 o posterior, en inglés. En resumen: puedes usar, estudiar, cambiar y compartir opendocx. Si compartes una versión cambiada, debe llevar la misma licencia y su código. No tiene garantía.",
+    licenseTextLabel: "Texto de la licencia",
+    thirdPartyTitle: "Licencias de terceros",
+    thirdPartyIntro:
+      "opendocx incluye programas, tipos de letra y un diccionario hechos por otras personas. Aquí están sus licencias y avisos, en inglés. Pulsa un nombre para ver su texto.",
+    thirdPartyListLabel: "Lista de licencias de terceros",
+    thirdPartyMore: "y {n} más",
+    licenseLoading: "Cargando el texto…",
+    licenseLoadError: "No se ha podido abrir el texto. Cierra y abre opendocx.",
   },
   /** Messages for the error codes of the Rust core (src/lib/api/errors.ts). */
   errors: {
