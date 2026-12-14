@@ -6,7 +6,6 @@ mod editor_files;
 mod files;
 mod lock;
 mod odoc;
-mod sheets;
 mod spell;
 mod sync;
 mod templates;
