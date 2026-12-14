@@ -17,9 +17,21 @@ const ALLOWED = new Set([
   "MIT", "MIT-0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "0BSD", "Zlib",
   "MPL-2.0", "Unicode-3.0", "Unicode-DFS-2016", "CC0-1.0", "Unlicense", "BSL-1.0",
   "BlueOak-1.0.0", "Python-2.0", "CC-BY-4.0", "OFL-1.1",
+  // The FSF lists the Python Software Foundation License 2.0 as GPL-compatible
+  // (argparse: command-line parser of mammoth and markdown-it, not in the app bundle).
+  "PSF-2.0",
   "GPL-3.0", "GPL-3.0-only", "GPL-3.0-or-later", "GPL-2.0-or-later",
   "LGPL-2.1-or-later", "LGPL-3.0", "LGPL-3.0-only", "LGPL-3.0-or-later",
 ]);
+
+/**
+ * Manual overrides: packages whose metadata names their licence imprecisely.
+ * Each one says why; the licence comes from the package's own licence file.
+ */
+const CLARIFIED = {
+  // package.json says "BSD"; its LICENSE file is the BSD-2-Clause text (dependency of mammoth through lop).
+  "duck@0.1.12": "BSD-2-Clause",
+};
 
 /** True if the SPDX expression can be satisfied with allowed licences only. */
 export function isAllowed(expression) {
@@ -74,7 +86,7 @@ function npmPackages() {
       rows.push({
         name: p.name,
         version: (p.versions ?? [p.version]).join(", "),
-        license,
+        license: (p.versions ?? [p.version]).map((v) => CLARIFIED[`${p.name}@${v}`]).find(Boolean) ?? license,
         dirs: p.paths ?? (p.path ? [p.path] : []),
       });
     }
@@ -139,7 +151,7 @@ opendocx is GPL-3.0-or-later (see LICENSE). The list of packages and their
 licences is in THIRD_PARTY_LICENSES.md; the texts they ship are below.
 
 ${line}
-Liberation Sans and Liberation Serif fonts (embedded in the PDF exporter)
+Liberation Sans, Serif and Mono fonts (embedded in the PDF exporter)
 ${line}
 
 ${fonts}
@@ -179,7 +191,7 @@ opendocx is licensed under GPL-3.0-or-later. Every dependency below has a licenc
 that can be combined with it; the check fails when one does not. This list covers
 build tools and development dependencies as well as what is shipped.
 
-Fonts: Arial is not bundled. Liberation Sans and Liberation Serif 2.x (SIL OFL-1.1,
+Fonts: Arial is not bundled. Liberation Sans, Serif and Mono 2.x (SIL OFL-1.1,
 © 2012 Red Hat, Inc., © 2010 Google Corporation) are embedded in the PDF exporter as
 metric-compatible fonts; their licence text is in crates/export/fonts/OFL.txt.
 

@@ -804,6 +804,10 @@ export const es = {
       backup_different_installation:
         "Esta copia es de otra instalación de opendocx y no se puede fusionar. Usa «Restaurar» si quieres sustituir los datos.",
       backup_needs_file: "Algo ha fallado. Cierra y abre opendocx.",
+      import_unsupported:
+        "Este tipo de archivo no se puede abrir. Elige un documento de Word (.docx), de texto (.txt) o Markdown (.md). Si es un .doc antiguo, guárdalo antes como .docx en Word o LibreOffice.",
+      import_damaged: "No se ha podido leer el archivo. Puede que esté dañado o protegido con contraseña.",
+      import_too_big: "El archivo es demasiado grande para abrirlo (más de 50 MB).",
       network:
         "No se ha podido conectar con el otro dispositivo. Comprueba que los dos están encendidos, con opendocx abierto y en la misma wifi.",
       timeout:

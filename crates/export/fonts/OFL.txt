@@ -1,4 +1,4 @@
-Liberation Sans (fonts-liberation, version 2.x)
+Liberation Sans, Serif and Mono (fonts-liberation, version 2.x)
 Copyright:
  Digitized data copyright (c) 2010 Google Corporation with Reserved Font Arimo, Tinos and Cousine.
  Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation.

@@ -1,0 +1,180 @@
+import type { JSONContent } from "@tiptap/core";
+import PizZip from "pizzip";
+import { describe, expect, it } from "vitest";
+import sample from "../../../../tests/fixtures/editor-sample.json";
+import { ApiError } from "../../../lib/api/errors";
+import { unframePicked } from "../../../lib/api/editorFiles";
+import { parseOdoc, type OdocDocument } from "../odoc";
+import { buildDocx, buildDotx } from "./docx";
+import { splitFields } from "./fields";
+import { buildHtml } from "./html";
+import { decodeText, importBytes } from "./import";
+
+const doc = (): OdocDocument => parseOdoc(JSON.stringify(sample));
+
+function nodes(root: JSONContent, type: string): JSONContent[] {
+  const found = root.type === type ? [root] : [];
+  return found.concat(...(root.content ?? []).map((c) => nodes(c, type)));
+}
+
+const text = (node: JSONContent): string =>
+  node.type === "text" ? (node.text ?? "") : (node.content ?? []).map(text).join("");
+
+function part(bytes: Uint8Array, path: string): string {
+  return new PizZip(bytes).file(path)?.asText() ?? "";
+}
+
+describe("editor .docx export and import", () => {
+  it("writes real headings, list numbering, a header row, alt text, page fields and es-ES", async () => {
+    const bytes = await buildDocx(doc());
+    const body = part(bytes, "word/document.xml");
+    expect(body).toContain('w:pStyle w:val="Heading1"');
+    expect(body).toContain('w:pStyle w:val="Heading2"');
+    expect(body).toContain("<w:tblHeader/>");
+    expect(body).toContain('descr="Esquema de la red con dos VLAN"');
+    expect(body).toContain("w:numPr");
+    expect(body).toContain('w:pStyle w:val="Quote"');
+    expect(part(bytes, "word/styles.xml")).toContain('w:lang w:val="es-ES"');
+    const footers = Object.keys(new PizZip(bytes).files).filter((f) => /^word\/footer\d*\.xml$/.test(f));
+    const footer = footers.map((f) => part(bytes, f)).join("");
+    expect(footer).toMatch(/PAGE/);
+    expect(footer).toMatch(/NUMPAGES/);
+    expect(part(bytes, "docProps/core.xml")).toContain("Trabajo de redes: VLAN");
+  });
+
+  it("round-trips through mammoth: headings, lists, table header, image alt, header and footer", async () => {
+    const imported = await importBytes("trabajo.docx", await buildDocx(doc()));
+    const content = imported.content;
+    expect(imported.title).toBe("Trabajo de redes: VLAN");
+    expect(imported.header).toBe("Alumna Inventada — ASIR 1");
+    expect(imported.footer).toBe("Página {página} de {páginas}");
+
+    const headings = nodes(content, "heading").map((h) => [h.attrs?.level, text(h)]);
+    expect(headings).toEqual([
+      [1, "Redes locales virtuales"],
+      [2, "Ventajas"],
+      [3, "Tabla de puertos"],
+    ]);
+    expect(nodes(content, "bulletList")).toHaveLength(1);
+    expect(nodes(content, "orderedList")).toHaveLength(1);
+    expect(nodes(content, "listItem").map(text)).toContain("Dominios más pequeños");
+    const [table] = nodes(content, "table");
+    expect(table && nodes(table, "tableHeader").map(text)).toEqual(["Puerto", "VLAN"]);
+    expect(table && nodes(table, "tableCell").map(text)).toEqual(["Fa0/1", "10"]);
+    const [image] = nodes(content, "image");
+    expect(image?.attrs?.alt).toBe("Esquema de la red con dos VLAN");
+    expect(String(image?.attrs?.src)).toMatch(/^data:image\/png;base64,/);
+    expect(nodes(content, "blockquote").map(text)).toEqual(["Cita de ejemplo."]);
+    expect(nodes(content, "codeBlock").map(text)).toEqual(["vlan 10\n name ALUMNOS"]);
+    const marks = nodes(content, "text").flatMap((t) => (t.marks ?? []).map((m) => `${m.type}:${t.text}`));
+    expect(marks).toEqual(
+      expect.arrayContaining(["bold:sin cables nuevos", "italic:cursiva", "underline:subrayado", "link:enlace"]),
+    );
+  });
+
+  it("writes landscape pages and a .dotx whose main part is a template", async () => {
+    const landscape = doc();
+    landscape.page.orientation = "landscape";
+    const body = part(await buildDocx(landscape), "word/document.xml");
+    expect(body).toMatch(/w:orient="landscape"/);
+    expect(body).toMatch(/w:w="16838"/);
+    const dotx = await buildDotx(doc());
+    expect(part(dotx, "[Content_Types].xml")).toContain("wordprocessingml.template.main+xml");
+  });
+});
+
+describe("editor HTML export", () => {
+  it("is a standalone Spanish page with title, header row scopes and alt text", () => {
+    const html = buildHtml(doc());
+    expect(html.startsWith("<!DOCTYPE html>\n<html lang=\"es\">")).toBe(true);
+    expect(html).toContain("<title>Trabajo de redes: VLAN</title>");
+    expect(html).toContain("default-src 'none'");
+    expect(html).toContain('<h1 style="text-align: center">Redes locales virtuales</h1>');
+    expect(html).toContain('<thead>\n<tr><th scope="col"><p>Puerto</p></th>');
+    expect(html).toContain('alt="Esquema de la red con dos VLAN"');
+    expect(html).toContain("&lt;b&gt; &amp; &quot;c&quot;");
+    expect(html).toContain('<a href="https://example.org/vlan" rel="noopener noreferrer">');
+    expect(html).toContain("<header>\n<p>Alumna Inventada — ASIR 1</p>\n</header>");
+    // Page numbers mean nothing on a web page.
+    expect(html).not.toContain("{página}");
+    expect(html).not.toContain("<footer>");
+  });
+
+  it("drops unsafe links and remote images", () => {
+    const unsafe = doc();
+    unsafe.content = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] }] },
+        { type: "image", attrs: { src: "https://example.org/a.png", alt: "remota" } },
+      ],
+    };
+    const html = buildHtml(unsafe);
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("example.org");
+    expect(html).toContain("<p>[remota]</p>");
+  });
+});
+
+describe("editor import of Markdown and text", () => {
+  it("converts Markdown and keeps nothing active or remote", async () => {
+    const md = [
+      "# Tema 1",
+      "",
+      "Texto con **negrita** y [enlace](https://example.org).",
+      "",
+      "- uno",
+      "- dos",
+      "",
+      "| A | B |",
+      "|---|---|",
+      "| 1 | 2 |",
+      "",
+      "<script>alert(1)</script>",
+      "",
+      "![remota](https://example.org/x.png)",
+    ].join("\n");
+    const imported = await importBytes("apuntes.md", new TextEncoder().encode(md));
+    expect(imported.title).toBe("apuntes");
+    const json = JSON.stringify(imported.content);
+    expect(nodes(imported.content, "heading").map(text)).toEqual(["Tema 1"]);
+    expect(nodes(imported.content, "bulletList")).toHaveLength(1);
+    expect(nodes(imported.content, "tableHeader").map(text)).toEqual(["A", "B"]);
+    expect(json).not.toContain("example.org/x.png");
+    // Raw HTML is shown as text, never run.
+    expect(nodes(imported.content, "text").map((t) => t.text).join("")).toContain("<script>alert(1)</script>");
+  });
+
+  it("reads text files line by line, also in windows-1252", async () => {
+    const imported = await importBytes("notas.TXT", new TextEncoder().encode("﻿uno\r\n\r\ndos\n"));
+    expect(imported.content.content?.map(text)).toEqual(["uno", "", "dos"]);
+    expect(decodeText(new Uint8Array([0x61, 0xf1, 0x6f]))).toBe("año");
+  });
+
+  it("refuses other kinds of file and damaged Word files", async () => {
+    await expect(importBytes("virus.exe", new Uint8Array([1]))).rejects.toEqual(new ApiError({ code: "import_unsupported" }));
+    await expect(importBytes("viejo.docx", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]))).rejects.toHaveProperty(
+      "code",
+      "import_damaged",
+    );
+  });
+});
+
+describe("editor io helpers", () => {
+  it("splits page fields with or without accent", () => {
+    expect(splitFields("Página {página} de {PAGINAS}")).toEqual([
+      { text: "Página " },
+      { field: "page" },
+      { text: " de " },
+      { field: "pages" },
+    ]);
+    expect(splitFields("{otra}")).toEqual([{ text: "{otra}" }]);
+  });
+
+  it("unframes the picked file", () => {
+    const name = new TextEncoder().encode("ñ.md");
+    const framed = new Uint8Array([name.length, 0, 0, 0, ...name, 35, 32, 72]);
+    expect(unframePicked(framed)).toEqual({ name: "ñ.md", bytes: new Uint8Array([35, 32, 72]) });
+    expect(unframePicked(new Uint8Array())).toBeNull();
+  });
+});

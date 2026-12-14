@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+base64 = "0.22"
 opendocx-core.workspace = true
 rust_xlsxwriter = "0.105"
 serde.workspace = true

@@ -30,13 +30,17 @@
     "@tiptap/starter-kit": "^3.35.2",
     "docx": "^9.16.2",
     "docxtemplater": "^3.71.2",
+    "dompurify": "^3.5.1",
     "jsqr": "^1.4.0",
+    "mammoth": "^1.13.1",
+    "markdown-it": "^15.0.3",
     "pizzip": "^3.3.0"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
     "@tauri-apps/cli": "^2",
     "@testing-library/svelte": "^5.4.2",
+    "@types/markdown-it": "^14.2.0",
     "@types/node": "^22",
     "axe-core": "^4.14.1",
     "jsdom": "^31.0.1",
