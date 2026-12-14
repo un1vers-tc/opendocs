@@ -47,10 +47,6 @@ export function rectOf(a: Cell, b: Cell): Rect {
   };
 }
 
-export function inRect(rect: Rect, row: number, col: number): boolean {
-  return row >= rect.top && row <= rect.bottom && col >= rect.left && col <= rect.right;
-}
-
 export function rectSize(rect: Rect): number {
   return (rect.bottom - rect.top + 1) * (rect.right - rect.left + 1);
 }

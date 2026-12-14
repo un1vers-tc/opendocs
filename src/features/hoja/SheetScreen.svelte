@@ -22,14 +22,12 @@
   import {
     cellName,
     columnName,
-    inRect,
     parseCellName,
     parseRect,
     rectName,
     rectOf,
     rectSize,
     type Cell,
-    type Rect,
   } from "./address";
   import { createEngine, type SheetEngine } from "./engine";
   import { errorExplanation } from "./explain";
@@ -75,6 +73,25 @@
   const formats = new Map(Object.entries(start.formats));
   let filled = $state(cells.size);
   let views = $state<CellView[][]>([]);
+
+  /**
+   * What each row shows of the selection: the active column, the column being
+   * edited, the selected columns and the active cell's name for screen
+   * readers (-1 / "" when none). Only the rows that change are written, so
+   * moving the selection updates two rows, not every cell (big sheets on a
+   * phone stay quick).
+   */
+  interface RowMark {
+    active: number;
+    edit: number;
+    from: number;
+    to: number;
+    label: string;
+  }
+  const NO_MARK: RowMark = { active: -1, edit: -1, from: -1, to: -1, label: "" };
+  let marks = $state<RowMark[]>([]);
+  /** Rows marked last time (plain: only the effect below reads it). */
+  let markedRows: number[] = [];
   let engine = $state.raw<SheetEngine | null>(null);
   let loadFailed = $state(false);
 
@@ -148,6 +165,39 @@
 
   const activeLabel = $derived(describe(active.row, active.col, activeView, activeRaw));
 
+  $effect.pre(() => {
+    const list = marks;
+    const block = rect;
+    const at = active;
+    const editing = mode === "cell";
+    const label = activeLabel;
+    untrack(() => {
+      const next = new Map<number, RowMark>();
+      for (let r = block.top; r <= block.bottom && r < list.length; r++) {
+        next.set(r, { ...NO_MARK, from: block.left, to: block.right });
+      }
+      if (at.row < list.length) {
+        const row = next.get(at.row) ?? { ...NO_MARK };
+        row.active = at.col;
+        row.edit = editing ? at.col : -1;
+        row.label = editing ? "" : label;
+        next.set(at.row, row);
+      }
+      for (const r of new Set([...markedRows, ...next.keys()])) {
+        const target = list[r];
+        if (!target) continue;
+        const want = next.get(r) ?? NO_MARK;
+        // Only changed fields are written, so only their cells update.
+        if (target.active !== want.active) target.active = want.active;
+        if (target.edit !== want.edit) target.edit = want.edit;
+        if (target.from !== want.from) target.from = want.from;
+        if (target.to !== want.to) target.to = want.to;
+        if (target.label !== want.label) target.label = want.label;
+      }
+      markedRows = [...next.keys()];
+    });
+  });
+
   function snapshot(): OhojaSheet {
     return {
       format: OHOJA_FORMAT,
@@ -211,6 +261,13 @@
 
   // ---- Loading ----
 
+  /** Builds every cell's view again (the sheet opened or grew). */
+  function redraw(): void {
+    views = allViews();
+    marks = Array.from({ length: rows }, () => ({ ...NO_MARK }));
+    markedRows = [];
+  }
+
   function allViews(): CellView[][] {
     return Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => viewAt(r, c)));
   }
@@ -224,7 +281,7 @@
           return;
         }
         engine = ready;
-        views = allViews();
+        redraw();
       })
       .catch(() => (loadFailed = true));
     if (reopenedUnsaved) {
@@ -289,7 +346,8 @@
       else cells.set(key(row, col), raw);
     }
     for (const { row, col } of engine.setMany(real)) {
-      if (row < rows && col < cols) views[row]![col] = viewAt(row, col);
+      const line = views[row];
+      if (line && col < line.length) line[col] = viewAt(row, col);
     }
     filled = cells.size;
     revision++;
@@ -518,7 +576,7 @@
     const added = addRows > 0;
     rows = nextRows;
     cols = nextCols;
-    views = allViews();
+    redraw();
     touch();
     announce(
       added
@@ -534,7 +592,7 @@
     cols = Math.max(cols, 2);
     write(entries);
     for (let r = 1; r <= 5; r++) formats.set(key(r, 1), "currency");
-    views = allViews();
+    redraw();
     revision++;
     select({ row: 5, col: 1 }, false);
     announce(t.exampleDone, "ok");
@@ -625,7 +683,6 @@
   }
 
   const statusText = $derived(es.editor.status[status]);
-  const isSelected = (block: Rect, r: number, c: number) => inRect(block, r, c);
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -762,6 +819,7 @@
         aria-multiselectable="true"
         aria-rowcount={rows + 1}
         aria-colcount={cols + 1}
+        style:width="{3.5 + cols * 7}rem"
         onkeydown={onGridKeydown}
         onpointerdown={onGridPointerdown}
         onclick={onGridClick}
@@ -777,23 +835,24 @@
         </thead>
         <tbody>
           {#each views as line, r (r)}
+            {@const mark = marks[r] ?? NO_MARK}
             <tr>
-              <th scope="row" class:on={r >= rect.top && r <= rect.bottom}>{r + 1}</th>
+              <th scope="row" class:on={mark.from >= 0}>{r + 1}</th>
               {#each line as view, c (c)}
-                {@const here = r === active.row && c === active.col}
+                {@const picked = c >= mark.from && c <= mark.to}
                 <td
                   role="gridcell"
                   data-r={r}
                   data-c={c}
-                  tabindex={here ? 0 : -1}
-                  aria-selected={isSelected(rect, r, c)}
-                  aria-label={here && mode !== "cell" ? activeLabel : undefined}
-                  class:active={here}
-                  class:picked={isSelected(rect, r, c)}
+                  tabindex={c === mark.active ? 0 : -1}
+                  aria-selected={picked}
+                  aria-label={c === mark.active && mark.label ? mark.label : undefined}
+                  class:active={c === mark.active}
+                  class:picked
                   class:is-error={view.error}
                   style:text-align={view.align}
                 >
-                  {#if here && mode === "cell"}
+                  {#if c === mark.edit}
                     <input
                       class="cell-input"
                       type="text"
@@ -982,10 +1041,19 @@
     border: 2px solid var(--border);
     border-radius: var(--radius);
   }
+  /* Fixed layout: the browser does not measure every cell again when the
+     selection moves (a big sheet on a phone stays quick). */
   table {
+    table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
     font-variant-numeric: tabular-nums;
+  }
+  thead th {
+    width: 7rem;
+  }
+  thead th.corner {
+    width: 3.5rem;
   }
   th,
   td {
@@ -998,8 +1066,6 @@
     scroll-margin: 2.75rem 2.5rem 0.5rem 3.5rem;
   }
   td {
-    min-width: 7rem;
-    max-width: 14rem;
     overflow: hidden;
     text-overflow: ellipsis;
     background: var(--bg);
@@ -1017,17 +1083,18 @@
   }
   tbody th {
     left: 0;
-    min-width: 3rem;
   }
   .corner {
     left: 0;
     z-index: 2;
   }
-  /* The row and column of the selection: inverted colours and bold text. */
+  /* The row and column of the selection: inverted colours and underlined
+     (not bolder: a wider text would lay the whole table out again). */
   th.on {
     background: var(--primary);
     color: var(--on-primary);
-    font-weight: 800;
+    text-decoration: underline 3px;
+    text-underline-offset: 0.2em;
   }
   td.picked {
     background: var(--surface-2);
