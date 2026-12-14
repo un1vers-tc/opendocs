@@ -4,11 +4,19 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { es } from "../../lib/i18n/es";
 import EditorHome from "./EditorHome.svelte";
-import { CLASS_FOOTER, parseOdoc } from "./odoc";
+import { CLASS_FOOTER, newDocument, parseOdoc, serialize } from "./odoc";
 
 type Calls = [string, Record<string, unknown> | undefined][];
 
 const FOLDER = "/datos/Documentos/opendocx";
+
+// jsdom has no layout: ProseMirror asks for rectangles when it scrolls to the cursor.
+if (!("getClientRects" in Range.prototype)) {
+  Object.assign(Range.prototype, {
+    getClientRects: () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }),
+    getBoundingClientRect: () => new DOMRect(),
+  });
+}
 
 /** Fake backend with one recent document (invented data). */
 function backend(): Calls {
@@ -22,8 +30,15 @@ function backend(): Calls {
         return { path: `${FOLDER}/Trabajo.odoc`, title: "Trabajo", opened_ms: 1 };
       case "odoc_author":
         return "Alumna Inventada";
+      case "odoc_open_recent": {
+        const doc = newDocument("Apuntes");
+        doc.content = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Una kasa bonita." }] }] };
+        return { path: `${FOLDER}/Apuntes.odoc`, content: serialize(doc) };
+      }
       case "spell_check":
-        return [];
+        return (args as { words: string[] }).words.filter((w) => w === "kasa");
+      case "spell_suggest":
+        return ["casa", "rasa"];
       case "odoc_save":
       case "odoc_backup":
       case "odoc_set_author":
@@ -108,5 +123,36 @@ describe("editor", () => {
       expect(screen.getAllByRole("status").some((s) => s.textContent === es.editor.status.saved)).toBe(true),
     );
     expect(calls.some(([c]) => c === "odoc_set_author")).toBe(true);
+  });
+
+  it("opens a recent document, finds words and fixes spelling from the keyboard", async () => {
+    const calls = backend();
+    render(EditorHome);
+    await fireEvent.click(await screen.findByRole("button", { name: "Apuntes" }));
+    const text = await screen.findByRole("textbox", { name: es.editor.bodyLabel });
+
+    // Ctrl+F: the search field gets the focus and the count is announced.
+    await fireEvent.keyDown(text, { key: "f", ctrlKey: true });
+    const search = await screen.findByRole("searchbox", { name: es.editor.find.find });
+    expect(document.activeElement).toBe(search);
+    await fireEvent.input(search, { target: { value: "bonita" } });
+    expect(await screen.findByText("1 de 1")).toBeTruthy();
+    await noViolations();
+    await fireEvent.keyDown(search, { key: "Escape" });
+    expect(screen.queryByRole("searchbox")).toBeNull();
+
+    // F7: the spelling panel shows the word and its suggestions as buttons.
+    await fireEvent.keyDown(text, { key: "F7" });
+    expect(await screen.findByText(es.editor.spell.word.replace("{w}", "kasa"), {}, { timeout: 3000 })).toBeTruthy();
+    const fix = await screen.findByRole("button", { name: es.editor.spell.useSuggestion.replace("{s}", "casa") });
+    await waitFor(() => expect(document.activeElement).toBe(fix));
+    await noViolations();
+    await fireEvent.click(fix);
+    expect(await screen.findByText(es.editor.spell.none)).toBeTruthy();
+
+    await waitFor(() => expect(calls.some(([c]) => c === "odoc_save")).toBe(true), { timeout: 3000 });
+    const saved = calls.find(([c]) => c === "odoc_save")![1]!;
+    expect(saved.path).toBe(`${FOLDER}/Apuntes.odoc`);
+    expect(saved.content).toContain("Una casa bonita.");
   });
 });

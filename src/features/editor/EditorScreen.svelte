@@ -159,8 +159,9 @@
           class: "doc-text",
         },
       },
+      // Read without tracking: panels run editor commands inside their effects.
       onTransaction: () => {
-        version++;
+        version = untrack(() => version) + 1;
       },
       onUpdate: touch,
     });

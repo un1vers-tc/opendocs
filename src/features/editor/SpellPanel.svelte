@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import type { Editor } from "@tiptap/core";
-  import { onDestroy, tick } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import { errorMessage } from "../../lib/api/errors";
   import { addPersonalWord, personalWords, removePersonalWord, spellSuggest } from "../../lib/api/spell";
   import { es } from "../../lib/i18n/es";
@@ -26,11 +26,13 @@
   const uid = $props.id();
   const storage = (): SpellStorage => editor.storage.spellCheck;
 
-  let current = $state<SpellError | null>(null);
+  let current = $state.raw<SpellError | null>(null);
   let suggestions = $state<string[] | null>(null);
   let said = $state("");
   let personal = $state<string[] | null>(null);
   let panel: HTMLElement | undefined = $state();
+  /** The first word was shown: its first suggestion got the focus. */
+  let focusedOnce = false;
 
   const view = $derived.by(() => {
     void version;
@@ -47,7 +49,7 @@
     suggestions = null;
     if (storage().current !== (error?.from ?? null)) editor.commands.setSpellCurrent(error?.from ?? null);
     if (!error) return;
-    editor.chain().setTextSelection({ from: error.from, to: error.to }).scrollIntoView().run();
+    editor.commands.setTextSelection({ from: error.from, to: error.to });
     await tick();
     const marked = document.querySelector(".spell-current");
     if (marked && typeof marked.scrollIntoView === "function") marked.scrollIntoView({ block: "center" });
@@ -57,7 +59,16 @@
     } catch {
       if (current === error) suggestions = [];
     }
+    if (!focusedOnce && current === error) {
+      focusedOnce = true;
+      void focusFirst();
+    }
   }
+
+  onMount(() => {
+    // F7 or «Ortografía»: the focus moves into the panel, which is read out.
+    panel?.focus();
+  });
 
   // The first error from the cursor once the dictionary has answered; again
   // when the shown word disappears (corrected by hand).
@@ -149,7 +160,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="panel" aria-labelledby="{uid}-title" onkeydown={onKeydown} bind:this={panel}>
+<section class="panel" aria-labelledby="{uid}-title" tabindex="-1" onkeydown={onKeydown} bind:this={panel}>
   <h3 id="{uid}-title">{t.title}</h3>
   <p class="sr-only" role="status">{said}</p>
 
@@ -222,6 +233,9 @@
 </section>
 
 <style>
+  .panel:focus {
+    outline: 3px solid var(--focus);
+  }
   .panel {
     border: 2px solid var(--border);
     border-radius: var(--radius);

@@ -21,6 +21,7 @@
   let open = $state<{ doc: OdocDocument; path: string | null } | null>(null);
   let recent = $state<RecentDoc[] | null>(null);
   let classOpen = $state(false);
+  let importInput: HTMLInputElement | undefined = $state();
 
   async function loadRecent(): Promise<void> {
     try {
@@ -79,9 +80,14 @@
     }
   }
 
-  async function importOther(): Promise<void> {
+  /** The file chosen in the system picker (works the same on the phone). */
+  async function importOther(event: Event): Promise<void> {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
     try {
-      const imported = await importFile();
+      const imported = await importFile(file);
       if (!imported) return;
       const doc = newDocument(imported.title);
       doc.header = imported.header;
@@ -134,7 +140,14 @@
     </div>
     <div class="files">
       <Button onclick={openPicked}>{t.open}</Button>
-      <Button onclick={importOther}>{t.import}</Button>
+      <Button onclick={() => importInput?.click()}>{t.import}</Button>
+      <input
+        bind:this={importInput}
+        type="file"
+        hidden
+        accept=".docx,.txt,.md,.markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
+        onchange={importOther}
+      />
     </div>
 
     <h3 id="editor-recent" tabindex="-1">{t.recent}</h3>
