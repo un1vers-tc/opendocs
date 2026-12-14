@@ -649,7 +649,15 @@ export const es = {
       none: "Todavía no hay copias de este documento.",
       restore: "Recuperar",
       restoreLabel: "Recuperar la copia del {d}",
-      restored: "Copia del {d} recuperada. Si no era la que querías, usa Deshacer (Ctrl+Z).",
+      confirm: "¿Recuperar la copia del {d}?",
+      confirmKeep:
+        "Lo que tienes ahora se guarda antes como otra copia. Si te equivocas, la encontrarás en esta misma lista.",
+      confirmYes: "Sí, recuperar",
+      confirmNo: "No, volver a la lista",
+      restored:
+        "Copia del {d} recuperada. Lo que tenías antes está en «Copias automáticas», en la pestaña Exportar.",
+      keepFailed:
+        "No se ha podido guardar una copia de lo que tienes ahora, así que no se ha recuperado nada.",
     },
     opened: "«{t}» abierto.",
   },

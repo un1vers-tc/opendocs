@@ -23,8 +23,12 @@ export const openRecentDoc = (path: string) => call<OdocFile>("odoc_open_recent"
 export const saveDoc = (path: string, content: string) => call<void>("odoc_save", { path, content });
 /** Null when the user cancels the dialog. */
 export const saveDocAs = (content: string) => call<RecentDoc | null>("odoc_save_as", { content });
-/** Keeps an automatic copy (at most one every 5 minutes, the last 10); true if written. */
-export const backupDoc = (content: string) => call<boolean>("odoc_backup", { content });
+/**
+ * Keeps an automatic copy (at most one every 5 minutes, the last 10); true if
+ * written. `force` writes one now (before a copy is brought back, or when a
+ * save failed).
+ */
+export const backupDoc = (content: string, force = false) => call<boolean>("odoc_backup", { content, force });
 /** Times (ms) of the automatic copies of a document, newest first. */
 export const docBackups = (id: string) => call<number[]>("odoc_backups", { id });
 /** The JSON text of one automatic copy. */

@@ -18,11 +18,22 @@ if (!("getClientRects" in Range.prototype)) {
   });
 }
 
-/** Fake backend with one recent document (invented data). */
-function backend(): Calls {
+type Handler = (args: Record<string, unknown> | undefined) => unknown;
+
+/** A document with one paragraph (invented data). */
+function docWith(title: string, text: string): string {
+  const doc = newDocument(title);
+  doc.content = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] };
+  return serialize(doc);
+}
+
+/** Fake backend with one recent document (invented data); `overrides` replace commands. */
+function backend(overrides: Record<string, Handler> = {}): Calls {
   const calls: Calls = [];
   mockIPC((command, args) => {
     calls.push([command, args as Record<string, unknown> | undefined]);
+    const override = overrides[command];
+    if (override) return override(args as Record<string, unknown> | undefined);
     switch (command) {
       case "odoc_recent":
         return [{ path: `${FOLDER}/Apuntes.odoc`, title: "Apuntes", opened_ms: 0 }];
@@ -30,11 +41,8 @@ function backend(): Calls {
         return { path: `${FOLDER}/Trabajo.odoc`, title: "Trabajo", opened_ms: 1 };
       case "odoc_author":
         return "Alumna Inventada";
-      case "odoc_open_recent": {
-        const doc = newDocument("Apuntes");
-        doc.content = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Una kasa bonita." }] }] };
-        return { path: `${FOLDER}/Apuntes.odoc`, content: serialize(doc) };
-      }
+      case "odoc_open_recent":
+        return { path: `${FOLDER}/Apuntes.odoc`, content: docWith("Apuntes", "Una kasa bonita.") };
       case "spell_check":
         return (args as { words: string[] }).words.filter((w) => w === "kasa");
       case "spell_suggest":
@@ -154,5 +162,35 @@ describe("editor", () => {
     const saved = calls.find(([c]) => c === "odoc_save")![1]!;
     expect(saved.path).toBe(`${FOLDER}/Apuntes.odoc`);
     expect(saved.content).toContain("Una casa bonita.");
+  });
+
+  it("keeps the current text as a copy before bringing back an automatic copy", async () => {
+    const AT = Date.UTC(2026, 11, 14, 9, 30);
+    const calls = backend({
+      odoc_backups: () => [AT],
+      odoc_read_backup: () => docWith("Apuntes", "Texto de la copia."),
+    });
+    render(EditorHome);
+    await fireEvent.click(await screen.findByRole("button", { name: "Apuntes" }));
+    const text = await screen.findByRole("textbox", { name: es.editor.bodyLabel });
+
+    await fireEvent.click(screen.getByRole("tab", { name: es.editor.tabs.exportar }));
+    await fireEvent.click(screen.getByRole("button", { name: es.editor.tools.backups }));
+    const restore = await screen.findByRole("button", { name: /^Recuperar la copia del / });
+    await fireEvent.click(restore);
+
+    // It asks first; nothing has changed yet.
+    const yes = await screen.findByRole("button", { name: es.editor.backups.confirmYes });
+    expect(document.activeElement?.textContent).toMatch(/^¿Recuperar la copia del /);
+    expect(text.textContent).toBe("Una kasa bonita.");
+    await noViolations();
+    await fireEvent.click(yes);
+
+    await waitFor(() => expect(text.textContent).toBe("Texto de la copia."));
+    const kept = calls.find(([c, a]) => c === "odoc_backup" && a?.force === true);
+    expect(kept).toBeTruthy();
+    expect(parseOdoc(kept![1]!.content as string).content.content?.[0]).toMatchObject({
+      content: [{ text: "Una kasa bonita." }],
+    });
   });
 });

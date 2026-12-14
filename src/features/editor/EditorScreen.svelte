@@ -322,20 +322,30 @@
     announce(es.editor.classDialog.applied, "ok");
   }
 
-  function restore(content: string, when: string): void {
+  /** Brings back an automatic copy; what is on screen is kept as a new copy first. */
+  async function restore(content: string, when: string): Promise<boolean> {
+    let doc: OdocDocument;
     try {
-      const doc = parseOdoc(content);
-      meta.title = doc.title;
-      meta.page = doc.page;
-      meta.style = doc.style;
-      meta.header = doc.header;
-      meta.footer = doc.footer;
-      editor?.commands.setContent(doc.content);
-      touch();
-      announce(es.editor.backups.restored.replace("{d}", when), "ok");
+      doc = parseOdoc(content);
     } catch (e) {
       announce(errorMessage(e), "error");
+      return false;
     }
+    try {
+      await backupDoc(serialize(snapshot()), true);
+    } catch (e) {
+      announce(`${es.editor.backups.keepFailed} ${errorMessage(e)}`, "error");
+      return false;
+    }
+    meta.title = doc.title;
+    meta.page = doc.page;
+    meta.style = doc.style;
+    meta.header = doc.header;
+    meta.footer = doc.footer;
+    editor?.commands.setContent(doc.content);
+    touch();
+    announce(es.editor.backups.restored.replace("{d}", when), "ok");
+    return true;
   }
 
   /** Inserts a page-number field where the cursor is in the header or footer. */
