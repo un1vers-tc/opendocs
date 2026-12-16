@@ -33,13 +33,51 @@ opendocx no sustituye a tu gestor. Antes de usarlo para facturar, pregúntale:
 
 ## Estado
 
-En desarrollo. Ahora mismo existe la base de la aplicación: las tres secciones, el tema claro y
-oscuro y los ajustes. Las fases y su avance están en [`docs/PLAN.md`](docs/PLAN.md) y
+Todas las fases del plan están hechas y revisadas; falta probarla en móviles y ordenadores
+reales ([`docs/PRUEBAS-DISPOSITIVO.md`](docs/PRUEBAS-DISPOSITIVO.md)). Qué hace hoy:
+
+- **Facturas y albaranes:** facturas, presupuestos, albaranes y rectificativas con numeración
+  correlativa por serie (`2026-001`, `R-2026-001`); una factura emitida no se puede editar ni
+  borrar, solo rectificar. IVA 21 % / 10 % / inversión del sujeto pasivo e IRPF configurable.
+  PDF y Word con tus datos y tu logotipo, o con tu propia plantilla de Word (se prepara paso a
+  paso). Clientes, trabajos y precios, cobros e informe trimestral.
+- **Móvil y ordenador:** se vinculan con un código QR y se sincronizan por la red de casa, cifrado
+  y sin servidores. Solo el dispositivo que tiene el «talonario» numera facturas, así no se repite
+  ningún número.
+- **Word y Excel:** documentos con formato, encabezado y pie, «Página X de Y», corrector de español
+  y plantilla «Trabajo de clase»; hoja de cálculo con fórmulas en español (SUMA, PROMEDIO) y euros.
+  Abre y guarda Word (.docx, .dotx), Excel (.xlsx), CSV, PDF, HTML, texto y Markdown.
+- **Seguridad:** PIN, copia de seguridad cifrada, exportar todos tus datos y borrar los de un
+  cliente. Ayuda de IA opcional («Corregir», «Resumir») con tu propia clave, apagada por defecto.
+
+Las fases y su avance están en [`docs/PLAN.md`](docs/PLAN.md) y
 [`docs/PROGRESO.md`](docs/PROGRESO.md).
 
 ## Capturas
 
-Se añadirán cuando existan las pantallas de facturas.
+Con datos inventados.
+
+![Inicio de «Facturas y albaranes» con el botón «Nueva factura» y los últimos documentos](docs/capturas/facturas.png)
+
+![Formulario de una factura nueva: cliente, fechas y trabajos](docs/capturas/nueva-factura.png)
+
+![«Word y Excel»: nuevo documento, trabajo de clase, nueva hoja de cálculo y recientes](docs/capturas/word-y-excel.png)
+
+![Hoja de cálculo con una lista de gastos y el total =SUMA(B2:B5) en euros](docs/capturas/hoja.png)
+
+## Instalar y actualizar
+
+Descarga el instalador de la página «Releases» del repositorio:
+
+- **Ubuntu / Debian:** el `.deb` (doble clic o `sudo apt install ./opendocx_….deb`). También hay
+  un AppImage que no necesita instalarse.
+- **Windows:** el `-setup.exe`. Se instala solo para tu usuario, sin pedir permisos de
+  administrador.
+- **Android:** el `.apk`. El móvil te pedirá permiso para instalar apps de esta fuente.
+
+**Para actualizar**, instala la versión nueva encima de la que tienes: tus facturas, clientes y
+documentos se conservan. Antes, por si acaso, haz una copia en Ajustes → Copia de seguridad.
+opendocx no se actualiza solo ni se conecta a internet para buscar versiones.
 
 ## Privacidad y accesibilidad
 
