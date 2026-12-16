@@ -487,6 +487,8 @@ export const es = {
       clientAdded: "Su cliente se ha añadido a tus clientes.",
       clientNotAdded: "Su cliente no se ha podido añadir: elige el cliente en el borrador.",
       clientErased: "Los datos de su cliente se borraron en opendocx y no se recuperan: elige el cliente en el borrador.",
+      irpfChanged:
+        "La retención de IRPF del archivo no está en tus Ajustes: el borrador lleva tu retención habitual. Revísala antes de emitir.",
       isTemplate: "Este archivo es una plantilla. Impórtala en «Plantillas de Word».",
       problems: {
         not_opendocx: "Este archivo no es un documento de opendocx. Elige un archivo .opendocx.json.",

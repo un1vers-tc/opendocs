@@ -6,8 +6,13 @@ name: Release
 #            vX.Y.Z tag (the Android versionCode always grows); the identifier
 #            stays es.opendocx.app, NSIS stays per-user and there is no
 #            auto-update (scripts/release-check.mjs); the tagged commit is on main.
+#   test     ci.yml: the same tests as CI (types, Vitest, Rust format, lints
+#            and tests, licence gate). No installer is built unless they pass.
 #   linux    .deb and AppImage, built on Ubuntu 22.04 so they also run on
-#            Ubuntu 24.04 and Debian 12 (older glibc).
+#            Ubuntu 24.04 and Debian 12 (older glibc). The AppImage carries
+#            Ubuntu libraries (GTK, WebKitGTK, GLib…, many LGPL/GPL): their
+#            licences go inside it and next to it, their exact Ubuntu sources
+#            next to it (scripts/appimage-licenses.mjs, REVIEW-phase5 H1).
 #   windows  NSIS installer (not code-signed).
 #   android  android.yml: the APK is built WITHOUT secrets, then the `sign` job
 #            signs it in the `android-release` environment (required reviewer).
@@ -18,7 +23,8 @@ name: Release
 # `sign`: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
 # ANDROID_KEY_PASSWORD, and the variable ANDROID_CERT_SHA256 (README «Publicar
 # una versión», docs/ANDROID.md). The draft uses the automatic GITHUB_TOKEN.
-# Release builds use no caches: they start from a clean runner.
+# Release builds use no caches: they start from a clean runner (the `test`
+# job uses CI's caches; it builds no installer).
 #
 # Actions are pinned by full commit SHA (the version is in the comment).
 
@@ -60,10 +66,16 @@ jobs:
           echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           echo "opendocx ${GITHUB_REF_NAME#v}: Android versionCode $code" >> "$GITHUB_STEP_SUMMARY"
 
-  linux:
+  test:
     needs: check
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  linux:
+    needs: [check, test]
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     env:
       VERSION: ${{ needs.check.outputs.version }}
     steps:
@@ -89,12 +101,58 @@ jobs:
         run: pnpm licenses:check
       - name: Build the .deb and the AppImage
         run: pnpm tauri build --bundles deb,appimage --ci
+      # The AppImage carries libraries of this Ubuntu (GTK, WebKitGTK, GLib…).
+      # Every file in it must be opendocx's or come from an installed package;
+      # their copyright files and licence texts go into LICENSES.txt.
+      - name: "AppImage: map every bundled file to its Ubuntu package and licence"
+        run: |
+          appimage="$PWD/target/release/bundle/appimage/opendocx_${VERSION}_amd64.AppImage"
+          mkdir -p "$RUNNER_TEMP/first"
+          (cd "$RUNNER_TEMP/first" && "$appimage" --appimage-extract > /dev/null)
+          head -c "$("$appimage" --appimage-offset)" "$appimage" > "$RUNNER_TEMP/runtime"
+          node scripts/appimage-licenses.mjs notices "$RUNNER_TEMP/first/squashfs-root" \
+            "$RUNNER_TEMP/appimage" "$VERSION" --runtime "$RUNNER_TEMP/runtime" \
+            --runtime-version "$("$appimage" --appimage-version 2>&1 || true)"
+          cat "$RUNNER_TEMP/appimage/sources.tsv"
+      - name: "AppImage: build it again with LICENSES.txt inside"
+        run: |
+          pnpm tauri build --bundles appimage --ci --config "$RUNNER_TEMP/appimage/tauri.json"
+          appimage="$PWD/target/release/bundle/appimage/opendocx_${VERSION}_amd64.AppImage"
+          mkdir -p "$RUNNER_TEMP/second"
+          (cd "$RUNNER_TEMP/second" && "$appimage" --appimage-extract > /dev/null)
+          node scripts/appimage-licenses.mjs check "$RUNNER_TEMP/second/squashfs-root" "$RUNNER_TEMP/appimage"
+      # Corresponding source (LGPL-2.1 §6, GPL-2.0 §3, GPL-3.0 §6): the exact
+      # Ubuntu source packages, published next to the AppImage. Versions that
+      # the archive has already replaced come from Launchpad (pull-lp-source).
+      - name: "AppImage: download the exact sources of those packages"
+        run: |
+          codename="$(. /etc/os-release && echo "$VERSION_CODENAME")"
+          {
+            echo "deb-src http://archive.ubuntu.com/ubuntu $codename main restricted universe multiverse"
+            echo "deb-src http://archive.ubuntu.com/ubuntu $codename-updates main restricted universe multiverse"
+            echo "deb-src http://security.ubuntu.com/ubuntu $codename-security main restricted universe multiverse"
+          } | sudo tee /etc/apt/sources.list.d/opendocx-sources.list
+          sudo apt-get update
+          src="$RUNNER_TEMP/appimage-sources"
+          mkdir -p "$src"
+          cd "$src"
+          while IFS=$'\t' read -r name version; do
+            if ! apt-get source --only-source --download-only "$name=$version"; then
+              command -v pull-lp-source > /dev/null || sudo apt-get install -y ubuntu-dev-tools
+              pull-lp-source --download-only "$name" "$version"
+            fi
+          done < "$RUNNER_TEMP/appimage/sources.tsv"
+          node "$GITHUB_WORKSPACE/scripts/appimage-licenses.mjs" sources "$src" "$RUNNER_TEMP/appimage"
+          cp "$RUNNER_TEMP/appimage/LICENSES.txt" "$RUNNER_TEMP/appimage/sources.tsv" "$src/"
       - name: Collect and check
         run: |
           out="$RUNNER_TEMP/out"
           mkdir -p "$out"
           cp target/release/bundle/deb/opendocx_"$VERSION"_*.deb "$out/"
-          cp target/release/bundle/appimage/opendocx_"$VERSION"_*.AppImage "$out/"
+          appimage="opendocx_${VERSION}_amd64.AppImage"
+          cp "target/release/bundle/appimage/$appimage" "$out/"
+          cp "$RUNNER_TEMP/appimage/LICENSES.txt" "$out/$appimage-licenses.txt"
+          tar -cf "$out/$appimage-sources.tar" -C "$RUNNER_TEMP/appimage-sources" .
           deb="$(ls "$out"/*.deb)"
           # Same package name, so apt installs it over the previous version.
           test "$(dpkg-deb -f "$deb" Package)" = opendocx
@@ -109,9 +167,10 @@ jobs:
           path: ${{ runner.temp }}/out/*
           if-no-files-found: error
           retention-days: 30
+          compression-level: 0 # packages and source tarballs are already compressed
 
   windows:
-    needs: check
+    needs: [check, test]
     runs-on: windows-2025
     timeout-minutes: 90
     env:
@@ -140,7 +199,7 @@ jobs:
           retention-days: 30
 
   android:
-    needs: check
+    needs: [check, test]
     uses: ./.github/workflows/android.yml
     with:
       sign: true
@@ -172,7 +231,8 @@ jobs:
         working-directory: ${{ runner.temp }}/release
         run: |
           ls -l
-          test "$(ls | wc -l)" -eq 4 # .deb, .AppImage, setup .exe, .apk
+          # .deb, .AppImage with its licences and its sources, setup .exe, .apk
+          test "$(ls | wc -l)" -eq 6
           sha256sum -- * > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Draft GitHub release (publish it by hand)
@@ -183,7 +243,7 @@ jobs:
           cat > "$RUNNER_TEMP/notes.md" <<EOF
           Instaladores de opendocx $VERSION. Se instalan encima de la versión anterior y conservan los datos.
 
-          - Ubuntu y Debian: \`.deb\` (o el \`.AppImage\`).
+          - Ubuntu y Debian: \`.deb\` (o el \`.AppImage\`). El AppImage lleva bibliotecas de Ubuntu 22.04 (GTK, WebKitGTK…): sus licencias van dentro y en \`.AppImage-licenses.txt\`, y su código fuente exacto en \`.AppImage-sources.tar\`.
           - Windows: \`-setup.exe\`. No está firmado: Windows mostrará «Más información → Ejecutar de todos modos».
           - Android (móviles de 64 bits): \`.apk\`, firmado siempre con la misma clave.
 

@@ -86,6 +86,8 @@ pub struct DocumentImport {
     /// Number of the document in the file, if it had one.
     pub number: Option<String>,
     pub client: ClientLink,
+    /// The file's IRPF rate is not one of Ajustes: the draft has the default rate.
+    pub irpf_changed: bool,
 }
 
 /// The `.opendocx.json` bytes of document `id`.
@@ -208,6 +210,7 @@ pub fn import_document(tx: &WriteTx<'_>, bytes: &[u8]) -> Result<DocumentImport>
         outcome,
         number: file.display_number.clone(),
         client,
+        irpf_changed: false,
     };
 
     // Already here: the same document, or the draft made from it last time.
@@ -263,6 +266,7 @@ pub fn import_document(tx: &WriteTx<'_>, bytes: &[u8]) -> Result<DocumentImport>
     }
     doc.notes = file.notes.trim().to_owned();
 
+    let mut irpf_changed = false;
     let client = if file.kind == DocKind::Rectificativa {
         // Same recipient and rates as the invoice it corrects, which must be here.
         let original = file
@@ -284,8 +288,15 @@ pub fn import_document(tx: &WriteTx<'_>, bytes: &[u8]) -> Result<DocumentImport>
         doc.client_id = client_id;
         documents::refresh_client(tx, &mut doc)?;
         doc.iva_mode = file.iva_mode;
-        doc.iva_bp = settings::tax(tx)?.iva_bp(file.iva_mode);
-        doc.irpf_bp = file.irpf_bp;
+        let tax = settings::tax(tx)?;
+        doc.iva_bp = tax.iva_bp(file.iva_mode);
+        // Only the IRPF rates offered in Ajustes; any other becomes the default.
+        if tax.irpf_options_bp.contains(&file.irpf_bp) {
+            doc.irpf_bp = file.irpf_bp;
+        } else {
+            doc.irpf_bp = tax.irpf_default_bp;
+            irpf_changed = true;
+        }
         link
     };
     documents::recompute(&mut doc)?;
@@ -295,7 +306,10 @@ pub fn import_document(tx: &WriteTx<'_>, bytes: &[u8]) -> Result<DocumentImport>
     } else {
         Outcome::Added
     };
-    Ok(done(doc.id, outcome, client))
+    Ok(DocumentImport {
+        irpf_changed,
+        ..done(doc.id, outcome, client)
+    })
 }
 
 /// Finds or adds the client of `file` (see the module documentation).

@@ -9,6 +9,8 @@ repository.workspace = true
 
 [dependencies]
 base64 = "0.22"
+# Reads the compressed object streams of a LibreOffice PDF (office.rs).
+flate2 = "1.1"
 opendocx-core.workspace = true
 rust_xlsxwriter = "0.105"
 serde.workspace = true

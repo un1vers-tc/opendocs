@@ -4028,6 +4028,7 @@ name = "opendocx-export"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "flate2",
  "opendocx-core",
  "rust_xlsxwriter",
  "serde",

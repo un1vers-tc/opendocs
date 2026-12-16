@@ -16,13 +16,13 @@ Tags: `(done)` built · `[CI]` verifiable only in GitHub Actions · `[user]` ver
 9. Word-template import ships in two steps: pre-tagged .docx first (low risk), click-to-map UI second.
 10. Added what was missing: GDPR export/erase tasks, Android Auto Backup off, listener closed when nothing is paired, joining rules for two initialised devices, questions for the gestor. Removed: in-app purge of old invoices (SPEC: never deleted).
 11. Phase 3 review: QR read in the web view with jsQR instead of the barcode-scanner plugin (ML Kit is proprietary and reports to Google); `src-tauri/gen/android` committed with marked edits instead of regenerated in CI; a restored device never continues the old series (the «No he emitido ninguna factura después de esta copia» option is dropped).
-12. Phase 5 review (DOUBTs decided by the architect, REVIEW-phase5): (a) **AppImage dropped**: it bundles GTK/WebKitGTK and other LGPL libraries without their texts or source; the .deb covers Ubuntu LTS and Debian 12 and upgrades in place; Linux releases ship the .deb only. (b) The licence gate lists but does not gate crates that `cargo metadata --filter-platform` shows are never built for any opendocx target (today `webpki-root-certs`, WebAssembly only); condition: a test keeps `BUILT_TARGETS` equal to the workflow targets. (c) .xlsx/CSV import runs in the web view with PizZip and our own CSV parser instead of calamine/csv (number formats need `styles.xml`); same zip limits as .docx, DTDs refused. (d) AI on Android trusts the system CA folders (`/apex/com.android.conscrypt/cacerts`, then `/system/etc/security/cacerts`), failing closed; user-installed CAs are not trusted; revisit with `rustls-platform-verifier` if its Android init becomes acceptable [user].
+12. Phase 5 review (DOUBTs decided by the architect, REVIEW-phase5): (a) **AppImage kept and made compliant** (the user's targets include it; only the user may change them): it bundles GTK/WebKitGTK and other LGPL/GPL libraries of the Ubuntu 22.04 build machine, so `release.yml` maps every file in it to its Ubuntu package (dpkg database; the job fails on any other file), rebuilds it with `usr/share/doc/opendocx/APPIMAGE-LICENSES.txt` (copyright files + full licence texts + exact source versions) and publishes next to it that file and `…AppImage-sources.tar` (the exact Ubuntu source packages: `apt-get source`, `pull-lp-source` for replaced versions); `scripts/appimage-licenses.mjs`. The release also runs CI's tests first (M3). (b) The licence gate lists but does not gate crates that `cargo metadata --filter-platform` shows are never built for any opendocx target (today `webpki-root-certs`, WebAssembly only); condition: a test keeps `BUILT_TARGETS` equal to the workflow targets. (c) .xlsx/CSV import runs in the web view with PizZip and our own CSV parser instead of calamine/csv (number formats need `styles.xml`); same zip limits as .docx, DTDs refused. (d) AI on Android trusts the system CA folders (`/apex/com.android.conscrypt/cacerts`, then `/system/etc/security/cacerts`), failing closed; user-installed CAs are not trusted; revisit with `rustls-platform-verifier` if its Android init becomes acceptable [user].
 
 ## 1. Architecture and stack decisions
 
 | Area | Decision | Reason (one line) |
 |---|---|---|
-| Shell | Tauri v2 (Rust 1.97) | One codebase builds the APK, the NSIS .exe and the .deb with a small binary (no AppImage, §0.12). |
+| Shell | Tauri v2 (Rust 1.97) | One codebase builds the APK, the NSIS .exe, the .deb and the AppImage with a small binary (AppImage licences and sources, §0.12). |
 | Frontend | Svelte 5 (runes) + Vite + TypeScript strict, no SvelteKit, no router library (state-based views) | Small runtime, little boilerplate, readable for a student, fine in Android WebView. |
 | Logic | Business rules in Rust (`crates/core`); TS only for UI and live preview | Numbering, immutability and money live in one place and are covered by `cargo test`. |
 | Storage | SQLite via `rusqlite` (bundled), WAL, `foreign_keys=ON`, opened only from Rust | Transactions make numbering atomic; triggers enforce immutability; works on Android. |
@@ -292,10 +292,10 @@ Cargo workspace: `crates/*` + `src-tauri`. Never committed: `/data`, `*.opendocx
 - 5.5 AI settings: endpoint, model, own API key in `secrets`, off by default; consent screen naming the host, stored with date, revocable
 - 5.6 "Corregir" and "Resumir" (Tab 2 text only): status "Enviando a <host>…", result shown as a preview to accept or discard
 - 5.7 polish: empty states, error texts, phone performance
-- 5.8 `release.yml` (deb, NSIS, APK signed from secrets — no AppImage, §0.12; fails unless the tag version is greater than the last release, so `versionCode` always grows; same identifier, so NSIS and .deb upgrade in place) [CI]; N → N+1 upgrade keeps data on Windows, Linux, Android [user]
+- 5.8 `release.yml` (deb, AppImage with its libraries' licences and sources (§0.12), NSIS, APK signed from secrets; fails unless the tag version is greater than the last release, so `versionCode` always grows; same identifier, so NSIS and .deb upgrade in place) [CI]; N → N+1 upgrade keeps data on Windows, Linux, Android [user]
 - 5.8b full third-party licence and NOTICE texts for shipped code generated into `src-tauri/resources/licenses/` and bundled; "Acerca de" buttons «Ver licencia» / «Ver licencias de terceros» open them offline (REVIEW-phase0 M2; before any installer or APK is shared)
 - 5.9 full WCAG 2.2 AA + compliance audit (done at REVIEW-phase5; COMPLIANCE.md has no `[ ]` left); ACCESIBILIDAD.md and PRIVACIDAD.md final; Orca / NVDA / TalkBack steps in PRUEBAS-DISPOSITIVO §9 [user]
-- 5.14 REVIEW-phase5 fixes: H1 (AppImage out of release.yml and README), M1 (spreadsheet undo + copies screen), M2 (unencrypted LAN AI said in the consent), M3 (release gated on tests); LOW when convenient
+- 5.14 REVIEW-phase5 fixes: H1 (AppImage licences and Ubuntu sources shipped, §0.12), M1 (spreadsheet undo + copies screen), M2 (unencrypted LAN AI said in the consent), M3 (release gated on tests); LOW when convenient
 - 5.11 assisted template mapping (was 2.4): docx-preview render, select text → pick field → tag written into `document.xml` (merging split runs); table row → lines loop
 - 5.12 `.opendocx.json` export/import for documents and templates (was 2.6)
 - 5.13 PDF for imported templates (was 2.7): styled Typst layout by default (the UI says the exact layout is the Word file); optional exact conversion when `soffice` is installed (desktop)
@@ -339,7 +339,7 @@ pnpm check && pnpm test             # svelte-check + vitest run
 cargo test --workspace              # money, numbering, immutability, sync, backup
 pnpm licenses:check                 # licence gate, rewrites THIRD_PARTY_LICENSES.md
 pnpm build                          # frontend only (quick check)
-pnpm tauri build --bundles deb      # the only Linux package (no AppImage, §0.12)
+pnpm tauri build --bundles deb,appimage   # AppImage licences/sources: release.yml (§0.12)
 ```
 **Windows 10/11** [CI][user]: MSVC Build Tools ("Desktop development with C++"), Rust (rustup, msvc), Node 22, pnpm; WebView2 is preinstalled on 11 and installed by the NSIS bootstrapper on 10.
 ```

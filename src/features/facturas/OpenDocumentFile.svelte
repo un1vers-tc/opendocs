@@ -36,7 +36,8 @@
       result.outcome === "already_present"
         ? ""
         : { none: "", linked: "", added: t.clientAdded, not_added: t.clientNotAdded, erased: t.clientErased }[result.client];
-    return [main, client].filter(Boolean).join(" ");
+    const irpf = result.outcome !== "already_present" && result.irpf_changed ? t.irpfChanged : "";
+    return [main, client, irpf].filter(Boolean).join(" ");
   }
 
   async function submit(event: SubmitEvent): Promise<void> {
