@@ -72,6 +72,10 @@ Para crear los instaladores (`.deb` y AppImage):
 pnpm tauri build --bundles deb,appimage
 ```
 
+El AppImage lleva dentro bibliotecas del sistema (GTK, WebKitGTK…, muchas LGPL o GPL). Si lo
+compartes, comparte también sus licencias y su código fuente: el flujo «Release» los prepara
+(`scripts/appimage-licenses.mjs`).
+
 ### Windows 10 / 11
 
 1. Instala las *Build Tools* de Visual Studio con «Desarrollo para el escritorio con C++».
@@ -160,16 +164,20 @@ la versión firmada.
 
 ### Publicar una versión (GitHub Actions)
 
-El flujo «Release» (`.github/workflows/release.yml`) crea los cuatro instaladores (`.deb`,
-AppImage, `-setup.exe` de Windows y el APK firmado) cuando subes una etiqueta `vX.Y.Z`:
+El flujo «Release» (`.github/workflows/release.yml`) pasa las mismas pruebas que CI y, si van
+bien, crea los cuatro instaladores (`.deb`, AppImage, `-setup.exe` de Windows y el APK firmado)
+cuando subes una etiqueta `vX.Y.Z`. Junto al AppImage publica las licencias
+(`….AppImage-licenses.txt`, también dentro del AppImage) y el código fuente exacto
+(`….AppImage-sources.tar`) de las bibliotecas de Ubuntu que lleva:
 
 1. Sube la versión en `src-tauri/tauri.conf.json`, `package.json` y `Cargo.toml` (las tres
    iguales y mayores que la última publicada) y haz commit en `main`.
 2. Comprueba: `node scripts/release-check.mjs v0.2.0`.
 3. Crea y sube la etiqueta: `git tag v0.2.0` y `git push origin v0.2.0`.
 4. Cuando GitHub lo pida, aprueba el trabajo `sign` (entorno `android-release`).
-5. En Releases queda un **borrador** con los cuatro archivos y `SHA256SUMS.txt`. Revísalo y
-   publícalo tú.
+5. En Releases queda un **borrador** con los cuatro instaladores, las licencias y el código
+   fuente del AppImage y `SHA256SUMS.txt`. Revísalo y publícalo tú. No borres los dos archivos
+   del AppImage: sin ellos no se puede repartir.
 
 El flujo se para si la etiqueta no coincide con la versión, si no es mayor que la última etiqueta
 `v…` (Android no instalaría la actualización), si la etiqueta no está en `main`, si cambia el
