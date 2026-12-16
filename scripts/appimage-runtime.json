@@ -1,0 +1,25 @@
+{
+  "comment": [
+    "AppImage runtime pinned for release.yml (REVIEW-phase5 H1, PLAN §0.12). The runtime",
+    "that linuxdeploy adds is replaced by this one, and the exact source of the runtime and of",
+    "every library linked into it (libfuse is LGPL-2.1) is published in …AppImage-sources.tar.",
+    "Fill every empty field once, from a fixed release of https://github.com/AppImage/type2-runtime",
+    "(never `continuous`): `runtime.url` is its runtime-x86_64; `type2-runtime` is the source",
+    "archive of the same commit; the other entries are the exact versions that release's build",
+    "linked statically (its build scripts and log name them). `sha256`: `sha256sum` of each file.",
+    "`licenseFile`: path of the licence text inside the archive (without the top folder).",
+    "Change them only together. The release stops while a field is empty or a hash differs."
+  ],
+  "runtime": {
+    "url": "",
+    "sha256": ""
+  },
+  "sources": [
+    { "name": "type2-runtime", "version": "", "licence": "MIT", "licenseFile": "LICENSE", "url": "", "sha256": "" },
+    { "name": "libfuse", "version": "", "licence": "LGPL-2.1-only", "licenseFile": "LGPL2.txt", "url": "", "sha256": "" },
+    { "name": "squashfuse", "version": "", "licence": "BSD-2-Clause", "licenseFile": "LICENSE", "url": "", "sha256": "" },
+    { "name": "zstd", "version": "", "licence": "BSD-3-Clause", "licenseFile": "LICENSE", "url": "", "sha256": "" },
+    { "name": "zlib", "version": "", "licence": "Zlib", "licenseFile": "LICENSE", "url": "", "sha256": "" },
+    { "name": "musl", "version": "", "licence": "MIT", "licenseFile": "COPYRIGHT", "url": "", "sha256": "" }
+  ]
+}
