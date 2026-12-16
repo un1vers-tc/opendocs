@@ -110,6 +110,50 @@ ponle un texto alternativo (clic derecho → «Editar texto alternativo»).
   la plantilla no se importa hasta corregirlas.
 - Los archivos con macros (.docm, .dotm) no se aceptan.
 
+## Preparar una plantilla paso a paso
+
+Si tu factura de Word no tiene los datos entre llaves, pulsa **Preparar paso a
+paso** en «Plantillas de Word» y abre el .docx:
+
+1. **Poner un dato:** selecciona en la vista previa el texto que cambia (por
+   ejemplo el número) o elige el párrafo en la lista y escribe esas palabras.
+   Elige el dato y pulsa **Poner el dato**. La etiqueta se escribe en un solo
+   trozo de texto, con el formato de la primera letra elegida.
+2. **Tabla de trabajos:** elige la fila de ejemplo y qué va en cada celda. La
+   fila se repite por cada trabajo; la de títulos se marca como fila de
+   encabezado.
+3. **Guardar:** se hacen las mismas comprobaciones que al importar.
+
+«Lo que falta» dice qué datos obligatorios no tiene todavía. Los datos del
+encabezado y del pie de página se escriben en Word. Todo se puede hacer solo
+con el teclado (las listas sustituyen a la vista previa).
+
+## Archivos de opendocx (.opendocx.json)
+
+- **Plantillas:** «Guardar .opendocx.json» en la lista; se importan como
+  cualquier plantilla y pasan las mismas comprobaciones (no se fía de las
+  etiquetas ni de los colores del archivo). La misma plantilla con el mismo
+  nombre no se añade dos veces.
+- **Documentos:** «Guardar copia para opendocx» en el documento; se abren en
+  «Ver documentos» → «Abrir un documento de opendocx». Nunca se cambia ni se
+  renumera una factura emitida:
+  - si el documento ya está, no se toca nada;
+  - un documento emitido entra como **borrador nuevo**, sin número ni fechas;
+    si se emite, tendrá un número nuevo de tu serie (no lo emitas si ya se
+    envió al cliente);
+  - una rectificativa solo entra si su factura está en este opendocx;
+  - el cliente se busca por su NIF o se añade; uno borrado no se recupera.
+- No llevan el logotipo. Un archivo de una versión más nueva, o con importes
+  cambiados a mano, se rechaza.
+
+## PDF con tu plantilla
+
+- **PDF con mi plantilla:** el diseño de opendocx con el color de los títulos
+  y la letra de tu plantilla. El diseño exacto es el del archivo de Word.
+- **PDF exacto (LibreOffice):** solo aparece en un ordenador con LibreOffice
+  instalado. Convierte tu plantilla rellenada con letras Liberation (nunca
+  Arial); si el PDF no queda etiquetado, con idioma y título, no se guarda.
+
 ## Guardar como plantilla de Word (.dotx)
 
 Cada plantilla importada, y la de ejemplo, se puede guardar como `.dotx`
@@ -125,5 +169,9 @@ abrirlo, Word crea un documento nuevo a partir de él.
 - La plantilla se guarda como archivo por SHA-256 (`core::blobs`) y una fila
   en `templates` (`kind = 'docx_import'`, `source_blob = tagged_blob`). La
   primera importada es la que se usa; al borrar esa, pasa a la más reciente.
+- Mapeo asistido: `src/lib/export/mapping.ts` + `TemplateMapper.svelte`.
+  Archivos: `crates/core/src/portable.rs` (documentos) y
+  `src/lib/export/opendocxFile.ts` (plantillas). PDF:
+  `src/lib/export/templateLook.ts`, `crates/export/src/office.rs`.
 - Los tests comprueban que `templateData` rellena exactamente `TAGS` y
   `LINE_TAGS`, y que la app explica cada dato en español.
