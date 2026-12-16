@@ -12,6 +12,8 @@ export interface AiStatus {
   host: string;
   /** This computer or the local network: the key is optional. */
   local: boolean;
+  /** `https://` or this computer; false for plain `http://` on the local network. */
+  secure: boolean;
   has_key: boolean;
   /** Day the user agreed to send text to `host` (`YYYY-MM-DD`). */
   consent_at: string | null;

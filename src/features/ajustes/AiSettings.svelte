@@ -35,6 +35,10 @@
         ? t.pending
         : t.off,
   );
+  /** Plain http:// on the local network: said in the status and in the consent. */
+  const insecureText = $derived(
+    status?.host && !status.secure ? t.insecure.replace("{host}", status.host) : "",
+  );
 
   function show(next: AiStatus): void {
     status = next;
@@ -112,6 +116,9 @@
   <p class="muted">{t.help}</p>
   <p class="muted">{t.format}</p>
   <p><strong>{statusText}</strong></p>
+  {#if insecureText}
+    <p class="warning"><span aria-hidden="true">⚠</span> {insecureText}</p>
+  {/if}
 
   <form bind:this={form} onsubmit={submit} novalidate>
     <Field
@@ -172,6 +179,9 @@
         <li>{item}</li>
       {/each}
     </ul>
+    {#if insecureText}
+      <p class="warning"><span aria-hidden="true">⚠</span> {insecureText}</p>
+    {/if}
     <p><strong>{t.consentNever}</strong></p>
   </div>
   <p>{t.consentProvider.replace("{host}", status?.host ?? "")}</p>
@@ -185,6 +195,13 @@
   h3 {
     font-size: 1.125rem;
     margin-bottom: var(--space-2);
+  }
+  .warning {
+    padding: var(--space-2) var(--space-3);
+    border: 2px solid var(--danger);
+    border-left-width: 6px;
+    border-radius: var(--radius);
+    font-weight: 600;
   }
   .actions {
     display: flex;

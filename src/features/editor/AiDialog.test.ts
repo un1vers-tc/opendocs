@@ -39,6 +39,7 @@ const ON: AiStatus = {
   model: "modelo-inventado",
   host: "api.ejemplo.com",
   local: false,
+  secure: true,
   has_key: true,
   consent_at: "2026-12-14",
   enabled: true,
