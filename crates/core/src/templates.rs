@@ -10,8 +10,10 @@
 use crate::blobs;
 use crate::db::{new_id, WriteTx};
 use crate::error::{Error, Result};
+use crate::model::{DocFont, DocumentStyle};
+use crate::settings;
 use rusqlite::{Connection, OptionalExtension, Row};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -91,6 +93,44 @@ pub const REQUIRED_TAGS: &[&str] = &[
 ];
 pub const REQUIRED_LINE_TAGS: &[&str] = &["descripcion", "cantidad", "precio", "importe"];
 
+/// Look of an imported template, read from its .docx by the UI
+/// (src/lib/export/templateLook.ts): used by «PDF con mi plantilla», which is
+/// opendocx's own layout in the template's colour and font (task 5.13).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TemplateStyle {
+    /// `#rrggbb`, kept only if it reads well on white (4.5:1).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font: Option<DocFont>,
+}
+
+impl TemplateStyle {
+    /// Drops a colour that is not `#rrggbb` or is too light to read on paper.
+    pub fn cleaned(&self) -> TemplateStyle {
+        let accent = self
+            .accent
+            .as_deref()
+            .map(|hex| hex.trim().to_ascii_lowercase())
+            .filter(|hex| settings::contrast_on_white(hex).is_some_and(|ratio| ratio >= 4.5));
+        TemplateStyle {
+            accent,
+            font: self.font,
+        }
+    }
+
+    /// The look of the PDF: the user's style with the template's colour and font.
+    pub fn over(&self, base: &DocumentStyle) -> DocumentStyle {
+        let own = self.cleaned();
+        DocumentStyle {
+            accent: own.accent.unwrap_or_else(|| base.accent.clone()),
+            font: own.font.unwrap_or(base.font),
+            logo_position: base.logo_position,
+        }
+    }
+}
+
 /// One row of `templates`.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Template {
@@ -107,6 +147,8 @@ pub struct Template {
     pub tags: Option<Vec<String>>,
     /// Required data the template does not show (empty if `tags` is `None`).
     pub missing: Vec<String>,
+    /// Colour and font for its PDF (empty for templates imported before 5.13).
+    pub style: TemplateStyle,
 }
 
 /// Problems found in the tags of an imported template. Tag names without braces.
@@ -124,6 +166,8 @@ pub struct TagReport {
 pub struct Imported {
     pub template: Template,
     pub report: TagReport,
+    /// The same file was already a template with this name: nothing was added.
+    pub already_present: bool,
 }
 
 /// Compares the tag paths found in a template with the known tags.
@@ -191,7 +235,7 @@ fn clean_name(name: &str) -> Result<String> {
     Ok(name.to_owned())
 }
 
-const COLUMNS: &str = "id, name, kind, source_blob, tagged_blob, is_default, tags_json";
+const COLUMNS: &str = "id, name, kind, source_blob, tagged_blob, is_default, tags_json, style_json";
 
 fn from_row(row: &Row<'_>) -> rusqlite::Result<Template> {
     let tags: Option<Vec<String>> = row
@@ -210,6 +254,11 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Template> {
         is_default: row.get(5)?,
         tags,
         missing,
+        style: row
+            .get::<_, Option<String>>(7)?
+            .and_then(|json| serde_json::from_str::<TemplateStyle>(&json).ok())
+            .map(|style| style.cleaned())
+            .unwrap_or_default(),
     })
 }
 
@@ -258,13 +307,16 @@ fn set_flag(tx: &WriteTx<'_>, id: &str, is_default: bool) -> Result<()> {
 }
 
 /// Stores a pre-tagged .docx (already checked and converted by the UI) as a
-/// new template. The first imported template becomes the default one.
+/// new template. The first imported template becomes the default one. The
+/// same file under the same name is not added twice (a template file opened
+/// again, for example).
 pub fn import_docx(
     tx: &WriteTx<'_>,
     blobs_dir: &Path,
     name: &str,
     bytes: &[u8],
     tags: &[String],
+    style: &TemplateStyle,
 ) -> Result<Imported> {
     let name = clean_name(name)?;
     if bytes.len() > MAX_TEMPLATE_BYTES {
@@ -280,13 +332,28 @@ pub fn import_docx(
         });
     }
     let hash = blobs::put(tx, blobs_dir, bytes, DOCX_MIME)?;
+    let twin: Option<String> = tx
+        .query_row(
+            "SELECT id FROM templates WHERE kind = ?1 AND tagged_blob = ?2 AND name = ?3
+             AND deleted = 0 LIMIT 1",
+            (KIND_IMPORT, &hash, &name),
+            |row| row.get(0),
+        )
+        .optional()?;
+    if let Some(id) = twin {
+        return Ok(Imported {
+            template: get(tx, &id)?,
+            report: check_tags(tags),
+            already_present: true,
+        });
+    }
     let is_default = default_docx(tx)?.is_none();
     let stamp = tx.stamp()?;
     let id = new_id();
     tx.execute(
         "INSERT INTO templates (id, name, kind, source_blob, tagged_blob, is_default, hlc, local_seq,
-                                tags_json)
-         VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8)",
+                                tags_json, style_json)
+         VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8, ?9)",
         (
             &id,
             &name,
@@ -296,11 +363,13 @@ pub fn import_docx(
             &stamp.hlc,
             stamp.seq,
             serde_json::to_string(tags)?,
+            serde_json::to_string(&style.cleaned())?,
         ),
     )?;
     Ok(Imported {
         template: get(tx, &id)?,
         report: check_tags(tags),
+        already_present: false,
     })
 }
 
@@ -433,7 +502,16 @@ mod tests {
         let docx = [ZIP_SIGNATURE, b"invented template"].concat();
 
         let first = db
-            .write(|tx| import_docx(tx, &dir, "  Mi plantilla  ", &docx, &complete()))
+            .write(|tx| {
+                import_docx(
+                    tx,
+                    &dir,
+                    "  Mi plantilla  ",
+                    &docx,
+                    &complete(),
+                    &TemplateStyle::default(),
+                )
+            })
             .unwrap();
         assert_eq!(first.template.name, "Mi plantilla");
         assert_eq!(first.template.kind, KIND_IMPORT);
@@ -443,7 +521,16 @@ mod tests {
         assert_eq!(blobs::read(&dir, &hash).unwrap(), docx);
 
         let second = db
-            .write(|tx| import_docx(tx, &dir, "Otra", &docx, &paths(&["numero"])))
+            .write(|tx| {
+                import_docx(
+                    tx,
+                    &dir,
+                    "Otra",
+                    &docx,
+                    &paths(&["numero"]),
+                    &TemplateStyle::default(),
+                )
+            })
             .unwrap();
         assert!(!second.template.is_default);
         assert!(second.report.missing.contains(&"total".to_owned()));
@@ -474,6 +561,48 @@ mod tests {
     }
 
     #[test]
+    fn keeps_a_readable_style_and_does_not_add_the_same_file_twice() {
+        let dir = std::env::temp_dir().join(format!("opendocx-templates-{}", new_id()));
+        let mut db = Db::open_in_memory().unwrap();
+        let docx = [ZIP_SIGNATURE, b"invented styled template"].concat();
+        let style = TemplateStyle {
+            accent: Some("#1D4ED8".into()),
+            font: Some(DocFont::Serif),
+        };
+        let first = db
+            .write(|tx| import_docx(tx, &dir, "Azul", &docx, &complete(), &style))
+            .unwrap();
+        assert!(!first.already_present);
+        assert_eq!(first.template.style.accent.as_deref(), Some("#1d4ed8"));
+        let base = DocumentStyle::default();
+        let look = first.template.style.over(&base);
+        assert_eq!(
+            (look.accent.as_str(), look.font),
+            ("#1d4ed8", DocFont::Serif)
+        );
+        assert_eq!(look.logo_position, base.logo_position);
+
+        let again = db
+            .write(|tx| import_docx(tx, &dir, "Azul", &docx, &complete(), &style))
+            .unwrap();
+        assert!(again.already_present);
+        assert_eq!(again.template.id, first.template.id);
+        assert_eq!(list(db.conn()).unwrap().len(), 1);
+
+        // Too light to read on paper: the user's own colour is used instead.
+        let pale = TemplateStyle {
+            accent: Some("#ffff00".into()),
+            font: None,
+        };
+        let light = db
+            .write(|tx| import_docx(tx, &dir, "Amarilla", &docx, &complete(), &pale))
+            .unwrap();
+        assert_eq!(light.template.style, TemplateStyle::default());
+        assert_eq!(light.template.style.over(&base), base);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn refuses_bad_names_and_files() {
         let dir = std::env::temp_dir().join(format!("opendocx-templates-{}", new_id()));
         let mut db = Db::open_in_memory().unwrap();
@@ -484,7 +613,8 @@ mod tests {
             ("Bien", b"%PDF-1.7", "template_file", "format"),
         ];
         for (name, bytes, field, code) in cases {
-            let result = db.write(|tx| import_docx(tx, &dir, name, bytes, &[]));
+            let result =
+                db.write(|tx| import_docx(tx, &dir, name, bytes, &[], &TemplateStyle::default()));
             assert!(
                 matches!(result, Err(Error::Invalid { field: f, code: c }) if f == field && c == code),
                 "{field} {code}"
@@ -505,6 +635,7 @@ mod tests {
             is_default: false,
             tags: None,
             missing: Vec::new(),
+            style: TemplateStyle::default(),
         };
         assert_eq!(dotx_file_name(Some(&template)), "Miplantilla 2026.dotx");
         for device in ["CON", "nul", "Com1", "LPT9.x"] {

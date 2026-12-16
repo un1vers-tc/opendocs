@@ -960,7 +960,14 @@ fn export_writes_all_data_as_json() {
     let blobs = dir.join("blobs");
     let template = db
         .write(|tx| {
-            opendocx_core::templates::import_docx(tx, &blobs, "CON", b"PK\x03\x04 inventada", &[])
+            opendocx_core::templates::import_docx(
+                tx,
+                &blobs,
+                "CON",
+                b"PK\x03\x04 inventada",
+                &[],
+                &Default::default(),
+            )
         })
         .unwrap()
         .template;

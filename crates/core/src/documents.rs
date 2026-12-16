@@ -166,7 +166,7 @@ pub fn list(conn: &Connection, filter: &DocumentFilter) -> Result<Vec<DocumentSu
 }
 
 /// Inserts or fully rewrites a document row. Never used on an issued invoice.
-fn store(tx: &WriteTx<'_>, doc: &Document) -> Result<()> {
+pub(crate) fn store(tx: &WriteTx<'_>, doc: &Document) -> Result<()> {
     let placeholders: Vec<String> = COLUMNS.split(", ").map(|c| format!(":{c}")).collect();
     let updates: Vec<String> = COLUMNS
         .split(", ")
@@ -228,7 +228,7 @@ fn store(tx: &WriteTx<'_>, doc: &Document) -> Result<()> {
     Ok(())
 }
 
-fn blank(kind: DocKind) -> Document {
+pub(crate) fn blank(kind: DocKind) -> Document {
     Document {
         id: new_id(),
         kind,
@@ -288,7 +288,7 @@ fn compute_lines(inputs: &[LineInput]) -> Result<Vec<Line>> {
 }
 
 /// Recomputes every line amount and the totals from quantities, prices and rates.
-fn recompute(doc: &mut Document) -> Result<()> {
+pub(crate) fn recompute(doc: &mut Document) -> Result<()> {
     for line in &mut doc.lines {
         line.amount_cents = money::line_amount(line.quantity_milli, line.unit_price_cents)?;
     }
@@ -302,7 +302,7 @@ fn recompute(doc: &mut Document) -> Result<()> {
 }
 
 /// Copies the current data of the document's client into its snapshot.
-fn refresh_client(conn: &Connection, doc: &mut Document) -> Result<()> {
+pub(crate) fn refresh_client(conn: &Connection, doc: &mut Document) -> Result<()> {
     doc.client = match &doc.client_id {
         None => None,
         Some(id) => match clients::get_client(conn, id) {

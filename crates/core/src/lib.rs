@@ -17,6 +17,7 @@ pub mod model;
 pub mod money;
 pub mod numbering;
 pub mod password;
+pub mod portable;
 pub mod privacy;
 pub mod settings;
 pub mod templates;
