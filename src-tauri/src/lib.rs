@@ -7,6 +7,7 @@ mod editor_files;
 mod files;
 mod lock;
 mod odoc;
+mod portable;
 mod spell;
 mod sync;
 mod templates;
@@ -107,6 +108,11 @@ pub fn run() {
             templates::set_default_template,
             templates::delete_template,
             templates::export_dotx,
+            portable::export_document_file,
+            portable::import_document_file,
+            portable::save_template_file,
+            portable::exact_pdf_available,
+            portable::export_exact_pdf,
             odoc::odoc_recent,
             odoc::odoc_forget,
             odoc::odoc_folder,

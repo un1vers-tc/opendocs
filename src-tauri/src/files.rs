@@ -2,8 +2,9 @@
 //! output folder chosen in Ajustes, or to "Documentos/opendocx" by default.
 
 use crate::commands::{open_db, AppState, CommandError};
+use opendocx_core::error::Error as CoreError;
 use opendocx_core::model::{DocStatus, DocumentFilter};
-use opendocx_core::{blobs, documents, privacy, settings};
+use opendocx_core::{blobs, documents, privacy, settings, templates};
 use opendocx_export::pdf::{document_pdf, PdfExtras};
 use opendocx_export::xlsx;
 use serde::Serialize;
@@ -183,12 +184,16 @@ pub fn open_output_folder(app: AppHandle, state: State<'_, AppState>) -> Result<
 }
 
 /// Saves the document as PDF in the output folder and returns the file path.
+/// With `with_template`, the layout takes the colour and font of the user's
+/// Word template («… (mi plantilla).pdf»); the exact Word layout is the .docx.
 #[tauri::command]
 pub fn export_pdf(
     app: AppHandle,
     state: State<'_, AppState>,
     id: String,
+    with_template: Option<bool>,
 ) -> Result<String, CommandError> {
+    let with_template = with_template == Some(true);
     let (doc, footer, style) = {
         let db = open_db(&state)?;
         let mut doc = documents::get(db.conn(), &id)?;
@@ -201,7 +206,13 @@ pub fn export_pdf(
             Some(frozen) => frozen,
             None => settings::invoice(db.conn())?.footer_note,
         };
-        (doc, footer, settings::style(db.conn())?)
+        let mut style = settings::style(db.conn())?;
+        if with_template {
+            let template =
+                templates::default_docx(db.conn())?.ok_or(CoreError::NotFound("template"))?;
+            style = template.style.over(&style);
+        }
+        (doc, footer, style)
     };
     let logo = doc
         .issuer
@@ -226,7 +237,12 @@ pub fn export_pdf(
         eprintln!("opendocx: {e}");
         failed("export_failed")
     })?;
-    let path = output_dir(&app, &state)?.join(opendocx_export::file_name(&doc, "pdf"));
+    let mut name = opendocx_export::file_name(&doc, "pdf");
+    if with_template {
+        // Kept apart from «Guardar PDF», so neither file replaces the other.
+        name = format!("{} (mi plantilla).pdf", name.trim_end_matches(".pdf"));
+    }
+    let path = output_dir(&app, &state)?.join(name);
     std::fs::write(&path, bytes).map_err(|e| {
         eprintln!("opendocx: cannot write {}: {e}", path.display());
         failed("io")

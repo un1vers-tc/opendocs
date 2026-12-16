@@ -4,7 +4,7 @@
 
 use crate::commands::{open_db, AppState, CommandError};
 use crate::files::output_dir;
-use opendocx_core::templates::{self, Imported, Template, MAX_TEMPLATE_BYTES};
+use opendocx_core::templates::{self, Imported, Template, TemplateStyle, MAX_TEMPLATE_BYTES};
 use tauri::{AppHandle, State};
 
 #[tauri::command]
@@ -12,16 +12,19 @@ pub fn list_templates(state: State<'_, AppState>) -> Result<Vec<Template>, Comma
     Ok(templates::list(open_db(&state)?.conn())?)
 }
 
-/// Stores a pre-tagged .docx; `tags` are the tag paths the UI found in it.
+/// Stores a pre-tagged .docx; `tags` are the tag paths and `style` the
+/// colour and font the UI found in it.
 #[tauri::command]
 pub fn import_template(
     state: State<'_, AppState>,
     name: String,
     bytes: Vec<u8>,
     tags: Vec<String>,
+    style: Option<TemplateStyle>,
 ) -> Result<Imported, CommandError> {
     let mut db = open_db(&state)?;
-    Ok(db.write(|tx| templates::import_docx(tx, &state.blobs_dir, &name, &bytes, &tags))?)
+    let style = style.unwrap_or_default();
+    Ok(db.write(|tx| templates::import_docx(tx, &state.blobs_dir, &name, &bytes, &tags, &style))?)
 }
 
 #[tauri::command]

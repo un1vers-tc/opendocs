@@ -2,6 +2,7 @@
 //! report (phase 2), PDF of editor documents (phase 4). See docs/PLAN.md §1 and §8.
 
 pub mod editor;
+pub mod office;
 pub mod pdf;
 pub mod spell;
 pub mod xlsx;
