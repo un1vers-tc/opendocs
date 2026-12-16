@@ -1,7 +1,8 @@
-//! Files of the editor that are not `.odoc`: saving what the editor exports
-//! (.docx, .dotx and .html built by the UI; the PDF is built here by
-//! `opendocx_export::editor`). Files to import are read by the web view
-//! itself, from an `<input type="file">` (src/features/editor/io/import.ts).
+//! Files of the editor and the spreadsheet that are not `.odoc`/`.ohoja`:
+//! saving what they export (.docx, .dotx, .html and .csv built by the UI; the
+//! PDF and the .xlsx are built here by `opendocx_export::{editor, sheet}`).
+//! Files to import are read by the web view itself, from an
+//! `<input type="file">` (src/features/editor/io/import.ts, src/features/hoja/io).
 //!
 //! The web view never names a path: on computers the system dialog asks
 //! where, on phones files go to the output folder without replacing any.
@@ -10,6 +11,7 @@ use crate::commands::{open_db, AppState, CommandError};
 use crate::files::output_dir;
 use crate::odoc::not_a_device;
 use opendocx_export::editor::{editor_pdf, MAX_DOCUMENT_BYTES};
+use opendocx_export::sheet::sheet_xlsx;
 use serde::Deserialize;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
@@ -29,6 +31,8 @@ fn format_label(extension: &str) -> Option<&'static str> {
         "dotx" => Some("Plantilla de Word"),
         "html" => Some("Página web"),
         "pdf" => Some("Documento PDF"),
+        "xlsx" => Some("Libro de Excel"),
+        "csv" => Some("Texto CSV"),
         _ => None,
     }
 }
@@ -42,6 +46,8 @@ fn save_title(extension: &str) -> &'static str {
         "dotx" => "Guardar como plantilla de Word",
         "html" => "Guardar como página web",
         "pdf" => "Guardar como PDF",
+        "xlsx" => "Guardar como libro de Excel",
+        "csv" => "Guardar como CSV",
         _ => "Guardar como",
     }
 }
@@ -50,13 +56,14 @@ fn save_title(extension: &str) -> &'static str {
 fn check_export(extension: &str, bytes: &[u8]) -> Result<(), CommandError> {
     let ok = bytes.len() <= MAX_BYTES
         && match extension {
-            "docx" | "dotx" => bytes.starts_with(b"PK\x03\x04"),
+            "docx" | "dotx" | "xlsx" => bytes.starts_with(b"PK\x03\x04"),
             "html" => std::str::from_utf8(bytes).is_ok_and(|s| {
                 s.trim_start()
                     .get(..15)
                     .is_some_and(|start| start.eq_ignore_ascii_case("<!doctype html>"))
             }),
             "pdf" => bytes.starts_with(b"%PDF-"),
+            "csv" => std::str::from_utf8(bytes).is_ok_and(|s| !s.contains('\0')),
             _ => false,
         };
     if ok {
@@ -194,8 +201,8 @@ pub fn editor_save_export(
     drop(open_db(&state)?); // refuses while the app is locked
     let body = body_bytes(request.body()).ok_or_else(|| failed("export_failed"))?;
     let (head, bytes) = unframe(&body).ok_or_else(|| failed("export_failed"))?;
-    if head.format == "pdf" {
-        return Err(failed("export_failed")); // the PDF is built here, see below
+    if matches!(head.format.as_str(), "pdf" | "xlsx") {
+        return Err(failed("export_failed")); // built here, see below
     }
     check_export(&head.format, bytes)?;
     save(&app, &state, &head.format, &head.title, bytes)
@@ -225,6 +232,30 @@ pub fn editor_export_pdf(
     save(&app, &state, "pdf", &title, &bytes)
 }
 
+/// Builds the .xlsx of a sheet from its JSON model (src/features/hoja/io/model.ts)
+/// and saves it. Returns the path, or `None` if cancelled.
+#[tauri::command(async)]
+pub fn sheet_export_xlsx(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    content: String,
+) -> Result<Option<String>, CommandError> {
+    drop(open_db(&state)?);
+    if content.len() > MAX_BYTES {
+        return Err(failed("export_failed"));
+    }
+    let title = serde_json::from_str::<serde_json::Value>(&content)
+        .ok()
+        .and_then(|v| v.get("title").and_then(|t| t.as_str()).map(str::to_owned))
+        .unwrap_or_default();
+    let bytes = sheet_xlsx(&content).map_err(|e| {
+        eprintln!("opendocx: {e}");
+        failed("export_failed")
+    })?;
+    check_export("xlsx", &bytes)?;
+    save(&app, &state, "xlsx", &title, &bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -239,6 +270,10 @@ mod tests {
         assert!(check_export("html", b"<!DOCTYPE html><html lang=\"es\">").is_ok());
         assert!(check_export("html", b"<script>").is_err());
         assert!(check_export("exe", b"MZ").is_err());
+        assert!(check_export("xlsx", b"PK\x03\x04rest").is_ok());
+        assert!(check_export("csv", "\u{feff}Concepto;Importe\r\n".as_bytes()).is_ok());
+        assert!(check_export("csv", b"a;\0b").is_err());
+        assert!(check_export("csv", &[0xff, 0xfe]).is_err());
     }
 
     #[test]

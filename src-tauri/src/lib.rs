@@ -103,6 +103,7 @@ pub fn run() {
             files::read_blob,
             editor_files::editor_save_export,
             editor_files::editor_export_pdf,
+            editor_files::sheet_export_xlsx,
             templates::list_templates,
             templates::import_template,
             templates::set_default_template,

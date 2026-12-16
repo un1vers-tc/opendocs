@@ -8,15 +8,16 @@
 import { exportEditorPdf, saveEditorExport } from "../../../lib/api/editorFiles";
 import { ApiError } from "../../../lib/api/errors";
 import { es } from "../../../lib/i18n/es";
-import { announce } from "../../../lib/ui/toast.svelte";
 import { serialize, type OdocDocument } from "../odoc";
 import { buildDocx, buildDotx } from "./docx";
 import { buildHtml } from "./html";
 import { cleanContentImages } from "./images";
 import { importBytes, MAX_IMPORT_BYTES, type ImportedDocument } from "./import";
+import { single } from "./single";
 
 export type { ImportedDocument, ImportKind } from "./import";
 export { PAGE_FIELD, PAGES_FIELD, PAGE_X_OF_Y } from "./fields";
+export { isExporting } from "./single";
 
 /**
  * Opens a .docx, .txt or .md chosen in an `<input type="file">` (or dropped),
@@ -26,26 +27,6 @@ export { PAGE_FIELD, PAGES_FIELD, PAGE_X_OF_Y } from "./fields";
 export async function importFile(file: File): Promise<ImportedDocument> {
   if (file.size > MAX_IMPORT_BYTES) throw new ApiError({ code: "import_too_big" });
   return importBytes(file.name, new Uint8Array(await file.arrayBuffer()));
-}
-
-let exporting = false;
-
-/** True while an export is being built or saved. */
-export const isExporting = (): boolean => exporting;
-
-/** Runs one export at a time; null (and «wait») if another is running. */
-async function single(working: string, run: () => Promise<string | null>): Promise<string | null> {
-  if (exporting) {
-    announce(es.editor.exportBusy);
-    return null;
-  }
-  exporting = true;
-  announce(working);
-  try {
-    return await run();
-  } finally {
-    exporting = false;
-  }
 }
 
 /** Saves the document as .docx; the saved path, or null if cancelled. */

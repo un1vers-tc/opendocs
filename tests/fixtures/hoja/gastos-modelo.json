@@ -1,0 +1,30 @@
+{
+  "title": "Gastos de septiembre",
+  "cells": [
+    {"row":0,"col":0,"value":{"kind":"text","value":"Concepto"}},
+    {"row":0,"col":1,"value":{"kind":"text","value":"Importe"}},
+    {"row":0,"col":2,"value":{"kind":"text","value":"IVA"}},
+    {"row":0,"col":3,"value":{"kind":"text","value":"Fecha"}},
+    {"row":1,"col":0,"value":{"kind":"text","value":"Libros"}},
+    {"row":1,"col":1,"format":"currency","value":{"kind":"number","value":45.9}},
+    {"row":1,"col":2,"format":"percent","value":{"kind":"number","value":0.21}},
+    {"row":1,"col":3,"format":"date","value":{"kind":"number","value":46280}},
+    {"row":2,"col":0,"value":{"kind":"text","value":"Transporte"}},
+    {"row":2,"col":1,"format":"currency","value":{"kind":"number","value":20}},
+    {"row":2,"col":2,"format":"percent","value":{"kind":"number","value":0.1}},
+    {"row":2,"col":3,"format":"date","value":{"kind":"number","value":46281}},
+    {"row":3,"col":0,"value":{"kind":"text","value":"Material"}},
+    {"row":3,"col":1,"format":"currency","value":{"kind":"number","value":12.35}},
+    {"row":3,"col":2,"format":"percent","value":{"kind":"number","value":0.21}},
+    {"row":4,"col":0,"value":{"kind":"text","value":"Comida"}},
+    {"row":4,"col":1,"format":"currency","value":{"kind":"number","value":31.5}},
+    {"row":5,"col":0,"value":{"kind":"text","value":"Total"}},
+    {"row":5,"col":1,"format":"currency","value":{"kind":"formula","formula":"SUM(B2:B5)","result":{"kind":"number","value":109.75}}},
+    {"row":6,"col":0,"value":{"kind":"text","value":"Media"}},
+    {"row":6,"col":1,"format":"currency","value":{"kind":"formula","formula":"AVERAGE(B2:B5)","result":{"kind":"number","value":27.4375}}},
+    {"row":7,"col":0,"value":{"kind":"text","value":"¿Mucho?"}},
+    {"row":7,"col":1,"value":{"kind":"formula","formula":"IF(B6>100,\"mucho\",\"poco\")","result":{"kind":"text","value":"mucho"}}},
+    {"row":8,"col":0,"value":{"kind":"text","value":"Con IVA"}},
+    {"row":8,"col":1,"format":"currency","value":{"kind":"formula","formula":"B6*1.5","result":{"kind":"number","value":164.625}}}
+  ]
+}

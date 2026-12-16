@@ -1,7 +1,7 @@
-/** Editor exports that are not `.odoc` (src-tauri/src/editor_files.rs). Imports are read in the web view. */
+/** Editor and spreadsheet exports that are not `.odoc` (src-tauri/src/editor_files.rs). Imports are read in the web view. */
 import { call } from "./client";
 
-export type ExportFormat = "docx" | "dotx" | "html";
+export type ExportFormat = "docx" | "dotx" | "html" | "csv";
 
 /**
  * The raw body of `editor_save_export`: the JSON head's length (u32, little
@@ -24,3 +24,6 @@ export const saveEditorExport = (format: ExportFormat, title: string, bytes: Uin
 
 /** Builds the PDF of a `.odoc` (its JSON text) in Rust and saves it; null if cancelled. */
 export const exportEditorPdf = (content: string) => call<string | null>("editor_export_pdf", { content });
+
+/** Builds the .xlsx of a sheet (its JSON model, src/features/hoja/io/model.ts) in Rust and saves it; null if cancelled. */
+export const exportSheetXlsx = (content: string) => call<string | null>("sheet_export_xlsx", { content });

@@ -558,7 +558,7 @@ export const es = {
     classPaperHint:
       "Arial 12, interlineado 1,5, texto justificado, tu nombre arriba y «Página X de Y» abajo.",
     open: "Abrir documento u hoja…",
-    import: "Abrir Word, texto o Markdown…",
+    import: "Abrir Word, Excel, CSV, texto o Markdown…",
     recent: "Recientes",
     recentEmpty:
       "Todavía no hay documentos ni hojas de cálculo. Empieza con «Nuevo documento» o «Nueva hoja de cálculo».",
@@ -885,6 +885,38 @@ export const es = {
     savedIn: "Se guarda en: {path}",
     saveAs: "Guardar como…",
     saveCopy: "Guardar una copia…",
+    exportLabel: "Exportar",
+    exportXlsx: "Exportar a Excel (.xlsx)",
+    exportCsv: "Exportar a CSV…",
+    exportHint: "Excel guarda las fórmulas y los formatos; CSV guarda solo los valores.",
+    exporting: {
+      xlsx: "Creando el libro de Excel…",
+      csv: "Creando el archivo CSV…",
+    },
+    csv: {
+      title: "Exportar a CSV",
+      intro: "Un CSV guarda solo los valores, sin fórmulas ni formatos. Los decimales van con coma (12,50).",
+      separator: "Separar las columnas con",
+      semicolon: "Punto y coma (;), lo normal en España",
+      comma: "Coma (,), para programas en inglés",
+      encoding: "Tildes y eñes",
+      bom: "UTF-8 con marca BOM: Excel las lee bien (recomendado)",
+      noBom: "UTF-8 sin marca BOM: para otros programas",
+      save: "Guardar el CSV",
+      cancel: "Cancelar",
+    },
+    imported: {
+      title: "Al abrir el archivo",
+      sheets: "El archivo tiene {n} hojas y solo se ha abierto «{name}». Para usar otra, ábrela en Excel o LibreOffice y guárdala en un archivo aparte.",
+      macros:
+        "El archivo tenía macros u otros elementos activos. No se han abierto ni se guardan: aquí solo están los datos y las fórmulas.",
+      valuesOnly:
+        "{n} fórmulas usaban otras hojas u otros archivos, o no se pueden calcular aquí. Se ha guardado solo su último resultado.",
+      valuesOnlyOne:
+        "Una fórmula usaba otras hojas u otros archivos, o no se puede calcular aquí. Se ha guardado solo su último resultado.",
+      cut: "Solo caben {rows} filas y {cols} columnas: lo que había fuera no se ha abierto.",
+      close: "Entendido",
+    },
     /** Formula errors in plain words; the key is the engine's error type. */
     errors: {
       DIV_BY_ZERO:
@@ -1357,10 +1389,12 @@ export const es = {
         "Esta copia es de otra instalación de opendocx y no se puede fusionar. Usa «Restaurar» si quieres sustituir los datos.",
       backup_needs_file: "Algo ha fallado. Cierra y abre opendocx.",
       import_unsupported:
-        "Este tipo de archivo no se puede abrir. Elige un documento de Word (.docx), de texto (.txt) o Markdown (.md). Si es un .doc antiguo, guárdalo antes como .docx en Word o LibreOffice.",
+        "Este tipo de archivo no se puede abrir. Elige un documento de Word (.docx), una hoja de Excel (.xlsx), un CSV (.csv), un texto (.txt) o un Markdown (.md). Si es un .doc o un .xls antiguo, guárdalo antes como .docx o .xlsx en Word, Excel o LibreOffice.",
       import_damaged: "No se ha podido leer el archivo. Puede que esté dañado o protegido con contraseña.",
       import_too_big:
         "El archivo es demasiado grande para abrirlo. Quita o reduce alguna imagen en Word y guárdalo otra vez.",
+      sheet_too_big:
+        "La hoja de cálculo es demasiado grande para abrirla aquí. Ábrela en Excel o LibreOffice y guarda una copia más pequeña, con menos hojas o sin imágenes.",
       network:
         "No se ha podido conectar con el otro dispositivo. Comprueba que los dos están encendidos, con opendocx abierto y en la misma wifi.",
       timeout:

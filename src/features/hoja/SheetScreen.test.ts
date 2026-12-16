@@ -4,6 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { settled } from "../../lib/api/client";
 import { es } from "../../lib/i18n/es";
+import { getToasts } from "../../lib/ui/toast.svelte";
 import EditorHome from "../editor/EditorHome.svelte";
 import { keepUnsaved, takeUnsaved } from "../editor/unsaved";
 import { parseCellName } from "./address";
@@ -36,6 +37,10 @@ function backend(fail: string[] = []): Calls {
       case "odoc_save":
       case "odoc_backup":
         return null;
+      case "sheet_export_xlsx":
+        return `${FOLDER}/Hoja.xlsx`;
+      case "editor_save_export":
+        return `${FOLDER}/Hoja.csv`;
       default:
         throw { code: "unknown" };
     }
@@ -241,5 +246,63 @@ describe("spreadsheet", () => {
     await fireEvent.click(screen.getByRole("button", { name: t.example }));
     expect(cell("B6").textContent?.trim()).toBe(`109,75${NBSP}€`);
     expect(document.activeElement).toBe(cell("B6"));
+  });
+
+  it("opens a CSV, says what was left out, and exports to .xlsx and CSV (task 5.4)", async () => {
+    const calls = backend();
+    render(EditorHome);
+    await screen.findByRole("button", { name: es.editor.import });
+    // Invented data; the 53rd column does not fit (A…AZ).
+    const wide = Array.from({ length: 53 }, (_, i) => String(i + 1)).join(";");
+    const csv = `\uFEFFConcepto;Importe\r\nPladur;1234,5\r\nTornillos;20\r\n${wide}\r\n`;
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input.accept).toContain(".xlsx");
+    Object.defineProperty(input, "files", { value: [new File([csv], "obra.csv", { type: "text/csv" })], configurable: true });
+    await fireEvent.change(input);
+    await screen.findByRole("grid", { name: /obra/ });
+    expect(cell("B2").textContent?.trim()).toBe("1234,5");
+    const cut = t.imported.cut.replace("{rows}", "1000").replace("{cols}", "52");
+    await waitFor(() => expect(screen.getAllByRole("status").some((s) => s.textContent?.includes(cut))).toBe(true));
+    await noViolations();
+    await fireEvent.click(screen.getByRole("button", { name: t.imported.close }));
+    expect(screen.queryByText(cut)).toBeNull();
+
+    await fireEvent.click(cell("B5"));
+    await typeIn("B5", "=SUMA(B2:B3)");
+    await fireEvent.click(screen.getByRole("button", { name: t.exportXlsx }));
+    await waitFor(() => expect(calls.some(([c]) => c === "sheet_export_xlsx")).toBe(true));
+    const model = JSON.parse(calls.find(([c]) => c === "sheet_export_xlsx")![1]!.content as string);
+    expect(model.title).toBe("obra");
+    expect(model.cells).toContainEqual({
+      row: 4,
+      col: 1,
+      value: { kind: "formula", formula: "SUM(B2:B3)", result: { kind: "number", value: 1254.5 } },
+    });
+    const saved = es.editor.exported.replace("{path}", `${FOLDER}/Hoja.xlsx`);
+    await waitFor(() => expect(getToasts().some((toast) => toast.text === saved)).toBe(true));
+
+    // CSV: «;» and BOM are chosen first; here «,» without BOM.
+    await fireEvent.click(screen.getByRole("button", { name: t.exportCsv }));
+    const dialog = await screen.findByRole("dialog", { name: t.csv.title });
+    expect((screen.getByRole("radio", { name: t.csv.semicolon }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("radio", { name: t.csv.bom }) as HTMLInputElement).checked).toBe(true);
+    await noViolations();
+    await fireEvent.click(screen.getByRole("radio", { name: t.csv.comma }));
+    await fireEvent.click(screen.getByRole("radio", { name: t.csv.noBom }));
+    await fireEvent.click(screen.getByRole("button", { name: t.csv.save }));
+    expect(dialog.hasAttribute("open")).toBe(false);
+    await waitFor(() => expect(calls.some(([c]) => c === "editor_save_export")).toBe(true));
+    const body = new Uint8Array(calls.find(([c]) => c === "editor_save_export")![1] as unknown as ArrayBuffer);
+    const head = new DataView(body.buffer, body.byteOffset).getUint32(0, true);
+    expect(JSON.parse(new TextDecoder().decode(body.subarray(4, 4 + head)))).toEqual({ format: "csv", title: "obra" });
+    const file = body.subarray(4 + head);
+    expect(file[0]).toBe(0x43); // «C», no BOM
+    const text = new TextDecoder().decode(file);
+    expect(text.split("\r\n").slice(0, 3)).toEqual([
+      `Concepto,Importe${",".repeat(50)}`,
+      `Pladur,"1234,5"${",".repeat(50)}`,
+      `Tornillos,20${",".repeat(50)}`,
+    ]);
+    expect(text).toContain(`,"1254,5",`);
   });
 });
