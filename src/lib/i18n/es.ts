@@ -1113,6 +1113,9 @@ export const es = {
       consentRevoke: "Puedes retirar el permiso cuando quieras aquí mismo; al hacerlo se borra la clave.",
       consentYes: "Doy mi permiso",
       consentGiven: "Ayuda de IA activada. Los textos que pidas se enviarán a {host}.",
+      /** Plain http:// on the local network (not this computer). */
+      insecure:
+        "La conexión con {host} no va cifrada: otra persona de tu red podría leer el texto y la clave. Úsalo solo en tu propia red.",
     },
     appearance: "Apariencia",
     appearanceHelp: "Elige entre tema claro y tema oscuro.",

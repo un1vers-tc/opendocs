@@ -54,6 +54,9 @@ pub struct AiStatus {
     /// The host is this computer or the local network: plain `http://` is
     /// allowed and the key is optional (for example a model run at home).
     pub local: bool,
+    /// Nobody else on the network can read the text or the key: `https://`,
+    /// or this very computer. False for `http://` on the local network.
+    pub secure: bool,
     pub has_key: bool,
     /// Day the user agreed to send text to `host`; `None` without consent.
     pub consent_at: Option<String>,
@@ -121,6 +124,8 @@ pub struct Endpoint {
     /// Host (and port, when it is not the usual one) shown in the consent.
     pub host: String,
     pub local: bool,
+    /// `https://`, or plain `http://` that never leaves this computer.
+    pub secure: bool,
 }
 
 /// Checks the address the user typed. `https://` is required, except for this
@@ -151,10 +156,11 @@ pub fn parse_endpoint(input: &str) -> Result<Endpoint> {
     if !url.username().is_empty() || url.password().is_some() || url.fragment().is_some() {
         return Err(format);
     }
-    let local = match url.host() {
-        Some(host) => is_local(&host),
+    let (local, loopback) = match url.host() {
+        Some(host) => (is_local(&host), is_loopback(&host)),
         None => return Err(format),
     };
+    let secure = url.scheme() == "https" || loopback;
     match url.scheme() {
         "https" => {}
         "http" if local => {}
@@ -179,6 +185,7 @@ pub fn parse_endpoint(input: &str) -> Result<Endpoint> {
         url: url.into(),
         host,
         local,
+        secure,
     })
 }
 
@@ -189,6 +196,17 @@ fn is_local(host: &Host<&str>) -> bool {
         Host::Domain(name) => *name == "localhost",
         Host::Ipv4(ip) => ip.is_loopback() || ip.is_private(),
         Host::Ipv6(ip) => ip.is_loopback() || is_unique_local(ip) || mapped_local(ip),
+    }
+}
+
+/// This computer only (`localhost`, `127.0.0.0/8`, `::1`).
+fn is_loopback(host: &Host<&str>) -> bool {
+    match host {
+        Host::Domain(name) => *name == "localhost",
+        Host::Ipv4(ip) => ip.is_loopback(),
+        Host::Ipv6(ip) => {
+            ip.is_loopback() || ip.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
+        }
     }
 }
 
@@ -274,6 +292,7 @@ pub fn status(conn: &Connection) -> Result<AiStatus> {
     let consented = !host.is_empty() && saved.consent_host.as_deref() == Some(host.as_str());
     Ok(AiStatus {
         local: endpoint.as_ref().is_some_and(|e| e.local),
+        secure: endpoint.as_ref().is_some_and(|e| e.secure),
         has_key: api_key(conn)?.is_some(),
         consent_at: saved.consent_at.filter(|_| consented),
         enabled: consented && !saved.model.is_empty(),
@@ -421,11 +440,19 @@ mod tests {
         let full = parse_endpoint("https://API.Example.com:8443/v1/chat/completions").unwrap();
         assert_eq!(full.url, "https://api.example.com:8443/v1/chat/completions");
         assert_eq!(full.host, "api.example.com:8443");
+        assert!(e.secure);
         let home = parse_endpoint("http://localhost:11434/v1").unwrap();
         assert!(home.local);
+        assert!(home.secure);
         assert_eq!(home.host, "localhost:11434");
-        assert!(parse_endpoint("http://192.168.1.20:8080/v1").unwrap().local);
-        assert!(parse_endpoint("http://[::1]:8080").unwrap().local);
+        // Plain http on the local network: allowed, but anyone there can read it.
+        let lan = parse_endpoint("http://192.168.1.20:8080/v1").unwrap();
+        assert!(lan.local && !lan.secure);
+        assert!(!parse_endpoint("http://10.0.0.5/v1").unwrap().secure);
+        assert!(parse_endpoint("https://192.168.1.20/v1").unwrap().secure);
+        assert!(parse_endpoint("http://127.0.0.1:8080/v1").unwrap().secure);
+        let loopback = parse_endpoint("http://[::1]:8080").unwrap();
+        assert!(loopback.local && loopback.secure);
         // Only `localhost` itself: other names may resolve to any address.
         assert_eq!(
             code(parse_endpoint("http://servidor.localhost/v1")),
@@ -555,6 +582,11 @@ mod tests {
         give_consent(conn, "127.0.0.1:11434", "2026-12-14").unwrap();
         let r = request(conn).unwrap();
         assert!(r.local && r.key.is_none());
+        assert!(status(conn).unwrap().secure);
+
+        // The status tells the consent screen that the local network can read it.
+        let lan = save(conn, "http://192.168.1.20:8080/v1", "modelo-local", None).unwrap();
+        assert!(lan.local && !lan.secure);
     }
 
     #[test]
