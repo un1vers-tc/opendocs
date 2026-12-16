@@ -1,5 +1,6 @@
 <!--
-  Spreadsheet (tasks 5.1–5.3, 5.7): title and «Guardado», number formats,
+  Spreadsheet (tasks 5.1–5.4, 5.7): title and «Guardado», number formats,
+  export to .xlsx and .csv, what opening an .xlsx or .csv left out,
   the cell box and the formula bar, the grid (ARIA grid pattern, one tab
   stop), the error of the active cell in plain words, and an empty state with
   an example. Autosave as in the editor: 1.5 s after the last change, into
@@ -32,6 +33,7 @@
   import { createEngine, type SheetEngine } from "./engine";
   import { errorExplanation } from "./explain";
   import { FORMAT_IDS, type FormatId } from "./format";
+  import { CSV_DEFAULTS, exportCsv, exportXlsx, type CsvSeparator, type SheetSource } from "./io";
   import { moveTo } from "./nav";
   import {
     MAX_CELL_CHARS,
@@ -50,10 +52,12 @@
     initial: OhojaSheet;
     /** Its file, or null until the first save creates it. */
     initialPath: string | null;
+    /** What opening an .xlsx or .csv left out, in plain words (io/index.ts). */
+    notes?: string[];
     onclose: () => void;
   }
 
-  let { initial, initialPath, onclose }: Props = $props();
+  let { initial, initialPath, notes = [], onclose }: Props = $props();
 
   const t = es.hoja;
   const uid = $props.id();
@@ -132,6 +136,14 @@
   let leaveKind: "back" | "window" = "back";
   let leaveBusy = $state(false);
   let leaveSaid = $state("");
+
+  // ---- Exporting and import notes ----
+
+  let csvOpen = $state(false);
+  let csvSeparator = $state<CsvSeparator>(CSV_DEFAULTS.separator);
+  let csvBom = $state(CSV_DEFAULTS.bom);
+  /** Shown after the screen is up, so the live region reads them. */
+  let importNotes = $state<string[]>([]);
 
   const key = cellName;
   const rawAt = (row: number, col: number): string => cells.get(key(row, col)) ?? "";
@@ -284,6 +296,8 @@
         redraw();
       })
       .catch(() => (loadFailed = true));
+    const said = untrack(() => notes);
+    if (said.length > 0) void tick().then(() => (importNotes = said));
     if (reopenedUnsaved) {
       autosave.touch();
       announce(es.editor.reopened.replace("{t}", start.title || t.untitled));
@@ -599,6 +613,39 @@
     void focusActive();
   }
 
+  // ---- Exporting ----
+
+  function source(): SheetSource {
+    return {
+      title: title.trim() || t.untitled,
+      cells,
+      formats,
+      get: (row, col) => engine!.get(row, col),
+    };
+  }
+
+  async function exported(work: () => Promise<string | null>): Promise<void> {
+    if (mode !== "nav") commit();
+    try {
+      const saved = await work();
+      if (saved) announce(es.editor.exported.replace("{path}", saved), "ok");
+    } catch (e) {
+      announce(errorMessage(e), "error");
+    }
+  }
+
+  /** The button goes away, so the focus goes back to the grid. */
+  function closeNotes(): void {
+    importNotes = [];
+    void focusActive();
+  }
+
+  function saveCsv(): void {
+    csvOpen = false;
+    const options = { separator: csvSeparator, bom: csvBom };
+    void exported(() => exportCsv(source(), options));
+  }
+
   // ---- Leaving ----
 
   function askLeave(kind: "back" | "window"): void {
@@ -720,6 +767,21 @@
     {#if status === "error" && saveError}<p>{saveError}</p>{/if}
   </div>
 
+  <!-- The live region is always there, so the notes are read when they appear. -->
+  <div class:notes={importNotes.length > 0}>
+    <div role="status">
+      {#if importNotes.length > 0}
+        <h3>{t.imported.title}</h3>
+        <ul>
+          {#each importNotes as note (note)}<li>{note}</li>{/each}
+        </ul>
+      {/if}
+    </div>
+    {#if importNotes.length > 0}
+      <Button onclick={closeNotes}>{t.imported.close}</Button>
+    {/if}
+  </div>
+
   {#if loadFailed}
     <p class="problem" role="alert"><span aria-hidden="true">⚠</span> {t.loadFailed}</p>
   {:else if !engine}
@@ -746,6 +808,16 @@
           <button type="button" class="btn tool" onclick={() => grow(10, 0)}>{t.addRows}</button>
           <button type="button" class="btn tool" onclick={() => grow(0, 1)}>{t.addCol}</button>
         </div>
+      </div>
+      <div class="group" role="group" aria-labelledby="{uid}-export" aria-describedby="{uid}-export-hint">
+        <span class="group-label" id="{uid}-export">{t.exportLabel}</span>
+        <div class="buttons">
+          <button type="button" class="btn tool" onclick={() => void exported(() => exportXlsx(source()))}
+            >{t.exportXlsx}</button
+          >
+          <button type="button" class="btn tool" onclick={() => (csvOpen = true)}>{t.exportCsv}</button>
+        </div>
+        <span class="hint" id="{uid}-export-hint">{t.exportHint}</span>
       </div>
     </div>
 
@@ -900,7 +972,47 @@
   {/snippet}
 </Dialog>
 
+<Dialog bind:open={csvOpen} title={t.csv.title} describedby="{uid}-csv-intro" closeLabel={t.csv.cancel}>
+  <p id="{uid}-csv-intro">{t.csv.intro}</p>
+  <fieldset class="choices">
+    <legend>{t.csv.separator}</legend>
+    <label class="choice"><input type="radio" value=";" bind:group={csvSeparator} /> {t.csv.semicolon}</label>
+    <label class="choice"><input type="radio" value="," bind:group={csvSeparator} /> {t.csv.comma}</label>
+  </fieldset>
+  <fieldset class="choices">
+    <legend>{t.csv.encoding}</legend>
+    <label class="choice"><input type="radio" value={true} bind:group={csvBom} /> {t.csv.bom}</label>
+    <label class="choice"><input type="radio" value={false} bind:group={csvBom} /> {t.csv.noBom}</label>
+  </fieldset>
+  {#snippet actions()}
+    <Button variant="primary" onclick={saveCsv}>{t.csv.save}</Button>
+  {/snippet}
+</Dialog>
+
 <style>
+  .notes {
+    padding: var(--space-2) var(--space-3);
+    border: 2px solid var(--border);
+    border-left-width: 6px;
+    border-radius: var(--radius);
+  }
+  .notes h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+  .notes ul {
+    margin: var(--space-1) 0 var(--space-2);
+  }
+  fieldset {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin: 0 0 var(--space-3);
+    padding: var(--space-2) var(--space-3);
+  }
+  legend {
+    font-weight: 700;
+    padding: 0 var(--space-1);
+  }
   .screen {
     display: flex;
     flex-direction: column;

@@ -1,6 +1,6 @@
 <!--
   «Word y Excel» tab (tasks 4.1, 5.1): new document, «Trabajo de clase», new
-  spreadsheet, open a document or sheet or a Word / text / Markdown file, and
+  spreadsheet, open a document or sheet or a Word / Excel / CSV / text / Markdown file, and
   the recent ones. Phones have no file dialog for them, so they list every
   document and sheet of the output folder («Todos mis documentos») instead of
   «Abrir documento u hoja…». Opening one shows the editor or the spreadsheet;
@@ -25,6 +25,7 @@
   import ClassPaperDialog, { type ClassPaperInput } from "./ClassPaperDialog.svelte";
   import { importFile } from "./io";
   import { newSheet, parseSheet } from "../hoja/ohoja";
+  import { importNotesText, importSheetFile, sheetImportKind } from "../hoja/io";
   import { classPaper, newDocument, parseOdoc, type OdocDocument } from "./odoc";
   import { takeUnsaved, type Unsaved } from "./unsaved";
 
@@ -44,6 +45,8 @@
   let folder = $state<DocFolder>({ picker: true, docs: [] });
   let classOpen = $state(false);
   let importInput: HTMLInputElement | undefined = $state();
+  /** What opening an .xlsx or .csv left out, shown by the sheet screen. */
+  let sheetNotes = $state<string[]>([]);
 
   async function loadRecent(): Promise<void> {
     try {
@@ -69,6 +72,7 @@
 
   async function close(): Promise<void> {
     open = null;
+    sheetNotes = [];
     await loadRecent();
     await tick();
     document.getElementById("editor-new")?.focus();
@@ -124,6 +128,13 @@
     input.value = "";
     if (!file) return;
     try {
+      if (sheetImportKind(file.name)) {
+        const { sheet, notes } = await importSheetFile(file);
+        sheetNotes = importNotesText(notes);
+        open = { kind: "sheet", doc: sheet, path: null };
+        announce(t.opened.replace("{t}", sheet.title || es.hoja.untitled));
+        return;
+      }
       const imported = await importFile(file);
       const doc = newDocument(imported.title);
       doc.header = imported.header;
@@ -159,7 +170,7 @@
 {#if open?.kind === "sheet"}
   {#key open.doc.id}
     {#await loadSheet() then { default: SheetScreen }}
-      <SheetScreen initial={open.doc} initialPath={open.path} onclose={close} />
+      <SheetScreen initial={open.doc} initialPath={open.path} notes={sheetNotes} onclose={close} />
     {/await}
   {/key}
 {:else if open}
@@ -202,7 +213,7 @@
         bind:this={importInput}
         type="file"
         hidden
-        accept=".docx,.txt,.md,.markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
+        accept=".docx,.xlsx,.csv,.txt,.md,.markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain,text/markdown"
         onchange={importOther}
       />
     </div>

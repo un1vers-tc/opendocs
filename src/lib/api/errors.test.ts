@@ -43,6 +43,10 @@ describe("every error of the core has a Spanish message", () => {
     .map((name) => readFileSync(join(coreDir, "../../../src-tauri/src", name), "utf8").split("#[cfg(test)]")[0])
     .join("\n");
   const editorImport = readFileSync(join(coreDir, "../../../src/features/editor/io/import.ts"), "utf8");
+  // The spreadsheet's .xlsx and .csv import (src/features/hoja/io).
+  const sheetIo = ["xlsx.ts", "index.ts"]
+    .map((name) => readFileSync(join(coreDir, "../../../src/features/hoja/io", name), "utf8"))
+    .join("\n");
   // The optional AI help (src-tauri/src/ai.rs): every `ai_*` code and the plain ones.
   const aiCommands = readFileSync(join(coreDir, "../../../src-tauri/src/ai.rs"), "utf8").split(/#\[cfg\((?:all\()?test/)[0]!;
   // Codes thrown while reading `.odoc` and `.ohoja` files in the web view.
@@ -64,6 +68,8 @@ describe("every error of the core has a Spanish message", () => {
     ...matches(pairingFailures.slice(0, pairingFailures.indexOf("];")), /"([a-z_]+)"/g),
     ...matches(editorCommands, /failed\("([a-z_]+)"\)/g),
     ...matches(editorImport, /fail\("([a-z_]+)"\)/g),
+    ...matches(sheetIo, /fail\("([a-z_]+)"\)/g),
+    ...matches(sheetIo, /ApiError\(\{ code: "([a-z_]+)"/g),
     ...matches(aiCommands, /"(ai_[a-z_]+)"/g),
     ...matches(aiCommands, /code\("([a-z_]+)"/g),
     ...matches(fileModels, /ApiError\(\{ code: "([a-z_]+)"/g),
