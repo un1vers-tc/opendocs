@@ -8,8 +8,8 @@ Esta declaración describe un objetivo y el estado de las comprobaciones. No es 
 
 ## Qué nos proponemos
 
-La aplicación está en desarrollo. Esto es lo que aplicamos a cada pantalla a medida que se
-construye; hoy solo existe la estructura base (secciones, tema y ajustes).
+Esto es lo que se aplica en todas las pantallas: «Facturas y albaranes», «Word y Excel» (editor
+y hoja de cálculo) y «Ajustes».
 
 - **Teclado:** todo se puede usar sin ratón. El foco siempre se ve y sigue un orden lógico. Hay un
   enlace «Saltar al contenido» al principio.
@@ -21,11 +21,23 @@ construye; hoy solo existe la estructura base (secciones, tema y ajustes).
   llevan también texto e icono).
 - **Tamaño del texto:** se puede ampliar al 200 % sin perder contenido. En Android se respeta el
   tamaño de letra del sistema.
-- **Botones grandes:** como mínimo 24 × 24 px; en «Facturas y albaranes», 44 × 44 px.
+- **Botones grandes:** como mínimo 24 × 24 px; en «Facturas y albaranes» y «Ajustes», 44 × 44 px.
 - **Errores:** mensajes claros junto al campo, con instrucciones para corregirlos.
 - **Movimiento:** se respeta la opción «reducir movimiento» y no hay destellos.
-- **Documentos exportados:** los PDF llevan título, idioma y orden de lectura; los .docx usan
-  títulos reales y cabeceras de tabla.
+- **Documentos exportados:** los PDF llevan título, idioma y orden de lectura (PDF etiquetado);
+  los .docx usan títulos reales, cabeceras de tabla y texto alternativo en las imágenes; las
+  páginas web exportadas llevan `lang="es"`. En una plantilla de Word tuya, la estructura depende
+  de tu archivo (ver `docs/PLANTILLAS.md`).
+
+## Editor de documentos con teclado
+
+- **Cinta de opciones:** las flechas izquierda y derecha pasan de una pestaña a otra y de un botón
+  a otro; Tab va a la siguiente barra. Los botones de formato devuelven el foco al texto.
+- **Esc** sale del texto y lleva a la cinta.
+- **Ctrl + F** buscar, **Ctrl + H** reemplazar, **F7** corrector,
+  **Ctrl + S** guardar ahora.
+- El panel del corrector mantiene el foco y lee en voz alta cada palabra que señala.
+- **Zoom** de la página del 100 % al 200 % (empieza en el tamaño de texto de Ajustes).
 
 ## Hoja de cálculo con teclado
 
@@ -44,22 +56,34 @@ siguiente Tab sale de la hoja.
 - El lector de pantalla lee la celda, su valor y su fórmula; si hay un error, lo explica con
   palabras (por ejemplo, «Se está dividiendo entre cero…»).
 
+## Plantillas de Word paso a paso
+
+La vista previa del documento se puede recorrer con el teclado, pero elegir texto en ella es
+cómodo solo con ratón o dedo. Para teclado y lector de pantalla están las listas «Párrafo» y
+«Fila de la tabla», que hacen lo mismo.
+
 ## Estado de las comprobaciones
 
 | Comprobación | Estado |
 |---|---|
 | Pruebas automáticas de contraste (claro y oscuro) | Hecha en cada cambio |
-| Navegación por teclado de las pestañas principales | Hecha (prueba automática) |
-| Ampliación al 200 % en pantalla de móvil | Hecha en Chromium a 360 px; pendiente en Android |
-| Revisión automática con axe-core de las tres secciones | Hecha en cada cambio |
-| Orca (Linux) | Pendiente |
-| NVDA (Windows) | Pendiente |
-| TalkBack (Android) | Pendiente |
+| Navegación por teclado (pestañas, formularios, cinta, cuadrícula) | Hecha (pruebas automáticas) |
+| Ampliación al 200 % en pantalla de móvil | Hecha en Chromium a 320 px; pendiente en Android |
+| Revisión automática con axe-core de cada pantalla | Hecha en cada cambio |
+| Orca (Linux) | Pendiente: pasos en `docs/PRUEBAS-DISPOSITIVO.md` §9 |
+| NVDA (Windows) | Pendiente: pasos en `docs/PRUEBAS-DISPOSITIVO.md` §9 |
+| TalkBack (Android) | Pendiente: pasos en `docs/PRUEBAS-DISPOSITIVO.md` §9 |
 
 ## Limitaciones conocidas
 
-- La aplicación está en desarrollo: las pantallas de facturas, el editor y la hoja de cálculo
-  todavía no existen y se revisarán cuando se construyan.
+- Aún no se ha probado con lectores de pantalla reales (Orca, NVDA, TalkBack) ni con el tamaño
+  de letra de Android: solo con pruebas automáticas.
+- Hoja de cálculo: las celdas de una selección se distinguen solo por un fondo suave; la fila y
+  la columna se marcan en las cabeceras (invertidas y subrayadas). No hay deshacer, copiar ni pegar.
+- La hoja de cálculo se desplaza en horizontal y en vertical, como cualquier tabla de datos.
+- Las licencias de terceros están en inglés, que es el idioma de esos textos.
+- Un PDF «exacto» hecho con LibreOffice depende de LibreOffice; opendocx solo lo guarda si sale
+  etiquetado, con idioma y título.
 
 ## Avisar de un problema
 

@@ -9,7 +9,7 @@ opendocx está hecho para que tus datos no salgan de tus dispositivos.
 | Tus datos de autónomo (nombre, NIF, dirección, teléfono, correo, IBAN, logo) | Solo en tus dispositivos, en la carpeta de datos de la aplicación |
 | Clientes (nombre, NIF, dirección) | Solo en tus dispositivos |
 | Facturas, presupuestos, albaranes y su estado de pago | Solo en tus dispositivos |
-| Los PDF y .docx que exportas, y los documentos del editor | En la carpeta que tú elijas |
+| Lo que exportas (PDF, Word, Excel, CSV, archivos `.opendocx.json`), los documentos del editor y las hojas de cálculo | En la carpeta que tú elijas |
 | Tema claro u oscuro y otras preferencias | Solo en el dispositivo |
 | Ayuda de IA, si la activas: dirección del servicio, modelo, tu clave de la API y la fecha de tu permiso | Solo en el dispositivo: no se sincroniza, no se exporta y no va en las copias de seguridad |
 
@@ -37,9 +37,18 @@ su lugar).
 página web), opendocx quita los datos ocultos de la foto: posición GPS, cámara, fecha,
 comentarios (EXIF, XMP, IPTC). Solo deja la orientación, para que la foto no salga girada.
 
-**Copias automáticas de los documentos.** Mientras escribes, opendocx guarda copias del
-documento en la carpeta de datos de la aplicación (como mucho una cada 5 minutos, las 10
-últimas). Se borran solas 90 días después de la última copia.
+**Copias automáticas de los documentos y las hojas.** Mientras escribes, opendocx guarda copias
+en la carpeta de datos de la aplicación (como mucho una cada 5 minutos, las 10 últimas). Se
+borran solas 90 días después de la última copia.
+
+**Archivos `.opendocx.json`.** Sirven para pasar un documento o una plantilla a otro opendocx. El
+de una factura lleva los datos del cliente (nombre, NIF, dirección) y no va cifrado: trátalo como
+el PDF de esa factura. Al abrirlo, opendocx no sobrescribe nada ni recupera un cliente que
+borraste.
+
+**PDF exacto con LibreOffice** (solo en el ordenador, si tienes LibreOffice instalado):
+opendocx pasa el documento relleno a tu LibreOffice en una carpeta temporal de la aplicación y
+la borra al terminar. Todo ocurre en tu ordenador.
 
 ## Qué no hace opendocx
 
@@ -70,7 +79,9 @@ documento en la carpeta de datos de la aplicación (como mucho una cada 5 minuto
      el encabezado ni el pie de página, ni nada de «Facturas y albaranes» (facturas, presupuestos,
      albaranes, clientes, tus datos de empresa).
    - **A quién**: solo al servidor de esa dirección, por una conexión cifrada (https). Solo se
-     admite `http://` sin cifrar para un servidor de tu propio ordenador o de tu red local.
+     admite `http://` sin cifrar para un servidor de tu propio ordenador o de tu red local; en ese
+     caso, otra persona de esa red podría leer el texto y la clave, así que úsalo solo en una red
+     de confianza.
      opendocx no sigue redirecciones a otros servidores. Si tu red usa un proxy (por ejemplo, la de
      un centro educativo), la conexión pasa por él, cifrada.
    - **Qué hace ese servicio con el texto** depende de sus condiciones, no de opendocx: léelas
@@ -87,6 +98,9 @@ documento en la carpeta de datos de la aplicación (como mucho una cada 5 minuto
 
 Fuera de esos dos casos, opendocx no se conecta a Internet.
 
+El instalador de Windows puede descargar de Microsoft el componente WebView2 si tu Windows no lo
+tiene (Windows 11 ya lo trae). Eso lo hace el instalador, no opendocx.
+
 ## Límites que debes conocer
 
 - **La base de datos no está cifrada dentro del dispositivo.** Está protegida por tu usuario del
@@ -102,11 +116,12 @@ Fuera de esos dos casos, opendocx no se conecta a Internet.
   ver que hay un opendocx en la red, contestar en lugar de tu PC o hacer que el PC pause las
   conexiones un minuto. opendocx prueba entonces las otras direcciones conocidas del PC y vuelve a
   intentarlo más tarde; sin tu vinculación nadie puede abrir una sesión.
-- Los PDF y .docx que exportas o compartes ya no dependen de opendocx: quien los reciba los tiene.
+- Los archivos que exportas o compartes (PDF, Word, Excel, CSV, `.opendocx.json`) ya no dependen de
+  opendocx: quien los reciba los tiene.
 
 ## Tus derechos sobre los datos
 
-Los datos son tuyos y están en tus dispositivos. Ya puedes:
+Los datos son tuyos y están en tus dispositivos. Puedes:
 
 - **Exportar todos tus datos** (portabilidad): en Ajustes → Privacidad, «Exportar todos mis datos»
   crea, en la carpeta que elijas, una carpeta con un archivo `data.json` (tus datos, ajustes,
@@ -119,16 +134,17 @@ Los datos son tuyos y están en tus dispositivos. Ya puedes:
   (que copian la factura que corrigen), se conservan, porque la ley obliga a guardarlas durante un plazo: lo habitual son 4 años a
   efectos fiscales (Ley General Tributaria, art. 66) y 6 años si te aplica el Código de Comercio
   (art. 30). Confírmalo con tu gestor. Las copias de seguridad antiguas y los PDF ya exportados
-  siguen teniendo los datos.
-
-Cuando esté disponible podrás además:
-
-- **Hacer copias de seguridad cifradas** con una contraseña que solo conoces tú.
+  siguen teniendo los datos, igual que los archivos `.opendocx.json` que hayas guardado.
+- **Hacer copias de seguridad cifradas** con una contraseña que solo conoces tú (Ajustes →
+  «Copia de seguridad»).
+- **Retirar el permiso de la ayuda de IA** y borrar tu clave cuando quieras (Ajustes → «Ayuda de
+  IA»).
 
 Si guardas datos de tus clientes, tú eres el responsable de esos datos. opendocx te ayuda a
 protegerlos, pero no sustituye al asesoramiento de un profesional.
 
-## Estado actual
+## Estado de este aviso
 
-Esta versión es la base de la aplicación: todavía no guarda facturas ni clientes. Este aviso se
-actualiza en cada fase del desarrollo.
+Describe la versión actual de opendocx: facturas, presupuestos y albaranes, clientes,
+sincronización por wifi, copias de seguridad, editor, hoja de cálculo y ayuda de IA opcional. Si
+una versión nueva cambia qué datos se guardan o se envían, este aviso se actualiza con ella.

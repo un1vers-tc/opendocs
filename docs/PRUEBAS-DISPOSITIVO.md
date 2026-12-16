@@ -71,6 +71,22 @@ Usa solo **datos inventados** (cliente «Cliente de Prueba S.L.», NIF `B0000000
 ## 8. Privacidad
 1. Ajustes de Android → Google → Copia de seguridad: ✔ si opendocx **no** se copia a Google Drive.
 2. ✔ si la app funciona entera sin internet (modo avión), salvo sincronizar.
+3. Solo si usas la ayuda de IA: en el móvil, con wifi, activa un servicio `https://` y pulsa «Corregir»
+   en un documento de prueba. ✔ si llega el resultado (el móvil reconoce el certificado del servicio).
+
+## 9. Lectores de pantalla
+Activa el lector, usa solo el teclado (o los gestos en el móvil) y escribe datos inventados.
+- **Orca** (Linux: Super + Alt + S en Ubuntu; en Xfce, ejecuta `orca`) y **NVDA** (Windows, gratis en nvaccess.org):
+  1. Tab desde el principio: ✔ si se oye «Saltar al contenido», luego las pestañas y cada botón con su nombre.
+  2. «Nuevo cliente»: escribe el NIF `123` y pulsa «Guardar cliente». ✔ si se oye el error y el foco va al campo.
+  3. Corrige el NIF (`B00000000`) y guarda: ✔ si se oye «Cliente guardado» **una sola vez**.
+  4. Editor: escribe, pulsa Esc (✔ si llega a la cinta), F7 (✔ si lee la palabra señalada), Ctrl + F.
+  5. Hoja: Tab hasta la cuadrícula, flechas, escribe `=SUMA(1;2)` e Intro. ✔ si lee la celda, el valor y
+     la fórmula, y cada cambio **una sola vez**. Prueba `=1/0`: ✔ si explica el error con palabras.
+  6. Ajustes → «Ayuda de IA» → «Activar»: ✔ si lee la pregunta entera, con el nombre del servidor.
+- **TalkBack** (Android): repite 1–3 y 5 con gestos (deslizar a la derecha = siguiente). ✔ si nada queda
+  sin nombre y el teclado no tapa el campo que lees.
+Apunta en la tabla qué lector, qué versión y qué falló.
 
 ## Tabla de resultados
 
