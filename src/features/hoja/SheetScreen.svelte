@@ -119,7 +119,7 @@
   /** Text of the cell box while the user types in it (null: it shows the selection). */
   let boxText = $state<string | null>(null);
   let boxError = $state("");
-  /** Polite live region of the grid. */
+  /** The screen's one polite live region (the grid and saving); the Toaster has the rest. */
   let live = $state("");
   let gridEl: HTMLTableElement | undefined = $state();
 
@@ -129,7 +129,6 @@
   let status = $state<SaveStatus | "new">(
     untrack(() => (reopenedUnsaved ? "dirty" : initialPath ? "saved" : "new")),
   );
-  let spoken = $state("");
   let sayNextSave = true;
   let saveError = $state("");
   let leaveOpen = $state(false);
@@ -237,13 +236,7 @@
     backupDoc(content).catch(() => {});
   }
 
-  async function say(text: string): Promise<void> {
-    spoken = "";
-    await tick();
-    spoken = text;
-  }
-
-  /** Grid messages: the same text twice is read twice. */
+  /** Screen reader messages: the same text twice is read twice. */
   async function tell(text: string): Promise<void> {
     live = "";
     await tick();
@@ -260,7 +253,7 @@
     onStatus(next, error) {
       status = next;
       if (next === "saved") {
-        if (sayNextSave || saveError) void say(es.editor.status.saved);
+        if (sayNextSave || saveError) void tell(es.editor.status.saved);
         sayNextSave = false;
         saveError = "";
       } else if (next === "error") {
@@ -762,7 +755,7 @@
       <Button onclick={() => void saveAs()}>{phone ? t.saveCopy : t.saveAs}</Button>
     {/if}
   </div>
-  <p class="sr-only" role="status">{spoken}</p>
+  <p class="sr-only" role="status" aria-atomic="true">{live}</p>
   <div class="save-error" role="alert">
     {#if status === "error" && saveError}<p>{saveError}</p>{/if}
   </div>
@@ -946,7 +939,6 @@
         </tbody>
       </table>
     </div>
-    <p class="sr-only" role="status" aria-atomic="true">{live}</p>
     <!-- Below the grid so that phones see the grid sooner; the grid is described by it. -->
     <p id="{uid}-help" class="hint">{t.help} {t.helpTouch}</p>
     {#if path}<p class="hint path">{t.savedIn.replace("{path}", path)}</p>{/if}
@@ -1208,8 +1200,10 @@
     text-decoration: underline 3px;
     text-underline-offset: 0.2em;
   }
+  /* Not only a lighter background: a frame of 3:1 contrast (WCAG 1.4.11). */
   td.picked {
     background: var(--surface-2);
+    box-shadow: inset 0 0 0 2px var(--primary);
   }
   /* The active cell keeps a thick frame even when the focus is in the formula bar. */
   td.active {
