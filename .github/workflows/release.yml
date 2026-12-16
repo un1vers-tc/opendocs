@@ -48,6 +48,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       version: ${{ steps.check.outputs.version }}
+      appimage: ${{ steps.pin.outputs.appimage }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -68,8 +69,19 @@ jobs:
           code="$(node scripts/release-check.mjs "$GITHUB_REF_NAME")"
           echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           echo "opendocx ${GITHUB_REF_NAME#v}: Android versionCode $code" >> "$GITHUB_STEP_SUMMARY"
+      # Without a filled pin the AppImage cannot carry its runtime's exact
+      # sources, so it is skipped; the .deb, the Windows installer and the APK
+      # are still built.
       - name: The AppImage runtime is pinned (scripts/appimage-runtime.json)
-        run: node scripts/appimage-licenses.mjs runtime-pin
+        id: pin
+        run: |
+          if node scripts/appimage-licenses.mjs runtime-pin; then
+            echo "appimage=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "appimage=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::scripts/appimage-runtime.json is not filled in: this release has no AppImage."
+            echo "Sin AppImage: falta rellenar scripts/appimage-runtime.json." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   test:
     needs: check
@@ -83,6 +95,7 @@ jobs:
     timeout-minutes: 150
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      APPIMAGE: ${{ needs.check.outputs.appimage }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -108,13 +121,17 @@ jobs:
       # others statically. linuxdeploy downloads whichever is current, so it
       # is replaced by a pinned one whose exact sources are published too.
       - name: "AppImage: pinned runtime and the sources of everything linked into it"
+        if: needs.check.outputs.appimage == 'true'
         run: node scripts/appimage-licenses.mjs runtime-fetch "$RUNNER_TEMP/runtime"
-      - name: Build the .deb and the AppImage
-        run: pnpm tauri build --bundles deb,appimage --ci
+      - name: Build the .deb (and the AppImage when its runtime is pinned)
+        run: |
+          if [ "$APPIMAGE" = true ]; then bundles=deb,appimage; else bundles=deb; fi
+          pnpm tauri build --bundles "$bundles" --ci
       # The AppImage carries libraries of this Ubuntu (GTK, WebKitGTK, GLib…).
       # Every file in it must be opendocx's or come from an installed package;
       # their copyright files and licence texts go into LICENSES.txt.
       - name: "AppImage: map every bundled file to its Ubuntu package and licence"
+        if: needs.check.outputs.appimage == 'true'
         run: |
           appimage="$PWD/target/release/bundle/appimage/opendocx_${VERSION}_amd64.AppImage"
           node scripts/appimage-licenses.mjs runtime-replace "$appimage" "$RUNNER_TEMP/runtime/runtime-x86_64"
@@ -125,6 +142,7 @@ jobs:
             "$RUNNER_TEMP/appimage" "$VERSION" "$RUNNER_TEMP/runtime"
           cat "$RUNNER_TEMP/appimage/sources.tsv"
       - name: "AppImage: build it again with LICENSES.txt inside and the pinned runtime"
+        if: needs.check.outputs.appimage == 'true'
         run: |
           pnpm tauri build --bundles appimage --ci --config "$RUNNER_TEMP/appimage/tauri.json"
           appimage="$PWD/target/release/bundle/appimage/opendocx_${VERSION}_amd64.AppImage"
@@ -137,6 +155,7 @@ jobs:
       # Ubuntu source packages, published next to the AppImage. Versions that
       # the archive has already replaced come from Launchpad (pull-lp-source).
       - name: "AppImage: download the exact sources of those packages"
+        if: needs.check.outputs.appimage == 'true'
         run: |
           codename="$(. /etc/os-release && echo "$VERSION_CODENAME")"
           {
@@ -163,10 +182,12 @@ jobs:
           out="$RUNNER_TEMP/out"
           mkdir -p "$out"
           cp target/release/bundle/deb/opendocx_"$VERSION"_*.deb "$out/"
-          appimage="opendocx_${VERSION}_amd64.AppImage"
-          cp "target/release/bundle/appimage/$appimage" "$out/"
-          cp "$RUNNER_TEMP/appimage/LICENSES.txt" "$out/$appimage-licenses.txt"
-          tar -cf "$out/$appimage-sources.tar" -C "$RUNNER_TEMP/appimage-sources" .
+          if [ "$APPIMAGE" = true ]; then
+            appimage="opendocx_${VERSION}_amd64.AppImage"
+            cp "target/release/bundle/appimage/$appimage" "$out/"
+            cp "$RUNNER_TEMP/appimage/LICENSES.txt" "$out/$appimage-licenses.txt"
+            tar -cf "$out/$appimage-sources.tar" -C "$RUNNER_TEMP/appimage-sources" .
+          fi
           deb="$(ls "$out"/*.deb)"
           # Same package name, so apt installs it over the previous version.
           test "$(dpkg-deb -f "$deb" Package)" = opendocx
@@ -228,6 +249,7 @@ jobs:
       contents: write # create the draft release, nothing else
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      APPIMAGE: ${{ needs.check.outputs.appimage }}
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -245,8 +267,9 @@ jobs:
         working-directory: ${{ runner.temp }}/release
         run: |
           ls -l
-          # .deb, .AppImage with its licences and its sources, setup .exe, .apk
-          test "$(ls | wc -l)" -eq 6
+          # .deb, setup .exe, .apk, and the .AppImage with its licences and its sources
+          if [ "$APPIMAGE" = true ]; then expected=6; else expected=3; fi
+          test "$(ls | wc -l)" -eq "$expected"
           sha256sum -- * > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Draft GitHub release (publish it by hand)
@@ -254,10 +277,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          if [ "$APPIMAGE" = true ]; then
+            linux="- Ubuntu y Debian: \`.deb\` (o el \`.AppImage\`). El AppImage lleva bibliotecas de Ubuntu 22.04 (GTK, WebKitGTK…): sus licencias van dentro y en \`.AppImage-licenses.txt\`, y su código fuente exacto en \`.AppImage-sources.tar\`."
+          else
+            linux="- Ubuntu y Debian: \`.deb\`. Esta versión no trae AppImage."
+          fi
           cat > "$RUNNER_TEMP/notes.md" <<EOF
           Instaladores de opendocx $VERSION. Se instalan encima de la versión anterior y conservan los datos.
 
-          - Ubuntu y Debian: \`.deb\` (o el \`.AppImage\`). El AppImage lleva bibliotecas de Ubuntu 22.04 (GTK, WebKitGTK…): sus licencias van dentro y en \`.AppImage-licenses.txt\`, y su código fuente exacto en \`.AppImage-sources.tar\`.
+          $linux
           - Windows: \`-setup.exe\`. No está firmado: Windows mostrará «Más información → Ejecutar de todos modos».
           - Android (móviles de 64 bits): \`.apk\`, firmado siempre con la misma clave.
 

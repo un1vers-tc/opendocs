@@ -33,20 +33,32 @@ describe("release workflow", () => {
 
   it("ships the AppImage with the licences and sources of its Ubuntu libraries", () => {
     const linux = job(release, "linux");
-    expect(linux).toContain("--bundles deb,appimage");
+    expect(linux).toContain("bundles=deb,appimage");
     for (const command of ["notices", "check", "sources"]) {
       expect(linux).toMatch(new RegExp(`appimage-licenses\\.mjs"? ${command} `));
     }
     expect(linux).toContain('--config "$RUNNER_TEMP/appimage/tauri.json"');
     expect(linux).toContain('"$out/$appimage-licenses.txt"');
     expect(linux).toContain('"$out/$appimage-sources.tar"');
-    expect(job(release, "draft")).toContain('test "$(ls | wc -l)" -eq 6');
+    expect(job(release, "draft")).toContain('if [ "$APPIMAGE" = true ]; then expected=6; else expected=3; fi');
+  });
+
+  it("skips only the AppImage when its runtime pin is empty", () => {
+    const check = job(release, "check");
+    expect(check).toContain("appimage: ${{ steps.pin.outputs.appimage }}");
+    expect(check).toContain('echo "appimage=false" >> "$GITHUB_OUTPUT"');
+    const linux = job(release, "linux");
+    const appimageSteps = linux.split("\n      - name: ").filter((step) => step.startsWith('"AppImage:'));
+    expect(appimageSteps).toHaveLength(4);
+    for (const step of appimageSteps) expect(step).toContain("if: needs.check.outputs.appimage == 'true'");
+    expect(linux).toContain('if [ "$APPIMAGE" = true ]; then bundles=deb,appimage; else bundles=deb; fi');
+    expect(job(release, "draft")).toContain("Esta versión no trae AppImage.");
   });
 
   it("puts the pinned runtime in both AppImage builds and ships its sources", () => {
     expect(job(release, "check")).toContain("appimage-licenses.mjs runtime-pin");
     const linux = job(release, "linux");
-    expect(linux.indexOf("runtime-fetch")).toBeLessThan(linux.indexOf("--bundles deb,appimage"));
+    expect(linux.indexOf("runtime-fetch")).toBeLessThan(linux.indexOf("bundles=deb,appimage"));
     expect(linux.split("appimage-licenses.mjs runtime-replace").length - 1).toBe(2);
     expect(linux).toContain('cp -r "$RUNNER_TEMP/runtime/appimage-runtime" "$src/"');
   });

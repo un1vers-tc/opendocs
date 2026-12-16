@@ -219,8 +219,9 @@ cuando subes una etiqueta `vX.Y.Z`. Junto al AppImage publica las licencias
 
 El arranque del AppImage (su «runtime», que lleva dentro libfuse, LGPL) está fijado en
 `scripts/appimage-runtime.json`, con la suma SHA-256 del runtime y del código fuente exacto de
-todo lo que lleva. Mientras falte un dato, el flujo se para: rellénalo una vez (lo explica el
-propio archivo) y cámbialo solo entero.
+todo lo que lleva. Mientras falte un dato, la versión sale **sin AppImage** (el `.deb`, el
+instalador de Windows y el APK sí salen): rellénalo una vez (lo explica el propio archivo y
+`node scripts/appimage-licenses.mjs runtime-pin` dice qué falta) y cámbialo solo entero.
 
 El flujo se para si la etiqueta no coincide con la versión, si no es mayor que la última etiqueta
 `v…` (Android no instalaría la actualización), si la etiqueta no está en `main`, si cambia el
