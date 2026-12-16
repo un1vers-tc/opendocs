@@ -7,12 +7,14 @@
   import { onMount, tick } from "svelte";
   import { errorMessage, fieldMessage, toApiError } from "../../lib/api/errors";
   import { readBlob } from "../../lib/api/files";
+  import { saveTemplateFile } from "../../lib/api/portable";
   import {
     deleteTemplate,
     exportDotx,
     importTemplate,
     listTemplates,
     setDefaultTemplate,
+    type Imported,
     type TagReport,
     type Template,
   } from "../../lib/api/templates";
@@ -22,10 +24,13 @@
   import Field from "../../lib/ui/Field.svelte";
   import Table, { type Column } from "../../lib/ui/Table.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
+  import TemplateMapper from "./TemplateMapper.svelte";
 
   const f = es.facturas;
   const t = f.templatesScreen;
   const MAX_BYTES = 20 * 1024 * 1024;
+  /** A template file holds the .docx in base64 (see opendocxFile.ts). */
+  const MAX_FILE_BYTES = 30 * 1024 * 1024;
   const columns: Column[] = [
     { key: "name", label: t.columns.name },
     { key: "use", label: t.columns.use },
@@ -48,6 +53,8 @@
   let resultHeading: HTMLElement | undefined = $state();
   let removing = $state<Template | null>(null);
   let confirmOpen = $state(false);
+  /** «Preparar una plantilla paso a paso» is open. */
+  let mapping = $state(false);
 
   const imported = $derived(templates.filter((template) => template.kind === "docx_import"));
   const named = (text: string, value: string) => text.replace("{nombre}", value);
@@ -77,7 +84,7 @@
   function pick(): void {
     file = fileInput?.files?.[0] ?? null;
     errors = { ...errors, template_file: "" };
-    if (file && !name.trim()) name = file.name.replace(/\.(docx|dotx)$/i, "");
+    if (file && !name.trim()) name = file.name.replace(/(\.opendocx)?\.(docx|dotx|json)$/i, "");
   }
 
   async function report(found: Record<string, string>): Promise<boolean> {
@@ -93,16 +100,33 @@
     event.preventDefault();
     if (busy) return;
     const found: Record<string, string> = {};
+    const isFile = !!file && /\.json$/i.test(file.name);
     if (!file) found.template_file = t.fileRequired;
-    else if (file.size > MAX_BYTES) found.template_file = fieldMessage("template_file", "too_big");
+    else if (file.size > (isFile ? MAX_FILE_BYTES : MAX_BYTES)) found.template_file = fieldMessage("template_file", "too_big");
     if (!name.trim()) found.template_name = fieldMessage("template_name", "required");
     if ((await report(found)) || !file) return;
     busy = true;
     try {
       const { prepareTemplate, TemplateFileError } = await import("../../lib/export/template");
+      let docx: Uint8Array = new Uint8Array(await file.arrayBuffer());
+      if (isFile) {
+        // A template file from another opendocx: its .docx passes the same checks.
+        const { OpendocxFileError, fileKind, readTemplateFile } = await import("../../lib/export/opendocxFile");
+        try {
+          if (fileKind(docx) === "document") {
+            await report({ template_file: t.fileProblems.is_document });
+            return;
+          }
+          docx = readTemplateFile(docx).docx;
+        } catch (error) {
+          if (!(error instanceof OpendocxFileError)) throw error;
+          await report({ template_file: t.fileProblems[error.code] });
+          return;
+        }
+      }
       let prepared;
       try {
-        prepared = prepareTemplate(new Uint8Array(await file.arrayBuffer()));
+        prepared = prepareTemplate(docx);
       } catch (error) {
         if (!(error instanceof TemplateFileError)) throw error;
         const message =
@@ -114,17 +138,10 @@
         await report({ template_file: message });
         return;
       }
-      const done = await importTemplate(name, prepared.bytes, prepared.tags);
-      const { missing, unknown, misplaced } = done.report;
-      const clean = missing.length + unknown.length + misplaced.length === 0;
-      result = { name: done.template.name, report: done.report };
-      announce(named(clean ? t.imported : t.importedWithNotes, done.template.name), "ok");
+      await showResult(await importTemplate(name, prepared.bytes, prepared.tags, prepared.style));
       name = "";
       file = null;
       if (fileInput) fileInput.value = "";
-      await load();
-      await tick();
-      resultHeading?.focus();
     } catch (error) {
       const e = toApiError(error);
       if (e.code === "invalid" && e.field && e.reason) {
@@ -136,6 +153,34 @@
       busy = false;
     }
   }
+
+  /** Shows what an import (or the step-by-step mapping) gave, and moves focus to it. */
+  async function showResult(done: Imported): Promise<void> {
+    const { missing, unknown, misplaced } = done.report;
+    const clean = missing.length + unknown.length + misplaced.length === 0;
+    result = { name: done.template.name, report: done.report };
+    const message = done.already_present ? t.alreadyPresent : clean ? t.imported : t.importedWithNotes;
+    announce(named(message, done.template.name), "ok");
+    mapping = false;
+    await load();
+    await tick();
+    resultHeading?.focus();
+  }
+
+  async function closeMapper(): Promise<void> {
+    mapping = false;
+    await tick();
+    document.getElementById("templates-map-open")?.focus();
+  }
+
+  const saveFile = (template: Template) =>
+    run(async () => {
+      if (!template.tagged_blob) return;
+      const { buildTemplateFile } = await import("../../lib/export/opendocxFile");
+      const docx = await readBlob(template.tagged_blob);
+      const bytes = buildTemplateFile({ name: template.name, tags: template.tags ?? [], style: template.style }, docx);
+      announce(t.fileSaved.replace("{ruta}", await saveTemplateFile(template.id, bytes)), "ok");
+    });
 
   const useTemplate = (template: Template) =>
     run(async () => {
@@ -174,6 +219,9 @@
     });
 </script>
 
+{#if mapping}
+  <TemplateMapper onsaved={showResult} oncancel={closeMapper} />
+{:else}
 <h2 tabindex="-1">{f.templates}</h2>
 <p>{t.intro}</p>
 
@@ -188,7 +236,7 @@
           name="template_file"
           type="file"
           class="control file"
-          accept=".docx,.dotx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.wordprocessingml.template"
+          accept=".docx,.dotx,.json,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.wordprocessingml.template,application/json"
           aria-describedby={control.describedby}
           aria-invalid={control.invalid || undefined}
           required
@@ -208,6 +256,12 @@
     />
     <Button type="submit" variant="primary" big {busy}>{t.import}</Button>
   </form>
+</section>
+
+<section aria-labelledby="templates-map">
+  <h3 id="templates-map">{t.map.title}</h3>
+  <p>{t.map.intro}</p>
+  <Button id="templates-map-open" big {busy} onclick={() => (mapping = true)}>{t.map.start}</Button>
 </section>
 
 {#if result}
@@ -257,6 +311,9 @@
           <Button {busy} aria-label={named(t.saveDotxLabel, template.name)} onclick={() => saveDotx(template)}>
             {t.saveDotx}
           </Button>
+          <Button {busy} aria-label={named(t.saveFileLabel, template.name)} onclick={() => saveFile(template)}>
+            {t.saveFile}
+          </Button>
           <Button
             variant="danger"
             {busy}
@@ -293,6 +350,8 @@
     {/snippet}
   </Table>
 </section>
+
+{/if}
 
 <Dialog bind:open={confirmOpen} title={t.remove} onclose={() => (removing = null)}>
   <p>{removing ? named(t.confirmRemove, removing.name) : ""}</p>

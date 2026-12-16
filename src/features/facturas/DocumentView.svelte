@@ -17,6 +17,7 @@
     setPayment,
   } from "../../lib/api/facturas";
   import { openOutputFolder, readBlob } from "../../lib/api/files";
+  import { exactPdfAvailable, exportDocumentFile, exportExactPdf } from "../../lib/api/portable";
   import { listTemplates, type Template } from "../../lib/api/templates";
   import type { DocKind, Document, Line } from "../../lib/api/types";
   import { displayDate, todayIso } from "../../lib/dates";
@@ -64,6 +65,8 @@
 
   /** The user's Word template (the default one comes first in the list). */
   let myTemplate = $state<Template | null>(null);
+  /** LibreOffice is installed: the exact PDF of the Word template can be made. */
+  let exactPdf = $state(false);
 
   /** «Tu plantilla … no muestra …», or null if it shows all this document needs. */
   function gapsMessage(template: Template, tags: readonly string[]): string | null {
@@ -86,6 +89,7 @@
     } catch {
       myTemplate = null; // Outside the installed app: no templates.
     }
+    if (myTemplate) exactPdf = await exactPdfAvailable().catch(() => false);
   });
 
   async function run(action: () => Promise<void>): Promise<void> {
@@ -169,6 +173,45 @@
       announce(t.pdfSaved.replace("{ruta}", path), "ok");
     });
 
+  const savePdfWithTemplate = () =>
+    run(async () => {
+      const path = await exportPdf(doc.id, true);
+      announce(t.pdfSaved.replace("{ruta}", path), "ok");
+    });
+
+  /** The filled Word template, or null (and a message) if it lacks data this document needs. */
+  async function filledTemplate(): Promise<Uint8Array | null> {
+    const hash = myTemplate?.tagged_blob;
+    if (!hash) return null;
+    const [{ fillTemplate, footerOf, prepareTemplate }, settings, template] = await Promise.all([
+      import("../../lib/export/template"),
+      getInvoiceSettings(),
+      readBlob(hash),
+    ]);
+    // Templates imported before their tags were kept: read them now.
+    const gaps = myTemplate && gapsMessage(myTemplate, myTemplate.tags ?? prepareTemplate(template).tags);
+    if (gaps) {
+      announce(gaps, "error");
+      return null;
+    }
+    return fillTemplate(template, doc, { footer: footerOf(doc, settings.footer_note) });
+  }
+
+  const saveExactPdf = () =>
+    run(async () => {
+      const filled = await filledTemplate();
+      if (!filled) return;
+      announce(t.exactPdfWorking, "ok");
+      const { liberationOnly } = await import("../../lib/export/templateLook");
+      const path = await exportExactPdf(doc.id, liberationOnly(filled));
+      announce(t.pdfSaved.replace("{ruta}", path), "ok");
+    });
+
+  const saveFile = () =>
+    run(async () => {
+      announce(t.fileSaved.replace("{ruta}", await exportDocumentFile(doc.id)), "ok");
+    });
+
   const saveWord = () =>
     run(async () => {
       const logoHash = doc.issuer?.logo_blob;
@@ -187,20 +230,8 @@
 
   const saveWithTemplate = () =>
     run(async () => {
-      const hash = myTemplate?.tagged_blob;
-      if (!hash) return;
-      const [{ fillTemplate, footerOf, prepareTemplate }, settings, template] = await Promise.all([
-        import("../../lib/export/template"),
-        getInvoiceSettings(),
-        readBlob(hash),
-      ]);
-      // Templates imported before their tags were kept: read them now.
-      const gaps = myTemplate && gapsMessage(myTemplate, myTemplate.tags ?? prepareTemplate(template).tags);
-      if (gaps) {
-        announce(gaps, "error");
-        return;
-      }
-      const bytes = fillTemplate(template, doc, { footer: footerOf(doc, settings.footer_note) });
+      const bytes = await filledTemplate();
+      if (!bytes) return;
       const path = await exportDocx(doc.id, bytes, true);
       announce(t.wordSaved.replace("{ruta}", path), "ok");
     });
@@ -317,6 +348,16 @@
         {t.saveWithTemplate}
       </Button>
     {/if}
+    {#if myTemplate}
+      <!-- opendocx's own layout: it shows every datum whatever the Word file lacks. -->
+      <Button {busy} aria-describedby="view-pdf-template-note" onclick={savePdfWithTemplate}>
+        {t.savePdfTemplate}
+      </Button>
+    {/if}
+    {#if myTemplate && !templateGaps && exactPdf}
+      <Button {busy} aria-describedby="view-exact-pdf-note" onclick={saveExactPdf}>{t.saveExactPdf}</Button>
+    {/if}
+    <Button {busy} onclick={saveFile}>{t.saveFile}</Button>
     <Button {busy} onclick={() => run(openOutputFolder)}>{t.openFolder}</Button>
     {#if doc.kind === "factura"}
       {#if doc.payment_status === "pagada"}
@@ -337,6 +378,12 @@
     <p class="overdue-note"><span aria-hidden="true">⚠</span> {templateGaps}</p>
   {:else if myTemplate}
     <p id="view-template-note" class="muted">{t.templateNote.replace("{nombre}", myTemplate.name)}</p>
+  {/if}
+  {#if myTemplate}
+    <p id="view-pdf-template-note" class="muted">{t.pdfTemplateNote}</p>
+  {/if}
+  {#if myTemplate && !templateGaps && exactPdf}
+    <p id="view-exact-pdf-note" class="muted">{t.exactPdfNote}</p>
   {/if}
 </section>
 

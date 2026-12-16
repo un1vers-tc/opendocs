@@ -8,6 +8,7 @@
   import { es } from "../../lib/i18n/es";
   import { announce } from "../../lib/ui/toast.svelte";
   import DocumentTable from "./DocumentTable.svelte";
+  import OpenDocumentFile from "./OpenDocumentFile.svelte";
   import QuarterReport from "./QuarterReport.svelte";
   import { isOverdue } from "./labels";
 
@@ -24,10 +25,13 @@
   let includeArchived = $state(false);
   let rows = $state<DocumentSummary[]>([]);
   let loaded = $state(false);
+  /** Bumped when a document file was imported, so the list reloads. */
+  let imported = $state(0);
   /** Only the newest request may fill the table (a slow one could arrive last). */
   let request = 0;
 
   $effect(() => {
+    void imported;
     const filter = {
       kind: kind || null,
       status: status || null,
@@ -94,6 +98,8 @@
 <p class="muted" role="status">{loaded ? count : ""}</p>
 
 <DocumentTable caption={f.allDocuments} hideCaption rows={shown} {onopen} empty={t.none} />
+
+<OpenDocumentFile {onopen} onimported={() => imported++} />
 
 <QuarterReport />
 

@@ -20,6 +20,7 @@ const stored = (id: string, name: string, is_default: boolean): Template => ({
   is_default,
   tags: [],
   missing: [],
+  style: {},
 });
 
 function backend(templates: Template[]): Calls {
@@ -33,7 +34,11 @@ function backend(templates: Template[]): Calls {
       case "import_template": {
         const template = stored("t-new", args.name as string, templates.length === 0);
         templates = [...templates, template];
-        return { template, report: { missing: ["texto_legal"], unknown: ["color_favorito"], misplaced: [] } };
+        return {
+          template,
+          report: { missing: ["texto_legal"], unknown: ["color_favorito"], misplaced: [] },
+          already_present: false,
+        };
       }
       case "set_default_template":
         templates = templates.map((tpl) => ({ ...tpl, is_default: tpl.id === args.id }));

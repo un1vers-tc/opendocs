@@ -46,6 +46,11 @@ describe("every error of the core has a Spanish message", () => {
   // The optional AI help (src-tauri/src/ai.rs): every `ai_*` code and the plain ones.
   const aiCommands = readFileSync(join(coreDir, "../../../src-tauri/src/ai.rs"), "utf8").split(/#\[cfg\((?:all\()?test/)[0]!;
 
+  // `.opendocx.json` files and the exact PDF (src-tauri/src/portable.rs, export/src/office.rs).
+  const portableCommands = readFileSync(join(coreDir, "../../../src-tauri/src/portable.rs"), "utf8").split("#[cfg(test)]")[0]!;
+  const officeRs = readFileSync(join(coreDir, "../../export/src/office.rs"), "utf8");
+  const officeCodeFn = officeRs.slice(officeRs.indexOf("pub fn code"), officeRs.indexOf("impl From"));
+
   const codes = new Set([
     ...matches(source, /Rule\("([a-z_]+)"\)/g),
     ...matches(codeFn, /=> "([a-z_]+)"/g),
@@ -62,6 +67,8 @@ describe("every error of the core has a Spanish message", () => {
     ...matches(editorImport, /fail\("([a-z_]+)"\)/g),
     ...matches(aiCommands, /"(ai_[a-z_]+)"/g),
     ...matches(aiCommands, /code\("([a-z_]+)"/g),
+    ...matches(portableCommands, /code\("([a-z_]+)"/g),
+    ...matches(officeCodeFn, /=> "([a-z_]+)"/g),
     ...["pair_refused", "peer_error", "schema_mismatch", "different_installation"],
   ]);
   const reasons = new Set([
@@ -107,6 +114,13 @@ describe("messages", () => {
     expect(errorMessage({ code: "issued_document_immutable" })).toMatch(/rectificativa/);
     expect(errorMessage(new TypeError("boom"))).toBe(es.errors.codes.unknown);
     expect(errorMessage("texto")).toBe(es.errors.codes.unknown);
+  });
+
+  it("explains the .opendocx.json and exact PDF errors", () => {
+    expect(errorMessage({ code: "opendocx_file_damaged" })).toMatch(/no cuadran/);
+    expect(errorMessage({ code: "rectified_invoice_missing" })).toMatch(/rectificativa/);
+    expect(errorMessage({ code: "exact_pdf_untagged" })).toMatch(/accesible/);
+    expect(errorMessage({ code: "soffice_missing" })).toMatch(/LibreOffice/);
   });
 
   it("explains the AI errors without technical words", () => {
