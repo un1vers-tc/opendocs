@@ -1,0 +1,1128 @@
+<!--
+  Spreadsheet (tasks 5.1–5.3, 5.7): title and «Guardado», number formats,
+  the cell box and the formula bar, the grid (ARIA grid pattern, one tab
+  stop), the error of the active cell in plain words, and an empty state with
+  an example. Autosave as in the editor: 1.5 s after the last change, into
+  the output folder (the same file commands as `.odoc` documents).
+-->
+<script lang="ts">
+  import { isTauri } from "@tauri-apps/api/core";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { onMount, tick, untrack } from "svelte";
+  import { track } from "../../lib/api/client";
+  import { ApiError, errorMessage, toApiError } from "../../lib/api/errors";
+  import { backupDoc, createDoc, saveDoc, saveDocAs } from "../../lib/api/odoc";
+  import { isPhone } from "../../lib/api/sync";
+  import { es } from "../../lib/i18n/es";
+  import Button from "../../lib/ui/Button.svelte";
+  import Dialog from "../../lib/ui/Dialog.svelte";
+  import { announce } from "../../lib/ui/toast.svelte";
+  import { createAutosave, type SaveStatus } from "../editor/autosave";
+  import { keepUnsaved, wasReopenedUnsaved } from "../editor/unsaved";
+  import {
+    cellName,
+    columnName,
+    parseCellName,
+    parseRect,
+    rectName,
+    rectOf,
+    rectSize,
+    type Cell,
+  } from "./address";
+  import { createEngine, type SheetEngine } from "./engine";
+  import { errorExplanation } from "./explain";
+  import { FORMAT_IDS, type FormatId } from "./format";
+  import { moveTo } from "./nav";
+  import {
+    MAX_CELL_CHARS,
+    MAX_COLS,
+    MAX_OHOJA_BYTES,
+    MAX_ROWS,
+    OHOJA_FORMAT,
+    OHOJA_VERSION,
+    serializeSheet,
+    type OhojaSheet,
+  } from "./ohoja";
+  import { cellView, EMPTY_VIEW, type CellView } from "./view";
+
+  interface Props {
+    /** The sheet to edit (the screen is created again for another one). */
+    initial: OhojaSheet;
+    /** Its file, or null until the first save creates it. */
+    initialPath: string | null;
+    onclose: () => void;
+  }
+
+  let { initial, initialPath, onclose }: Props = $props();
+
+  const t = es.hoja;
+  const uid = $props.id();
+  const start = untrack(() => structuredClone($state.snapshot(initial)));
+  /** Reopened because its last changes could not be saved when the tab was left. */
+  const reopenedUnsaved = wasReopenedUnsaved(start.id);
+  const phone = isPhone();
+
+  // ---- The sheet ----
+
+  let id = start.id;
+  let title = $state(start.title);
+  let rows = $state(start.rows);
+  let cols = $state(start.cols);
+  /** What the user typed and the formats, by address; `views` is what the grid shows. */
+  const cells = new Map(Object.entries(start.cells));
+  const formats = new Map(Object.entries(start.formats));
+  let filled = $state(cells.size);
+  let views = $state<CellView[][]>([]);
+
+  /**
+   * What each row shows of the selection: the active column, the column being
+   * edited, the selected columns and the active cell's name for screen
+   * readers (-1 / "" when none). Only the rows that change are written, so
+   * moving the selection updates two rows, not every cell (big sheets on a
+   * phone stay quick).
+   */
+  interface RowMark {
+    active: number;
+    edit: number;
+    from: number;
+    to: number;
+    label: string;
+  }
+  const NO_MARK: RowMark = { active: -1, edit: -1, from: -1, to: -1, label: "" };
+  let marks = $state<RowMark[]>([]);
+  /** Rows marked last time (plain: only the effect below reads it). */
+  let markedRows: number[] = [];
+  let engine = $state.raw<SheetEngine | null>(null);
+  let loadFailed = $state(false);
+
+  // ---- Selection and editing ----
+
+  let active = $state<Cell>({ row: 0, col: 0 });
+  /** The other corner of a block selected with Shift; null for one cell. */
+  let anchor = $state<Cell | null>(null);
+  const rect = $derived(rectOf(anchor ?? active, active));
+  /** nav: moving around; cell: typing in the cell; bar: typing in the formula bar. */
+  let mode = $state<"nav" | "cell" | "bar">("nav");
+  let draft = $state("");
+  /**
+   * Writing started by typing a character: the arrows keep the text and move
+   * on, as in other spreadsheets. After Enter, F2 or a double click they move
+   * inside the text.
+   */
+  let typedEntry = false;
+  /** The active cell had the focus when the pointer went down (a second tap edits it). */
+  let tappedFocused = false;
+  /** Text of the cell box while the user types in it (null: it shows the selection). */
+  let boxText = $state<string | null>(null);
+  let boxError = $state("");
+  /** Polite live region of the grid. */
+  let live = $state("");
+  let gridEl: HTMLTableElement | undefined = $state();
+
+  // ---- Saving (as in the editor) ----
+
+  let path = $state(untrack(() => initialPath));
+  let status = $state<SaveStatus | "new">(
+    untrack(() => (reopenedUnsaved ? "dirty" : initialPath ? "saved" : "new")),
+  );
+  let spoken = $state("");
+  let sayNextSave = true;
+  let saveError = $state("");
+  let leaveOpen = $state(false);
+  let leaveKind: "back" | "window" = "back";
+  let leaveBusy = $state(false);
+  let leaveSaid = $state("");
+
+  const key = cellName;
+  const rawAt = (row: number, col: number): string => cells.get(key(row, col)) ?? "";
+  const formatAt = (row: number, col: number): FormatId => formats.get(key(row, col)) ?? "auto";
+  const viewAt = (row: number, col: number): CellView =>
+    engine ? cellView(engine.get(row, col), formatAt(row, col)) : EMPTY_VIEW;
+
+  const activeName = $derived(cellName(active.row, active.col));
+  const activeView = $derived(views[active.row]?.[active.col] ?? EMPTY_VIEW);
+  /** Read in every derived that shows typed content or formats (the maps are not reactive). */
+  let revision = $state(0);
+  const activeRaw = $derived.by(() => {
+    void revision;
+    return rawAt(active.row, active.col);
+  });
+  const activeFormat = $derived.by(() => {
+    void revision;
+    return formatAt(active.row, active.col);
+  });
+  const barValue = $derived(mode === "nav" ? activeRaw : draft);
+  const colNames = $derived(Array.from({ length: cols }, (_, c) => columnName(c)));
+
+  /** «B6: 129,75 €, fórmula =SUMA(B2:B5)», and the error in words if there is one. */
+  function describe(row: number, col: number, view: CellView, raw: string): string {
+    const parts = [view.error ? view.text : view.text || t.empty];
+    if (raw.startsWith("=")) parts.push(t.formula.replace("{f}", raw));
+    let text = t.cellLabel.replace("{cell}", cellName(row, col)).replace("{value}", parts.join(", "));
+    if (view.error) text += `. ${errorExplanation(view.error.type)}`;
+    return text;
+  }
+
+  const activeLabel = $derived(describe(active.row, active.col, activeView, activeRaw));
+
+  $effect.pre(() => {
+    const list = marks;
+    const block = rect;
+    const at = active;
+    const editing = mode === "cell";
+    const label = activeLabel;
+    untrack(() => {
+      const next = new Map<number, RowMark>();
+      for (let r = block.top; r <= block.bottom && r < list.length; r++) {
+        next.set(r, { ...NO_MARK, from: block.left, to: block.right });
+      }
+      if (at.row < list.length) {
+        const row = next.get(at.row) ?? { ...NO_MARK };
+        row.active = at.col;
+        row.edit = editing ? at.col : -1;
+        row.label = editing ? "" : label;
+        next.set(at.row, row);
+      }
+      for (const r of new Set([...markedRows, ...next.keys()])) {
+        const target = list[r];
+        if (!target) continue;
+        const want = next.get(r) ?? NO_MARK;
+        // Only changed fields are written, so only their cells update.
+        if (target.active !== want.active) target.active = want.active;
+        if (target.edit !== want.edit) target.edit = want.edit;
+        if (target.from !== want.from) target.from = want.from;
+        if (target.to !== want.to) target.to = want.to;
+        if (target.label !== want.label) target.label = want.label;
+      }
+      markedRows = [...next.keys()];
+    });
+  });
+
+  function snapshot(): OhojaSheet {
+    return {
+      format: OHOJA_FORMAT,
+      version: OHOJA_VERSION,
+      id,
+      title: title.trim(),
+      created_at: start.created_at,
+      updated_at: new Date().toISOString(),
+      rows,
+      cols,
+      cells: Object.fromEntries(cells),
+      formats: Object.fromEntries(formats),
+    };
+  }
+
+  /** Writes the sheet; the first save creates its file in the output folder. */
+  async function save(): Promise<void> {
+    const content = serializeSheet(snapshot());
+    if (content.length > MAX_OHOJA_BYTES) throw new ApiError({ code: "odoc_too_big" });
+    if (path === null) {
+      path = (await createDoc(content)).path;
+    } else {
+      await saveDoc(path, content);
+    }
+    backupDoc(content).catch(() => {});
+  }
+
+  async function say(text: string): Promise<void> {
+    spoken = "";
+    await tick();
+    spoken = text;
+  }
+
+  /** Grid messages: the same text twice is read twice. */
+  async function tell(text: string): Promise<void> {
+    live = "";
+    await tick();
+    live = text;
+  }
+
+  function failure(error: unknown): string {
+    const message = errorMessage(error);
+    return toApiError(error).code === "odoc_too_big" ? message : `${message} ${es.editor.status.retryHint}`;
+  }
+
+  const autosave = createAutosave({
+    save,
+    onStatus(next, error) {
+      status = next;
+      if (next === "saved") {
+        if (sayNextSave || saveError) void say(es.editor.status.saved);
+        sayNextSave = false;
+        saveError = "";
+      } else if (next === "error") {
+        saveError = failure(error);
+      }
+    },
+  });
+
+  const touch = () => autosave.touch();
+
+  // ---- Loading ----
+
+  /** Builds every cell's view again (the sheet opened or grew). */
+  function redraw(): void {
+    views = allViews();
+    marks = Array.from({ length: rows }, () => ({ ...NO_MARK }));
+    markedRows = [];
+  }
+
+  function allViews(): CellView[][] {
+    return Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => viewAt(r, c)));
+  }
+
+  onMount(() => {
+    let gone = false;
+    createEngine(rows, cols, cells, key)
+      .then((ready) => {
+        if (gone) {
+          ready.destroy();
+          return;
+        }
+        engine = ready;
+        redraw();
+      })
+      .catch(() => (loadFailed = true));
+    if (reopenedUnsaved) {
+      autosave.touch();
+      announce(es.editor.reopened.replace("{t}", start.title || t.untitled));
+    }
+    const leave = () => void autosave.flush();
+    const hidden = () => {
+      if (document.visibilityState === "hidden") void autosave.flush();
+    };
+    window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hidden);
+    let stopWatching: (() => void) | undefined;
+    void watchWindowClose().then((stop) => {
+      if (gone) stop?.();
+      else stopWatching = stop;
+    });
+    return () => {
+      gone = true;
+      stopWatching?.();
+      window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
+      if (mode !== "nav") commit();
+      // Locking waits for this (see lockApp), so the copy is written first.
+      track(closeOut());
+      engine?.destroy();
+    };
+  });
+
+  /** The screen closes without asking: last save, or keep the sheet in memory and as a copy. */
+  async function closeOut(): Promise<void> {
+    if (await autosave.flush()) return;
+    const doc = snapshot();
+    keepUnsaved({ kind: "sheet", doc, path });
+    await backupDoc(serializeSheet(doc), true).catch(() => {});
+  }
+
+  async function watchWindowClose(): Promise<(() => void) | undefined> {
+    if (!isTauri() || phone) return undefined;
+    try {
+      return await getCurrentWindow().onCloseRequested(async (event) => {
+        if (await autosave.flush()) return;
+        event.preventDefault();
+        askLeave("window");
+      });
+    } catch {
+      return undefined;
+    }
+  }
+
+  // ---- Changing cells ----
+
+  /** Sets typed content (one cell or many) and refreshes every result that changed. */
+  function write(entries: { row: number; col: number; raw: string }[]): void {
+    if (!engine) return;
+    const real = entries
+      .map((e) => ({ ...e, raw: e.raw.trim() === "" ? "" : e.raw.slice(0, MAX_CELL_CHARS) }))
+      .filter((e) => rawAt(e.row, e.col) !== e.raw);
+    if (real.length === 0) return;
+    for (const { row, col, raw } of real) {
+      if (raw === "") cells.delete(key(row, col));
+      else cells.set(key(row, col), raw);
+    }
+    for (const { row, col } of engine.setMany(real)) {
+      const line = views[row];
+      if (line && col < line.length) line[col] = viewAt(row, col);
+    }
+    filled = cells.size;
+    revision++;
+    touch();
+  }
+
+  async function focusActive(): Promise<void> {
+    await tick();
+    gridEl?.querySelector<HTMLElement>(`[data-r="${active.row}"][data-c="${active.col}"]`)?.focus();
+  }
+
+  function select(to: Cell, extend: boolean): void {
+    if (extend) anchor ??= { ...active };
+    else anchor = null;
+    active = to;
+    boxError = "";
+    if (extend) {
+      const block = rectOf(anchor ?? to, to);
+      void tell(t.announceSelected.replace("{range}", rectName(block)).replace("{n}", String(rectSize(block))));
+    }
+  }
+
+  function startEdit(initialText?: string): void {
+    anchor = null;
+    typedEntry = initialText !== undefined;
+    draft = initialText ?? activeRaw;
+    mode = "cell";
+  }
+
+  /** Keeps what was typed in the cell or the bar. */
+  function commit(): void {
+    if (mode === "nav") return;
+    mode = "nav";
+    const at = { ...active };
+    write([{ row: at.row, col: at.col, raw: draft }]);
+    draft = "";
+    const view = views[at.row]?.[at.col] ?? EMPTY_VIEW;
+    void tell(describe(at.row, at.col, view, rawAt(at.row, at.col)));
+  }
+
+  function cancel(): void {
+    mode = "nav";
+    draft = "";
+    void tell(t.announceCancel.replace("{cell}", activeName));
+    void focusActive();
+  }
+
+  function commitAndMove(dr: number, dc: number): void {
+    commit();
+    select(
+      {
+        row: Math.min(Math.max(active.row + dr, 0), rows - 1),
+        col: Math.min(Math.max(active.col + dc, 0), cols - 1),
+      },
+      false,
+    );
+    void focusActive();
+  }
+
+  function onCellInputKey(event: KeyboardEvent): void {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      commitAndMove(event.shiftKey ? -1 : 1, 0);
+    } else if (event.key === "Tab") {
+      event.preventDefault();
+      commitAndMove(0, event.shiftKey ? -1 : 1);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      cancel();
+    } else if (typedEntry && !event.shiftKey && !event.ctrlKey && !event.altKey) {
+      const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key];
+      if (step) {
+        event.preventDefault();
+        commitAndMove(step[0]!, step[1]!);
+      }
+    }
+  }
+
+  function onBarInput(event: Event & { currentTarget: HTMLInputElement }): void {
+    if (mode === "nav") {
+      anchor = null;
+      mode = "bar";
+    }
+    draft = event.currentTarget.value;
+  }
+
+  function onBarKey(event: KeyboardEvent): void {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      commit();
+      void focusActive();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      if (mode === "nav") void focusActive();
+      else cancel();
+    }
+  }
+
+  /** Leaving the cell or the bar with the mouse or Tab keeps what was typed. */
+  function onEditBlur(): void {
+    if (mode !== "nav") commit();
+  }
+
+  function clearSelection(): void {
+    const block = rect;
+    const entries: { row: number; col: number; raw: string }[] = [];
+    for (let r = block.top; r <= block.bottom; r++) {
+      for (let c = block.left; c <= block.right; c++) entries.push({ row: r, col: c, raw: "" });
+    }
+    write(entries);
+    void tell(t.announceCleared.replace("{range}", rectName(block)));
+  }
+
+  // ---- Keyboard and pointer in the grid ----
+
+  function onGridKeydown(event: KeyboardEvent): void {
+    // Keys handled by the cell's text box (Enter, Esc…) arrive here too.
+    if (mode !== "nav" || event.defaultPrevented || event.altKey || event.metaKey) return;
+    const to = moveTo(event.key, event.ctrlKey, active, rows, cols);
+    if (to) {
+      select(to, event.shiftKey);
+    } else if (event.key === "Enter" || event.key === "F2") {
+      startEdit();
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      clearSelection();
+    } else if (event.key === "Escape" && anchor) {
+      anchor = null;
+    } else if (!event.ctrlKey && event.key.length === 1) {
+      // Typing replaces the content, as in other spreadsheets.
+      startEdit(event.key);
+    } else {
+      return;
+    }
+    event.preventDefault();
+    if (mode === "nav") void focusActive();
+  }
+
+  function cellOf(event: Event): Cell | null {
+    const td = (event.target as HTMLElement).closest<HTMLElement>("td[data-r]");
+    if (!td) return null;
+    return { row: Number(td.dataset.r), col: Number(td.dataset.c) };
+  }
+
+  function onGridPointerdown(event: PointerEvent): void {
+    const td = (event.target as HTMLElement).closest("td");
+    tappedFocused = td !== null && td === document.activeElement;
+  }
+
+  function onGridClick(event: MouseEvent): void {
+    const at = cellOf(event);
+    if (!at || mode === "cell") return;
+    const again =
+      tappedFocused && !event.shiftKey && !anchor && at.row === active.row && at.col === active.col;
+    tappedFocused = false;
+    select(at, event.shiftKey);
+    // A tap on the cell already chosen starts writing (phones have no F2).
+    if (again) startEdit();
+    else void focusActive();
+  }
+
+  function onGridDblclick(event: MouseEvent): void {
+    const at = cellOf(event);
+    if (!at || mode === "cell") return;
+    select(at, false);
+    startEdit();
+  }
+
+  function atEnd(node: HTMLInputElement): void {
+    node.focus();
+    node.setSelectionRange(node.value.length, node.value.length);
+  }
+
+  // ---- Cell box ----
+
+  function onBoxKey(event: KeyboardEvent & { currentTarget: HTMLInputElement }): void {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      boxText = null;
+      boxError = "";
+      void focusActive();
+      return;
+    }
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const typed = event.currentTarget.value.trim();
+    const block = parseRect(typed);
+    if (!block || block.bottom >= rows || block.right >= cols) {
+      boxError = t.cellBoxInvalid.replace("{v}", typed);
+      return;
+    }
+    boxText = null;
+    boxError = "";
+    anchor = rectSize(block) > 1 ? { row: block.bottom, col: block.right } : null;
+    active = { row: block.top, col: block.left };
+    void focusActive();
+  }
+
+  // ---- Formats, size, example ----
+
+  function applyFormat(format: FormatId): void {
+    const block = rect;
+    for (let r = block.top; r <= block.bottom; r++) {
+      for (let c = block.left; c <= block.right; c++) {
+        if (format === "auto") formats.delete(key(r, c));
+        else formats.set(key(r, c), format);
+        views[r]![c] = viewAt(r, c);
+      }
+    }
+    revision++;
+    touch();
+    void tell(t.formatApplied.replace("{format}", t.formats[format]).replace("{range}", rectName(block)));
+  }
+
+  function grow(addRows: number, addCols: number): void {
+    const nextRows = Math.min(rows + addRows, MAX_ROWS);
+    const nextCols = Math.min(cols + addCols, MAX_COLS);
+    if (nextRows === rows && nextCols === cols) {
+      announce(
+        t.sizeLimit
+          .replace("{rows}", String(MAX_ROWS))
+          .replace("{cols}", String(MAX_COLS))
+          .replace("{c}", columnName(MAX_COLS - 1)),
+      );
+      return;
+    }
+    const added = addRows > 0;
+    rows = nextRows;
+    cols = nextCols;
+    redraw();
+    touch();
+    announce(
+      added
+        ? t.rowsAdded.replace("{n}", String(rows))
+        : t.colAdded.replace("{c}", columnName(cols - 1)),
+      "ok",
+    );
+  }
+
+  function fillExample(): void {
+    const entries = Object.entries(t.exampleCells).map(([name, raw]) => ({ ...parseCellName(name)!, raw }));
+    rows = Math.max(rows, 6);
+    cols = Math.max(cols, 2);
+    write(entries);
+    for (let r = 1; r <= 5; r++) formats.set(key(r, 1), "currency");
+    redraw();
+    revision++;
+    select({ row: 5, col: 1 }, false);
+    announce(t.exampleDone, "ok");
+    void focusActive();
+  }
+
+  // ---- Leaving ----
+
+  function askLeave(kind: "back" | "window"): void {
+    leaveKind = kind;
+    leaveSaid = "";
+    leaveOpen = true;
+  }
+
+  async function back(): Promise<void> {
+    if (mode !== "nav") commit();
+    if (await autosave.flush()) onclose();
+    else askLeave("back");
+  }
+
+  async function saveNow(): Promise<boolean> {
+    if (mode !== "nav") commit();
+    sayNextSave = true;
+    autosave.touch();
+    return autosave.flush();
+  }
+
+  /** True once the sheet is in its new file (false if cancelled or failed). */
+  async function saveAs(): Promise<boolean> {
+    try {
+      if (mode !== "nav") commit();
+      await autosave.flush();
+      // The copy is another sheet: its own id, so its automatic copies are its own.
+      const copy = { ...snapshot(), id: crypto.randomUUID() };
+      const result = await saveDocAs(serializeSheet(copy));
+      if (!result) return false;
+      id = copy.id;
+      path = result.path;
+      announce(es.editor.exported.replace("{path}", result.path), "ok");
+      await autosave.flush();
+      return true;
+    } catch (e) {
+      announce(errorMessage(e), "error");
+      return false;
+    }
+  }
+
+  function leaveNow(): void {
+    leaveOpen = false;
+    if (leaveKind === "back") {
+      onclose();
+      return;
+    }
+    getCurrentWindow()
+      .destroy()
+      .catch(() => {});
+  }
+
+  async function leaveAfter(work: () => Promise<boolean>): Promise<void> {
+    leaveBusy = true;
+    try {
+      if (await work()) leaveNow();
+    } finally {
+      leaveBusy = false;
+    }
+  }
+
+  function leaveRetry(): void {
+    void leaveAfter(async () => {
+      if (await saveNow()) return true;
+      leaveSaid = "";
+      await tick();
+      leaveSaid = `${es.editor.leave.failedAgain} ${saveError}`;
+      return false;
+    });
+  }
+
+  function leaveWithoutSaving(): void {
+    autosave.discard();
+    leaveNow();
+  }
+
+  function onKeydown(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      void saveNow();
+    }
+  }
+
+  const statusText = $derived(es.editor.status[status]);
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="screen" onkeydown={onKeydown}>
+  <h2 class="sr-only">{title || t.untitled}</h2>
+  <div class="topbar">
+    <Button onclick={back}>
+      <span aria-hidden="true">←</span>
+      {es.editor.back}
+    </Button>
+    <label class="title">
+      <span class="field-label">{t.sheetTitle}</span>
+      <input
+        type="text"
+        bind:value={title}
+        oninput={touch}
+        placeholder={t.untitled}
+        autocomplete="off"
+        maxlength="200"
+      />
+    </label>
+    <p class="save" data-status={status}>
+      <span aria-hidden="true">{status === "saved" ? "✓" : status === "error" ? "⚠" : "…"}</span>
+      {statusText}
+    </p>
+    {#if status === "error"}
+      <Button onclick={() => void saveNow()}>{es.editor.status.retry}</Button>
+    {/if}
+    {#if engine}
+      <Button onclick={() => void saveAs()}>{phone ? t.saveCopy : t.saveAs}</Button>
+    {/if}
+  </div>
+  <p class="sr-only" role="status">{spoken}</p>
+  <div class="save-error" role="alert">
+    {#if status === "error" && saveError}<p>{saveError}</p>{/if}
+  </div>
+
+  {#if loadFailed}
+    <p class="problem" role="alert"><span aria-hidden="true">⚠</span> {t.loadFailed}</p>
+  {:else if !engine}
+    <p role="status">{t.loading}</p>
+  {:else}
+    <div class="tools">
+      <div class="group" role="group" aria-labelledby="{uid}-formats" aria-describedby="{uid}-formats-hint">
+        <span class="group-label" id="{uid}-formats">{t.formatsLabel}</span>
+        <div class="buttons">
+          {#each FORMAT_IDS as format (format)}
+            <button
+              type="button"
+              class="btn tool"
+              aria-pressed={activeFormat === format}
+              onclick={() => applyFormat(format)}>{t.formats[format]}</button
+            >
+          {/each}
+        </div>
+        <span class="hint" id="{uid}-formats-hint">{t.formatsHint}</span>
+      </div>
+      <div class="group" role="group" aria-labelledby="{uid}-size">
+        <span class="group-label" id="{uid}-size">{t.sizeLabel}</span>
+        <div class="buttons">
+          <button type="button" class="btn tool" onclick={() => grow(10, 0)}>{t.addRows}</button>
+          <button type="button" class="btn tool" onclick={() => grow(0, 1)}>{t.addCol}</button>
+        </div>
+      </div>
+    </div>
+
+    {#if filled === 0}
+      <section class="empty" aria-labelledby="{uid}-empty">
+        <h3 id="{uid}-empty">{t.emptyTitle}</h3>
+        <p>{t.emptyIntro}</p>
+        <Button onclick={fillExample}>{t.example}</Button>
+      </section>
+    {/if}
+
+    <div class="bar">
+      <div class="box">
+        <label class="field-label" for="{uid}-box">{t.cellBox}</label>
+        <input
+          id="{uid}-box"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          value={boxText ?? rectName(rect)}
+          aria-invalid={boxError ? true : undefined}
+          aria-describedby={boxError ? `${uid}-box-error` : `${uid}-box-hint`}
+          oninput={(e) => (boxText = e.currentTarget.value)}
+          onblur={() => (boxText = null)}
+          onkeydown={onBoxKey}
+        />
+      </div>
+      <div class="formula">
+        <label class="field-label" for="{uid}-formula">
+          {rectSize(rect) > 1
+            ? t.contentRange.replace("{cell}", activeName).replace("{range}", rectName(rect))
+            : t.content.replace("{cell}", activeName)}
+        </label>
+        <input
+          id="{uid}-formula"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          value={barValue}
+          aria-describedby={activeView.error ? `${uid}-problem` : undefined}
+          oninput={onBarInput}
+          onkeydown={onBarKey}
+          onblur={onEditBlur}
+        />
+      </div>
+    </div>
+    <p id="{uid}-box-hint" class="hint">{t.cellBoxHint}</p>
+    {#if boxError}
+      <p id="{uid}-box-error" class="problem" role="alert"><span aria-hidden="true">⚠</span> {boxError}</p>
+    {/if}
+    {#if activeView.error}
+      <p class="problem" id="{uid}-problem">
+        <strong>{t.problemTitle.replace("{cell}", activeName)}.</strong>
+        <span aria-hidden="true">⚠</span>
+        {t.errorLine
+          .replace("{code}", activeView.error.code)
+          .replace("{explanation}", errorExplanation(activeView.error.type))}
+      </p>
+    {/if}
+
+
+    <div class="scroller">
+      <table
+        bind:this={gridEl}
+        role="grid"
+        aria-label={t.grid
+          .replace("{t}", title || t.untitled)
+          .replace("{rows}", String(rows))
+          .replace("{cols}", String(cols))}
+        aria-describedby="{uid}-help"
+        aria-multiselectable="true"
+        aria-rowcount={rows + 1}
+        aria-colcount={cols + 1}
+        style:width="{3.5 + cols * 7}rem"
+        onkeydown={onGridKeydown}
+        onpointerdown={onGridPointerdown}
+        onclick={onGridClick}
+        ondblclick={onGridDblclick}
+      >
+        <thead>
+          <tr>
+            <th scope="col" class="corner"><span class="sr-only">{t.corner}</span></th>
+            {#each colNames as name, c (c)}
+              <th scope="col" class:on={c >= rect.left && c <= rect.right}>{name}</th>
+            {/each}
+          </tr>
+        </thead>
+        <tbody>
+          {#each views as line, r (r)}
+            {@const mark = marks[r] ?? NO_MARK}
+            <tr>
+              <th scope="row" class:on={mark.from >= 0}>{r + 1}</th>
+              {#each line as view, c (c)}
+                {@const picked = c >= mark.from && c <= mark.to}
+                <td
+                  role="gridcell"
+                  data-r={r}
+                  data-c={c}
+                  tabindex={c === mark.active ? 0 : -1}
+                  aria-selected={picked}
+                  aria-label={c === mark.active && mark.label ? mark.label : undefined}
+                  class:active={c === mark.active}
+                  class:picked
+                  class:is-error={view.error}
+                  style:text-align={view.align}
+                >
+                  {#if c === mark.edit}
+                    <input
+                      class="cell-input"
+                      type="text"
+                      autocomplete="off"
+                      spellcheck="false"
+                      aria-label={t.editing.replace("{cell}", activeName)}
+                      bind:value={draft}
+                      onkeydown={onCellInputKey}
+                      onblur={onEditBlur}
+                      {@attach atEnd}
+                    />
+                  {:else}
+                    {#if view.error}<span class="warn" aria-hidden="true">⚠</span>{/if}{view.text}
+                  {/if}
+                </td>
+              {/each}
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+    <p class="sr-only" role="status" aria-atomic="true">{live}</p>
+    <!-- Below the grid so that phones see the grid sooner; the grid is described by it. -->
+    <p id="{uid}-help" class="hint">{t.help} {t.helpTouch}</p>
+    {#if path}<p class="hint path">{t.savedIn.replace("{path}", path)}</p>{/if}
+  {/if}
+</div>
+
+<Dialog
+  bind:open={leaveOpen}
+  role="alertdialog"
+  title={es.editor.leave.title}
+  describedby="{uid}-leave"
+  closeLabel={es.editor.leave.stay}
+>
+  <div id="{uid}-leave">
+    <p>{es.editor.leave.intro}</p>
+    {#if saveError}<p>{saveError}</p>{/if}
+  </div>
+  <p class="sr-only" role="status">{leaveSaid}</p>
+  {#snippet actions()}
+    <Button variant="primary" busy={leaveBusy} onclick={leaveRetry}>{es.editor.status.retry}</Button>
+    <Button busy={leaveBusy} onclick={() => void leaveAfter(saveAs)}>{phone ? t.saveCopy : t.saveAs}</Button>
+    <Button variant="danger" busy={leaveBusy} onclick={leaveWithoutSaving}>{es.editor.leave.discard}</Button>
+  {/snippet}
+</Dialog>
+
+<style>
+  .screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .title {
+    display: flex;
+    flex: 1 1 14rem;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  .field-label,
+  .group-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  input[type="text"]:not(.cell-input) {
+    width: 100%;
+    min-height: var(--target);
+    padding: var(--space-1) var(--space-2);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+  }
+  .title input {
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .save {
+    margin: 0;
+    font-weight: 600;
+    min-width: 9rem;
+  }
+  .save[data-status="error"] {
+    color: var(--danger);
+  }
+  .save[data-status="saved"] {
+    color: var(--ok);
+  }
+  .save-error p {
+    margin: 0;
+    color: var(--danger);
+    font-weight: 600;
+  }
+
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+  }
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .tool {
+    min-height: 2.25rem;
+    padding: var(--space-1) var(--space-2);
+    font-weight: 600;
+  }
+  /* Pressed: thick border and bold, not only a colour (WCAG 1.4.1). */
+  .tool[aria-pressed="true"] {
+    border-width: 3px;
+    border-color: var(--primary);
+    background: var(--surface-2);
+    font-weight: 800;
+  }
+  .hint {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+  }
+  .path {
+    overflow-wrap: anywhere;
+  }
+
+  .empty {
+    padding: var(--space-3);
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .empty h3 {
+    margin: 0 0 var(--space-1);
+    font-size: 1.125rem;
+  }
+  .empty p {
+    margin: 0 0 var(--space-2);
+  }
+
+  .problem {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 2px solid var(--danger);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+  }
+  .box,
+  .formula {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .box {
+    flex: 0 1 8rem;
+  }
+  .formula {
+    flex: 1 1 16rem;
+  }
+  .formula input {
+    font-family: ui-monospace, "Liberation Mono", monospace;
+  }
+
+  .scroller {
+    max-height: 65vh;
+    overflow: auto;
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+  }
+  /* Fixed layout: the browser does not measure every cell again when the
+     selection moves (a big sheet on a phone stays quick). */
+  table {
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  thead th {
+    width: 7rem;
+  }
+  thead th.corner {
+    width: 3.5rem;
+  }
+  th,
+  td {
+    height: 2.25rem;
+    padding: 0 var(--space-2);
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    /* Keeps the focused cell out from under the sticky headers. */
+    scroll-margin: 2.75rem 2.5rem 0.5rem 3.5rem;
+  }
+  td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: var(--bg);
+    cursor: cell;
+  }
+  th {
+    position: sticky;
+    z-index: 1;
+    background: var(--surface-2);
+    font-weight: 600;
+    text-align: center;
+  }
+  thead th {
+    top: 0;
+  }
+  tbody th {
+    left: 0;
+  }
+  .corner {
+    left: 0;
+    z-index: 2;
+  }
+  /* The row and column of the selection: inverted colours and underlined
+     (not bolder: a wider text would lay the whole table out again). */
+  th.on {
+    background: var(--primary);
+    color: var(--on-primary);
+    text-decoration: underline 3px;
+    text-underline-offset: 0.2em;
+  }
+  td.picked {
+    background: var(--surface-2);
+  }
+  /* The active cell keeps a thick frame even when the focus is in the formula bar. */
+  td.active {
+    outline: 3px solid var(--primary);
+    outline-offset: -3px;
+  }
+  td.active:focus,
+  td.active:focus-within {
+    outline: 4px solid var(--focus);
+    outline-offset: -4px;
+  }
+  td.is-error {
+    font-weight: 700;
+    color: var(--danger);
+  }
+  .warn {
+    margin-right: 0.25em;
+  }
+  .cell-input {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+  }
+</style>

@@ -1,6 +1,8 @@
-//! `.odoc` documents of the editor ("Word y Excel"): open, save, recent list
-//! and local backups. The file is JSON written by the UI (src/features/editor/odoc.ts);
-//! here we only check that it is sane before it touches the disk.
+//! Files of «Word y Excel»: `.odoc` documents of the editor and `.ohoja`
+//! spreadsheets. Open, save, recent list and local backups work the same for
+//! both. The files are JSON written by the UI (src/features/editor/odoc.ts,
+//! src/features/hoja/ohoja.ts); here we only check that they are sane before
+//! they touch the disk, and that a file's extension matches what it holds.
 //!
 //! The web view never names a path to write: it may only save to a path that
 //! is in the recent list, and paths enter that list only through the system
@@ -25,11 +27,6 @@ const MAX_LISTED: usize = 300;
 const MAX_BACKUPS: usize = 10;
 /// Largest document accepted (images are embedded in it).
 const MAX_BYTES: u64 = 50 * 1024 * 1024;
-const EXTENSION: &str = "odoc";
-/// Highest `version` this build can read.
-const MAX_VERSION: u64 = 1;
-/// Value of the `format` field of every `.odoc` file.
-const FORMAT: &str = "opendocx-odoc";
 /// A new backup is written at most this often while the user keeps typing.
 const BACKUP_EVERY_MS: u64 = 5 * 60 * 1000;
 /// The backups of a document are deleted this long after the newest one
@@ -40,6 +37,66 @@ const AUTHOR_KEY: &str = "author_name";
 
 fn failed(code: &str) -> CommandError {
     CommandError::code(code)
+}
+
+/// What a file of «Word y Excel» holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// A document of the editor (`.odoc`).
+    Doc,
+    /// A spreadsheet (`.ohoja`).
+    Sheet,
+}
+
+impl Kind {
+    const ALL: [Kind; 2] = [Kind::Doc, Kind::Sheet];
+
+    fn extension(self) -> &'static str {
+        match self {
+            Kind::Doc => "odoc",
+            Kind::Sheet => "ohoja",
+        }
+    }
+
+    /// Value of the `format` field of the JSON.
+    fn format(self) -> &'static str {
+        match self {
+            Kind::Doc => "opendocx-odoc",
+            Kind::Sheet => "opendocx-ohoja",
+        }
+    }
+
+    /// Highest `version` this build can read.
+    fn max_version(self) -> u64 {
+        1
+    }
+
+    /// File name used when the title is empty.
+    fn untitled(self) -> &'static str {
+        match self {
+            Kind::Doc => "Documento",
+            Kind::Sheet => "Hoja",
+        }
+    }
+
+    /// Name of the file type in the save dialog.
+    fn label(self) -> &'static str {
+        match self {
+            Kind::Doc => "Documento de opendocx",
+            Kind::Sheet => "Hoja de cálculo de opendocx",
+        }
+    }
+
+    fn of_format(format: &str) -> Option<Kind> {
+        Kind::ALL.into_iter().find(|k| k.format() == format)
+    }
+
+    fn of_path(path: &Path) -> Option<Kind> {
+        let ext = path.extension()?;
+        Kind::ALL
+            .into_iter()
+            .find(|k| ext.eq_ignore_ascii_case(k.extension()))
+    }
 }
 
 fn now_ms() -> u64 {
@@ -63,27 +120,31 @@ pub struct OdocFile {
     pub content: String,
 }
 
-/// What the commands need to know about a document's JSON.
+/// What the commands need to know about a file's JSON.
 struct Header {
+    kind: Kind,
     id: String,
     title: String,
 }
 
-/// Checks that `content` is a `.odoc` JSON (object, known version, safe id).
+/// Checks that `content` is the JSON of a document or a sheet (object,
+/// known format and version, safe id).
 fn check(content: &str) -> Result<Header, CommandError> {
     if content.len() as u64 > MAX_BYTES {
         return Err(failed("odoc_too_big"));
     }
     let value: serde_json::Value =
         serde_json::from_str(content).map_err(|_| failed("odoc_invalid"))?;
-    if value.get("format").and_then(|v| v.as_str()) != Some(FORMAT) {
-        return Err(failed("odoc_invalid"));
-    }
+    let kind = value
+        .get("format")
+        .and_then(|v| v.as_str())
+        .and_then(Kind::of_format)
+        .ok_or_else(|| failed("odoc_invalid"))?;
     let version = value
         .get("version")
         .and_then(|v| v.as_u64())
         .ok_or_else(|| failed("odoc_invalid"))?;
-    if version > MAX_VERSION {
+    if version > kind.max_version() {
         return Err(failed("odoc_too_new"));
     }
     let id = value
@@ -99,6 +160,7 @@ fn check(content: &str) -> Result<Header, CommandError> {
         .take(200)
         .collect();
     Ok(Header {
+        kind,
         id: id.to_owned(),
         title,
     })
@@ -110,7 +172,7 @@ fn is_safe_id(id: &str) -> bool {
 }
 
 /// A file name from a title: no path separators or reserved characters.
-fn file_stem(title: &str) -> String {
+fn file_stem(title: &str, kind: Kind) -> String {
     let cleaned: String = title
         .chars()
         .map(|c| {
@@ -129,7 +191,7 @@ fn file_stem(title: &str) -> String {
         .take(80)
         .collect();
     if cleaned.is_empty() {
-        "Documento".to_owned()
+        kind.untitled().to_owned()
     } else {
         not_a_device(cleaned)
     }
@@ -161,8 +223,17 @@ pub(crate) fn not_a_device(stem: String) -> String {
 }
 
 fn has_extension(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION))
+    Kind::of_path(path).is_some()
+}
+
+/// `path` with the extension of `kind` added if it has not got it.
+fn with_extension(path: PathBuf, kind: Kind) -> PathBuf {
+    if Kind::of_path(&path) == Some(kind) {
+        return path;
+    }
+    let mut name = path.into_os_string();
+    name.push(format!(".{}", kind.extension()));
+    PathBuf::from(name)
 }
 
 /// Writes through a temporary file, flushed to the disk before it replaces
@@ -189,10 +260,11 @@ fn write_atomic(path: &Path, content: &str) -> Result<(), CommandError> {
     })
 }
 
+/// Reads a document or a sheet; its content must match its extension.
 fn read_file(path: &Path) -> Result<String, CommandError> {
-    if !has_extension(path) {
+    let Some(kind) = Kind::of_path(path) else {
         return Err(failed("odoc_invalid"));
-    }
+    };
     let meta = std::fs::metadata(path).map_err(|e| {
         eprintln!("opendocx: cannot read {}: {e}", path.display());
         failed("io")
@@ -204,20 +276,28 @@ fn read_file(path: &Path) -> Result<String, CommandError> {
         eprintln!("opendocx: cannot read {}: {e}", path.display());
         failed("odoc_invalid")
     })?;
-    check(&content)?;
+    if check(&content)?.kind != kind {
+        return Err(failed("odoc_invalid"));
+    }
     Ok(content)
 }
 
-/// Creates a new file `<dir>/<title>.odoc` (adding " (2)", " (3)"… if it
-/// exists) without overwriting anything.
-fn create_unique(dir: &Path, title: &str, content: &str) -> Result<PathBuf, CommandError> {
+/// Creates a new file `<dir>/<title>.odoc` (or `.ohoja`; adding " (2)",
+/// " (3)"… if it exists) without overwriting anything.
+fn create_unique(
+    dir: &Path,
+    title: &str,
+    kind: Kind,
+    content: &str,
+) -> Result<PathBuf, CommandError> {
     use std::io::Write;
-    let stem = file_stem(title);
+    let stem = file_stem(title, kind);
+    let ext = kind.extension();
     for n in 1..1000 {
         let name = if n == 1 {
-            format!("{stem}.{EXTENSION}")
+            format!("{stem}.{ext}")
         } else {
-            format!("{stem} ({n}).{EXTENSION}")
+            format!("{stem} ({n}).{ext}")
         };
         let path = dir.join(name);
         match std::fs::OpenOptions::new()
@@ -287,7 +367,7 @@ fn known_path(state: &AppState, path: &str) -> Result<PathBuf, CommandError> {
     in_list(&load_recent(state)?, path)
 }
 
-/// True if `path` is a `.odoc` file directly inside `dir` (links resolved).
+/// True if `path` is a `.odoc` or `.ohoja` file directly inside `dir` (links resolved).
 fn in_folder(dir: &Path, path: &Path) -> bool {
     let (Ok(dir), Ok(file)) = (dir.canonicalize(), path.canonicalize()) else {
         return false;
@@ -303,7 +383,7 @@ fn modified_ms(meta: &std::fs::Metadata) -> u64 {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
-/// The `.odoc` files directly in `dir`, last changed first, at most `max`.
+/// The `.odoc` and `.ohoja` files directly in `dir`, last changed first, at most `max`.
 /// The file name stands for the title, so no document has to be read.
 fn folder_documents(dir: &Path, max: usize) -> Vec<RecentDoc> {
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -389,7 +469,7 @@ pub fn odoc_create(
 ) -> Result<RecentDoc, CommandError> {
     let header = check(&content)?;
     let dir = output_dir(&app, &state)?;
-    let path = create_unique(&dir, &header.title, &content)?;
+    let path = create_unique(&dir, &header.title, header.kind, &content)?;
     remember(&state, &path, &header.title)
 }
 
@@ -406,9 +486,12 @@ pub fn odoc_open(
         let Some(picked) = app
             .dialog()
             .file()
-            .set_title("Abrir documento")
+            .set_title("Abrir documento u hoja de cálculo")
             .set_directory(start)
-            .add_filter("Documento de opendocx", &[EXTENSION])
+            .add_filter(
+                "Documento u hoja de opendocx",
+                &Kind::ALL.map(Kind::extension),
+            )
             .blocking_pick_file()
         else {
             return Ok(None);
@@ -451,7 +534,8 @@ pub fn odoc_open_recent(
     })
 }
 
-/// Saves a document over its own file.
+/// Saves a document or a sheet over its own file (a sheet is never written
+/// into a `.odoc` file, nor a document into a `.ohoja` one).
 #[tauri::command]
 pub fn odoc_save(
     state: State<'_, AppState>,
@@ -460,6 +544,9 @@ pub fn odoc_save(
 ) -> Result<(), CommandError> {
     let header = check(&content)?;
     let path = known_path(&state, &path)?;
+    if Kind::of_path(&path) != Some(header.kind) {
+        return Err(failed("odoc_invalid"));
+    }
     write_atomic(&path, &content)?;
     // Keeps the title of the recent list in step with the document.
     let mut list = load_recent(&state)?;
@@ -485,24 +572,27 @@ pub fn odoc_save_as(
     {
         use tauri_plugin_dialog::DialogExt;
         let header = check(&content)?;
+        let kind = header.kind;
         let start = output_dir(&app, &state)?;
         let Some(picked) = app
             .dialog()
             .file()
-            .set_title("Guardar documento como")
+            .set_title(match kind {
+                Kind::Doc => "Guardar documento como",
+                Kind::Sheet => "Guardar hoja de cálculo como",
+            })
             .set_directory(start)
-            .set_file_name(format!("{}.{EXTENSION}", file_stem(&header.title)))
-            .add_filter("Documento de opendocx", &[EXTENSION])
+            .set_file_name(format!(
+                "{}.{}",
+                file_stem(&header.title, kind),
+                kind.extension()
+            ))
+            .add_filter(kind.label(), &[kind.extension()])
             .blocking_save_file()
         else {
             return Ok(None);
         };
-        let mut path = picked.into_path().map_err(|_| failed("io"))?;
-        if !has_extension(&path) {
-            let mut name = path.clone().into_os_string();
-            name.push(format!(".{EXTENSION}"));
-            path = PathBuf::from(name);
-        }
+        let path = with_extension(picked.into_path().map_err(|_| failed("io"))?, kind);
         write_atomic(&path, &content)?;
         Ok(Some(remember(&state, &path, &header.title)?))
     }
@@ -510,7 +600,7 @@ pub fn odoc_save_as(
     {
         let header = check(&content)?;
         let dir = output_dir(&app, &state)?;
-        let path = create_unique(&dir, &header.title, &content)?;
+        let path = create_unique(&dir, &header.title, header.kind, &content)?;
         Ok(Some(remember(&state, &path, &header.title)?))
     }
 }
@@ -547,7 +637,7 @@ fn list_backups(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// The time in the name of a backup file `<ms>.odoc`.
+/// The time in the name of a backup file `<ms>.odoc` (or `<ms>.ohoja`).
 fn backup_time(path: &Path) -> Option<u64> {
     let stem = path.file_stem()?.to_str()?;
     if stem.len() == 13 && stem.bytes().all(|b| b.is_ascii_digit()) {
@@ -586,10 +676,12 @@ fn prune_backups(root: &Path, at_ms: u64, max_age_ms: u64) -> usize {
     pruned
 }
 
-/// Writes `<ms>.odoc` in `dir` unless the newest backup is younger than
-/// `every_ms`, then deletes the oldest ones beyond `keep`. True if written.
+/// Writes `<ms>.odoc` (`<ms>.ohoja` for a sheet) in `dir` unless the newest
+/// backup is younger than `every_ms`, then deletes the oldest ones beyond
+/// `keep`. True if written.
 fn write_backup(
     dir: &Path,
+    kind: Kind,
     content: &str,
     at_ms: u64,
     every_ms: u64,
@@ -599,7 +691,10 @@ fn write_backup(
     if newest.is_some_and(|t| at_ms.saturating_sub(t) < every_ms) {
         return Ok(false);
     }
-    write_atomic(&dir.join(format!("{at_ms:013}.{EXTENSION}")), content)?;
+    write_atomic(
+        &dir.join(format!("{at_ms:013}.{}", kind.extension())),
+        content,
+    )?;
     let files = list_backups(dir);
     let extra = files.len().saturating_sub(keep);
     for old in files.into_iter().take(extra) {
@@ -622,6 +717,7 @@ pub fn odoc_backup(
     let header = check(&content)?;
     write_backup(
         &backup_dir(&app, &header.id)?,
+        header.kind,
         &content,
         now_ms(),
         if force { 0 } else { BACKUP_EVERY_MS },
@@ -660,7 +756,13 @@ pub fn odoc_read_backup(
     if !is_safe_id(&id) {
         return Err(failed("odoc_invalid"));
     }
-    let path = backup_dir(&app, &id)?.join(format!("{at_ms:013}.{EXTENSION}"));
+    let dir = backup_dir(&app, &id)?;
+    // Ids are unique, so the folder holds copies of one kind only.
+    let path = Kind::ALL
+        .map(|kind| dir.join(format!("{at_ms:013}.{}", kind.extension())))
+        .into_iter()
+        .find(|p| p.is_file())
+        .ok_or_else(|| failed("not_found"))?;
     read_file(&path)
 }
 
@@ -719,19 +821,21 @@ mod tests {
 
     #[test]
     fn names_files_safely_and_never_overwrites() {
-        assert_eq!(file_stem("../../etc/passwd"), "_.._etc_passwd");
-        assert_eq!(file_stem("  "), "Documento");
+        let stem = |title: &str| file_stem(title, Kind::Doc);
+        assert_eq!(stem("../../etc/passwd"), "_.._etc_passwd");
+        assert_eq!(stem("  "), "Documento");
+        assert_eq!(file_stem("  ", Kind::Sheet), "Hoja");
         // Windows device names never become file names.
-        assert_eq!(file_stem("CON"), "CON_");
-        assert_eq!(file_stem("nul.tema 1"), "nul_.tema 1");
-        assert_eq!(file_stem("com1"), "com1_");
-        assert_eq!(file_stem("LPT9 . x"), "LPT9_ . x");
-        assert_eq!(file_stem("Aux "), "Aux_");
-        assert_eq!(file_stem("Contacto"), "Contacto");
-        assert_eq!(file_stem("COM10"), "COM10");
+        assert_eq!(stem("CON"), "CON_");
+        assert_eq!(stem("nul.tema 1"), "nul_.tema 1");
+        assert_eq!(stem("com1"), "com1_");
+        assert_eq!(stem("LPT9 . x"), "LPT9_ . x");
+        assert_eq!(stem("Aux "), "Aux_");
+        assert_eq!(stem("Contacto"), "Contacto");
+        assert_eq!(stem("COM10"), "COM10");
         let dir = temp("create");
-        let one = create_unique(&dir, "Apuntes: tema 1", &sample("a")).unwrap();
-        let two = create_unique(&dir, "Apuntes: tema 1", &sample("b")).unwrap();
+        let one = create_unique(&dir, "Apuntes: tema 1", Kind::Doc, &sample("a")).unwrap();
+        let two = create_unique(&dir, "Apuntes: tema 1", Kind::Doc, &sample("b")).unwrap();
         assert_eq!(one.file_name().unwrap(), "Apuntes_ tema 1.odoc");
         assert_eq!(two.file_name().unwrap(), "Apuntes_ tema 1 (2).odoc");
         assert!(std::fs::read_to_string(&one).unwrap().contains("\"a\""));
@@ -741,7 +845,7 @@ mod tests {
     #[test]
     fn saves_and_reads_back() {
         let dir = temp("save");
-        let path = create_unique(&dir, "Trabajo", &sample("Trabajo")).unwrap();
+        let path = create_unique(&dir, "Trabajo", Kind::Doc, &sample("Trabajo")).unwrap();
         write_atomic(&path, &sample("Trabajo final")).unwrap();
         let back = read_file(&path).unwrap();
         assert_eq!(check(&back).unwrap().title, "Trabajo final");
@@ -758,15 +862,77 @@ mod tests {
     }
 
     #[test]
+    fn sheets_live_in_ohoja_files_only() {
+        let sheet = r#"{"format":"opendocx-ohoja","version":1,"id":"hoja-1","title":"Gastos"}"#;
+        let header = check(sheet).unwrap();
+        assert_eq!(
+            (header.kind, header.title.as_str()),
+            (Kind::Sheet, "Gastos")
+        );
+        assert_eq!(
+            check(r#"{"format":"opendocx-ohoja","version":2,"id":"a"}"#).err(),
+            Some(failed("odoc_too_new"))
+        );
+        let dir = temp("sheet");
+        let path = create_unique(&dir, "", Kind::Sheet, sheet).unwrap();
+        assert_eq!(path.file_name().unwrap(), "Hoja.ohoja");
+        assert_eq!(read_file(&path).unwrap(), sheet);
+        // The extension must match what the file holds.
+        let wrong = dir.join("Gastos.odoc");
+        std::fs::write(&wrong, sheet).unwrap();
+        assert_eq!(read_file(&wrong).err(), Some(failed("odoc_invalid")));
+        let doc_in_sheet = dir.join("Apuntes.ohoja");
+        std::fs::write(&doc_in_sheet, sample("Apuntes")).unwrap();
+        assert_eq!(read_file(&doc_in_sheet).err(), Some(failed("odoc_invalid")));
+        assert_eq!(
+            with_extension(dir.join("Gastos"), Kind::Sheet),
+            dir.join("Gastos.ohoja")
+        );
+        assert_eq!(
+            with_extension(dir.join("Gastos.OHOJA"), Kind::Sheet),
+            dir.join("Gastos.OHOJA")
+        );
+        // Phones list documents and sheets together.
+        let titles: Vec<String> = folder_documents(&dir, 10)
+            .into_iter()
+            .map(|d| d.title)
+            .collect();
+        assert_eq!(titles.len(), 3);
+        // Backups of a sheet keep its extension.
+        let backups = dir.join("copias");
+        std::fs::create_dir(&backups).unwrap();
+        write_backup(&backups, Kind::Sheet, sheet, 1_000, 0, 10).unwrap();
+        assert!(backups.join("0000000001000.ohoja").is_file());
+        assert_eq!(list_backups(&backups).len(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn keeps_only_the_last_backups() {
         let dir = temp("backup");
         // A copy every minute for 14 minutes, but at most one every 5.
         for minute in 0..14u64 {
-            write_backup(&dir, &sample("x"), minute * 60_000, BACKUP_EVERY_MS, 2).unwrap();
+            write_backup(
+                &dir,
+                Kind::Doc,
+                &sample("x"),
+                minute * 60_000,
+                BACKUP_EVERY_MS,
+                2,
+            )
+            .unwrap();
         }
         assert_eq!(list_backups(&dir).len(), 2); // minutes 5 and 10
         for n in 1..=14u64 {
-            assert!(write_backup(&dir, &sample("x"), 10_000_000 + n, 0, MAX_BACKUPS).unwrap());
+            assert!(write_backup(
+                &dir,
+                Kind::Doc,
+                &sample("x"),
+                10_000_000 + n,
+                0,
+                MAX_BACKUPS
+            )
+            .unwrap());
         }
         let mut names: Vec<String> = std::fs::read_dir(&dir)
             .unwrap()
@@ -844,9 +1010,9 @@ mod tests {
         for dir in [&fresh, &stale, &empty] {
             std::fs::create_dir(dir).unwrap();
         }
-        write_backup(&fresh, &sample("a"), now - 100 * day, 0, 10).unwrap();
-        write_backup(&fresh, &sample("a"), now - 89 * day, 0, 10).unwrap();
-        write_backup(&stale, &sample("b"), now - 91 * day, 0, 10).unwrap();
+        write_backup(&fresh, Kind::Doc, &sample("a"), now - 100 * day, 0, 10).unwrap();
+        write_backup(&fresh, Kind::Doc, &sample("a"), now - 89 * day, 0, 10).unwrap();
+        write_backup(&stale, Kind::Doc, &sample("b"), now - 91 * day, 0, 10).unwrap();
         std::fs::write(stale.join("notas.txt"), "no es una copia").unwrap();
         assert_eq!(prune_backups(&root, now, BACKUP_KEEP_MS), 2);
         assert_eq!(list_backups(&fresh).len(), 2, "the newest copy is recent");

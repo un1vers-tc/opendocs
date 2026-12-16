@@ -45,6 +45,10 @@ describe("every error of the core has a Spanish message", () => {
   const editorImport = readFileSync(join(coreDir, "../../../src/features/editor/io/import.ts"), "utf8");
   // The optional AI help (src-tauri/src/ai.rs): every `ai_*` code and the plain ones.
   const aiCommands = readFileSync(join(coreDir, "../../../src-tauri/src/ai.rs"), "utf8").split(/#\[cfg\((?:all\()?test/)[0]!;
+  // Codes thrown while reading `.odoc` and `.ohoja` files in the web view.
+  const fileModels = ["editor/odoc.ts", "hoja/ohoja.ts"]
+    .map((name) => readFileSync(join(coreDir, "../../../src/features", name), "utf8"))
+    .join("\n");
 
   // `.opendocx.json` files and the exact PDF (src-tauri/src/portable.rs, export/src/office.rs).
   const portableCommands = readFileSync(join(coreDir, "../../../src-tauri/src/portable.rs"), "utf8").split("#[cfg(test)]")[0]!;
@@ -69,6 +73,7 @@ describe("every error of the core has a Spanish message", () => {
     ...matches(aiCommands, /code\("([a-z_]+)"/g),
     ...matches(portableCommands, /code\("([a-z_]+)"/g),
     ...matches(officeCodeFn, /=> "([a-z_]+)"/g),
+    ...matches(fileModels, /ApiError\(\{ code: "([a-z_]+)"/g),
     ...["pair_refused", "peer_error", "schema_mismatch", "different_installation"],
   ]);
   const reasons = new Set([

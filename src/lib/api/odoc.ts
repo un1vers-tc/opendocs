@@ -1,5 +1,12 @@
-/** `.odoc` documents of the editor: open, save, recent list, backups (src-tauri/src/odoc.rs). */
+/**
+ * Files of «Word y Excel»: `.odoc` documents of the editor and `.ohoja`
+ * spreadsheets share these commands (open, save, recent list, backups;
+ * src-tauri/src/odoc.rs). The JSON's `format` tells them apart.
+ */
 import { call } from "./client";
+
+/** True for a spreadsheet file (`.ohoja`), false for a document (`.odoc`). */
+export const isSheetPath = (path: string): boolean => /\.ohoja$/i.test(path);
 
 export interface RecentDoc {
   path: string;

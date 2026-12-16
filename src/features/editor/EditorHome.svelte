@@ -1,9 +1,10 @@
 <!--
-  «Word y Excel» tab (task 4.1): new document, «Trabajo de clase», open a
-  document or a Word / text / Markdown file, and the recent documents. Phones
-  have no file dialog for documents, so they list every document of the output
-  folder («Todos mis documentos») instead of «Abrir documento…». Opening one
-  shows the editor; «Volver a documentos» comes back here.
+  «Word y Excel» tab (tasks 4.1, 5.1): new document, «Trabajo de clase», new
+  spreadsheet, open a document or sheet or a Word / text / Markdown file, and
+  the recent ones. Phones have no file dialog for them, so they list every
+  document and sheet of the output folder («Todos mis documentos») instead of
+  «Abrir documento u hoja…». Opening one shows the editor or the spreadsheet;
+  «Volver a documentos» comes back here.
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
@@ -11,6 +12,7 @@
   import {
     docFolder,
     forgetDoc,
+    isSheetPath,
     openDocDialog,
     openRecentDoc,
     recentDocs,
@@ -22,16 +24,21 @@
   import { announce } from "../../lib/ui/toast.svelte";
   import ClassPaperDialog, { type ClassPaperInput } from "./ClassPaperDialog.svelte";
   import { importFile } from "./io";
+  import { newSheet, parseSheet } from "../hoja/ohoja";
   import { classPaper, newDocument, parseOdoc, type OdocDocument } from "./odoc";
-  import { takeUnsaved } from "./unsaved";
+  import { takeUnsaved, type Unsaved } from "./unsaved";
 
   const t = es.editor;
-  /** The editor (TipTap) loads only when a document is opened, so the app starts faster. */
+  /**
+   * The editor (TipTap) and the spreadsheet (HyperFormula) load only when a
+   * document or a sheet is opened, so the app starts faster.
+   */
   const loadScreen = () => import("./EditorScreen.svelte");
+  const loadSheet = () => import("../hoja/SheetScreen.svelte");
   const stamp = new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeStyle: "short" });
 
   // A document left with unsaved changes (tab switch, lock) comes back first.
-  let open = $state<{ doc: OdocDocument; path: string | null } | null>(takeUnsaved());
+  let open = $state<Unsaved | null>(takeUnsaved());
   let recent = $state<RecentDoc[] | null>(null);
   /** Computers: the file dialog. Phones: the documents of the output folder. */
   let folder = $state<DocFolder>({ picker: true, docs: [] });
@@ -57,7 +64,7 @@
   });
 
   function show(doc: OdocDocument, path: string | null): void {
-    open = { doc, path };
+    open = { kind: "doc", doc, path };
   }
 
   async function close(): Promise<void> {
@@ -71,11 +78,21 @@
     show(newDocument(""), null);
   }
 
+  function startSheet(): void {
+    open = { kind: "sheet", doc: newSheet(""), path: null };
+  }
+
   function startClass(input: ClassPaperInput): void {
     show(classPaper({ ...input, sections: t.classDialog.sections }), null);
   }
 
   function opened(content: string, path: string): void {
+    if (isSheetPath(path)) {
+      const sheet = parseSheet(content);
+      open = { kind: "sheet", doc: sheet, path };
+      announce(t.opened.replace("{t}", sheet.title || es.hoja.untitled));
+      return;
+    }
     const doc = parseOdoc(content);
     show(doc, path);
     announce(t.opened.replace("{t}", doc.title || t.untitled));
@@ -119,12 +136,16 @@
     }
   }
 
+  /** «Hoja de cálculo» or «Documento» (shown with an icon; the words say it, not the icon). */
+  const kindOf = (entry: RecentDoc): string => (isSheetPath(entry.path) ? es.hoja.kind : t.kindDoc);
+  const untitled = (entry: RecentDoc): string => (isSheetPath(entry.path) ? es.hoja.untitled : t.untitled);
+
   async function forget(entry: RecentDoc): Promise<void> {
     try {
       await forgetDoc(entry.path);
       const index = recent?.indexOf(entry) ?? -1;
       await loadRecent();
-      announce((folder.picker ? t.forgotten : t.forgottenPhone).replace("{t}", entry.title || t.untitled), "ok");
+      announce((folder.picker ? t.forgotten : t.forgottenPhone).replace("{t}", entry.title || untitled(entry)), "ok");
       await tick();
       // Focus the next entry, or the list heading when it is empty.
       const buttons = document.querySelectorAll<HTMLElement>(".recent .open-doc");
@@ -135,7 +156,13 @@
   }
 </script>
 
-{#if open}
+{#if open?.kind === "sheet"}
+  {#key open.doc.id}
+    {#await loadSheet() then { default: SheetScreen }}
+      <SheetScreen initial={open.doc} initialPath={open.path} onclose={close} />
+    {/await}
+  {/key}
+{:else if open}
   {#key open.doc.id}
     {#await loadScreen() then { default: EditorScreen }}
       <EditorScreen initial={open.doc} initialPath={open.path} onclose={close} />
@@ -157,6 +184,13 @@
           {t.classPaper}
         </Button>
         <p id="editor-class-hint" class="muted">{t.classPaperHint}</p>
+      </div>
+      <div class="with-hint">
+        <Button id="sheet-new" big onclick={startSheet} aria-describedby="sheet-new-hint">
+          <span aria-hidden="true">➕</span>
+          {t.newSheet}
+        </Button>
+        <p id="sheet-new-hint" class="muted">{t.newSheetHint}</p>
       </div>
     </div>
     <div class="files">
@@ -182,15 +216,16 @@
           <li>
             <div class="doc">
               <button type="button" class="link-button open-doc" onclick={() => openRecent(entry)}>
-                {entry.title || t.untitled}
+                {entry.title || untitled(entry)}
               </button>
+              <span class="kind"><span aria-hidden="true">{isSheetPath(entry.path) ? "📊" : "📄"}</span> {kindOf(entry)}</span>
               <span class="muted when">{t.openedAt.replace("{d}", stamp.format(entry.opened_ms))}</span>
               <span class="muted where">{entry.path}</span>
             </div>
             <button
               type="button"
               class="btn"
-              aria-label={t.forgetLabel.replace("{t}", entry.title || t.untitled)}
+              aria-label={t.forgetLabel.replace("{t}", entry.title || untitled(entry))}
               onclick={() => forget(entry)}>{t.forget}</button
             >
           </li>
@@ -205,8 +240,9 @@
           <li>
             <div class="doc">
               <button type="button" class="link-button" onclick={() => openRecent(entry)}>
-                {entry.title || t.untitled}
+                {entry.title || untitled(entry)}
               </button>
+              <span class="kind"><span aria-hidden="true">{isSheetPath(entry.path) ? "📊" : "📄"}</span> {kindOf(entry)}</span>
               <span class="muted when">{t.changedAt.replace("{d}", stamp.format(entry.opened_ms))}</span>
             </div>
           </li>
@@ -214,7 +250,6 @@
       </ul>
     {/if}
 
-    <p class="muted sheet">{t.sheetSoon}</p>
   </section>
 {/if}
 
@@ -274,7 +309,8 @@
     font-size: 0.875rem;
     overflow-wrap: anywhere;
   }
-  .sheet {
-    margin-top: var(--space-4);
+  .kind {
+    font-size: 0.875rem;
+    font-weight: 600;
   }
 </style>
