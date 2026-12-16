@@ -42,4 +42,12 @@ describe("release workflow", () => {
     expect(linux).toContain('"$out/$appimage-sources.tar"');
     expect(job(release, "draft")).toContain('test "$(ls | wc -l)" -eq 6');
   });
+
+  it("puts the pinned runtime in both AppImage builds and ships its sources", () => {
+    expect(job(release, "check")).toContain("appimage-licenses.mjs runtime-pin");
+    const linux = job(release, "linux");
+    expect(linux.indexOf("runtime-fetch")).toBeLessThan(linux.indexOf("--bundles deb,appimage"));
+    expect(linux.split("appimage-licenses.mjs runtime-replace").length - 1).toBe(2);
+    expect(linux).toContain('cp -r "$RUNNER_TEMP/runtime/appimage-runtime" "$src/"');
+  });
 });
