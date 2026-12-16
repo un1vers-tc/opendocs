@@ -2,7 +2,7 @@
   Spreadsheet (tasks 5.1–5.4, 5.7): title and «Guardado», number formats,
   export to .xlsx and .csv, what opening an .xlsx or .csv left out,
   the cell box and the formula bar, the grid (ARIA grid pattern, one tab
-  stop), the error of the active cell in plain words, and an empty state with
+  stop), undo and redo (Ctrl+Z, Ctrl+Y and two buttons), the error of the active cell in plain words, and an empty state with
   an example. Autosave as in the editor: 1.5 s after the last change, into
   the output folder (the same file commands as `.odoc` documents).
 -->
@@ -122,6 +122,32 @@
   /** The screen's one polite live region (the grid and saving); the Toaster has the rest. */
   let live = $state("");
   let gridEl: HTMLTableElement | undefined = $state();
+
+  // ---- Undo and redo ----
+
+  interface CellChange {
+    row: number;
+    col: number;
+    before: string;
+    after: string;
+  }
+  interface FormatChange {
+    row: number;
+    col: number;
+    before: FormatId;
+    after: FormatId;
+  }
+  /** What one action changed (a typed cell, an erased block, a format): undone at once. */
+  interface Step {
+    cells: CellChange[];
+    formats: FormatChange[];
+  }
+  /** Actions that can be undone; the oldest are forgotten first. */
+  const MAX_STEPS = 100;
+  const undoSteps: Step[] = [];
+  const redoSteps: Step[] = [];
+  let canUndo = $state(false);
+  let canRedo = $state(false);
 
   // ---- Saving (as in the editor) ----
 
@@ -342,12 +368,13 @@
   // ---- Changing cells ----
 
   /** Sets typed content (one cell or many) and refreshes every result that changed. */
-  function write(entries: { row: number; col: number; raw: string }[]): void {
-    if (!engine) return;
+  function setCells(entries: { row: number; col: number; raw: string }[]): CellChange[] {
+    if (!engine) return [];
     const real = entries
       .map((e) => ({ ...e, raw: e.raw.trim() === "" ? "" : e.raw.slice(0, MAX_CELL_CHARS) }))
       .filter((e) => rawAt(e.row, e.col) !== e.raw);
-    if (real.length === 0) return;
+    if (real.length === 0) return [];
+    const changes = real.map(({ row, col, raw }) => ({ row, col, before: rawAt(row, col), after: raw }));
     for (const { row, col, raw } of real) {
       if (raw === "") cells.delete(key(row, col));
       else cells.set(key(row, col), raw);
@@ -359,6 +386,68 @@
     filled = cells.size;
     revision++;
     touch();
+    return changes;
+  }
+
+  /** As `setCells`, and the change can be undone. */
+  function write(entries: { row: number; col: number; raw: string }[]): CellChange[] {
+    const changes = setCells(entries);
+    remember({ cells: changes, formats: [] });
+    return changes;
+  }
+
+  /** Sets the format of some cells and shows them again. */
+  function setFormats(entries: { row: number; col: number; format: FormatId }[]): FormatChange[] {
+    const changes: FormatChange[] = [];
+    for (const { row, col, format } of entries) {
+      const before = formatAt(row, col);
+      if (before === format) continue;
+      if (format === "auto") formats.delete(key(row, col));
+      else formats.set(key(row, col), format);
+      const line = views[row];
+      if (line && col < line.length) line[col] = viewAt(row, col);
+      changes.push({ row, col, before, after: format });
+    }
+    if (changes.length > 0) {
+      revision++;
+      touch();
+    }
+    return changes;
+  }
+
+  function remember(step: Step): void {
+    if (step.cells.length === 0 && step.formats.length === 0) return;
+    undoSteps.push(step);
+    if (undoSteps.length > MAX_STEPS) undoSteps.shift();
+    redoSteps.length = 0;
+    canUndo = true;
+    canRedo = false;
+  }
+
+  /** Undoes (`back`) or redoes the last action and selects the cells it changed. */
+  function travel(back: boolean): void {
+    if (mode !== "nav") commit();
+    const step = (back ? undoSteps : redoSteps).pop();
+    if (!step) {
+      void tell(back ? t.nothingToUndo : t.nothingToRedo);
+      return;
+    }
+    (back ? redoSteps : undoSteps).push(step);
+    canUndo = undoSteps.length > 0;
+    canRedo = redoSteps.length > 0;
+    setCells(step.cells.map(({ row, col, before, after }) => ({ row, col, raw: back ? before : after })));
+    setFormats(step.formats.map(({ row, col, before, after }) => ({ row, col, format: back ? before : after })));
+    const changed = [...step.cells, ...step.formats];
+    const rowsOf = changed.map((c) => c.row);
+    const colsOf = changed.map((c) => c.col);
+    const block = rectOf(
+      { row: Math.min(...rowsOf), col: Math.min(...colsOf) },
+      { row: Math.max(...rowsOf), col: Math.max(...colsOf) },
+    );
+    anchor = rectSize(block) > 1 ? { row: block.bottom, col: block.right } : null;
+    active = { row: block.top, col: block.left };
+    boxError = "";
+    void tell((back ? t.undone : t.redone).replace("{range}", rectName(block)));
   }
 
   async function focusActive(): Promise<void> {
@@ -464,8 +553,9 @@
     for (let r = block.top; r <= block.bottom; r++) {
       for (let c = block.left; c <= block.right; c++) entries.push({ row: r, col: c, raw: "" });
     }
-    write(entries);
-    void tell(t.announceCleared.replace("{range}", rectName(block)));
+    const erased = write(entries).length;
+    const said = erased === 0 ? t.announceAlreadyEmpty : erased === 1 ? t.announceCleared : t.announceClearedMany;
+    void tell(said.replace("{range}", rectName(block)).replace("{n}", String(erased)));
   }
 
   // ---- Keyboard and pointer in the grid ----
@@ -556,15 +646,11 @@
 
   function applyFormat(format: FormatId): void {
     const block = rect;
+    const entries: { row: number; col: number; format: FormatId }[] = [];
     for (let r = block.top; r <= block.bottom; r++) {
-      for (let c = block.left; c <= block.right; c++) {
-        if (format === "auto") formats.delete(key(r, c));
-        else formats.set(key(r, c), format);
-        views[r]![c] = viewAt(r, c);
-      }
+      for (let c = block.left; c <= block.right; c++) entries.push({ row: r, col: c, format });
     }
-    revision++;
-    touch();
+    remember({ cells: [], formats: setFormats(entries) });
     void tell(t.formatApplied.replace("{format}", t.formats[format]).replace("{range}", rectName(block)));
   }
 
@@ -597,10 +683,11 @@
     const entries = Object.entries(t.exampleCells).map(([name, raw]) => ({ ...parseCellName(name)!, raw }));
     rows = Math.max(rows, 6);
     cols = Math.max(cols, 2);
-    write(entries);
-    for (let r = 1; r <= 5; r++) formats.set(key(r, 1), "currency");
+    // One action: «Deshacer» takes the whole example away.
+    const typed = setCells(entries);
+    const money = [1, 2, 3, 4, 5].map((row) => ({ row, col: 1, format: "currency" as const }));
+    remember({ cells: typed, formats: setFormats(money) });
     redraw();
-    revision++;
     select({ row: 5, col: 1 }, false);
     announce(t.exampleDone, "ok");
     void focusActive();
@@ -716,9 +803,17 @@
   }
 
   function onKeydown(event: KeyboardEvent): void {
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const letter = event.key.toLowerCase();
+    const target = event.target as HTMLElement;
+    if (letter === "s") {
       event.preventDefault();
       void saveNow();
+    } else if ((letter === "z" || letter === "y") && engine && !target.closest("input, textarea")) {
+      // In a text box, Ctrl+Z undoes its own typing. Ctrl+Shift+Z also redoes.
+      event.preventDefault();
+      travel(letter === "z" && !event.shiftKey);
+      if (target.closest("[role='grid']")) void focusActive();
     }
   }
 
@@ -781,6 +876,25 @@
     <p role="status">{t.loading}</p>
   {:else}
     <div class="tools">
+      <div class="group" role="group" aria-labelledby="{uid}-undo">
+        <span class="group-label" id="{uid}-undo">{t.undoLabel}</span>
+        <div class="buttons">
+          <button
+            type="button"
+            class="btn tool"
+            aria-disabled={!canUndo}
+            aria-keyshortcuts="Control+Z"
+            onclick={() => travel(true)}><span aria-hidden="true">↶</span> {t.undo}</button
+          >
+          <button
+            type="button"
+            class="btn tool"
+            aria-disabled={!canRedo}
+            aria-keyshortcuts="Control+Y"
+            onclick={() => travel(false)}><span aria-hidden="true">↷</span> {t.redo}</button
+          >
+        </div>
+      </div>
       <div class="group" role="group" aria-labelledby="{uid}-formats" aria-describedby="{uid}-formats-hint">
         <span class="group-label" id="{uid}-formats">{t.formatsLabel}</span>
         <div class="buttons">
@@ -1085,6 +1199,11 @@
     border-color: var(--primary);
     background: var(--surface-2);
     font-weight: 800;
+  }
+  /* Nothing to undo: still focusable (it says so when pressed), dashed and greyed. */
+  .tool[aria-disabled="true"] {
+    border-style: dashed;
+    color: var(--text-muted);
   }
   .hint {
     margin: 0;

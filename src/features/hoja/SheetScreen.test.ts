@@ -173,6 +173,55 @@ describe("spreadsheet", () => {
     await noViolations();
   });
 
+  it("undoes and redoes an erased block, a format and a typed cell (Ctrl+Z, Ctrl+Y and the buttons)", async () => {
+    backend();
+    await openNewSheet();
+    const undo = screen.getByRole("button", { name: t.undo });
+    const redo = screen.getByRole("button", { name: t.redo });
+    expect(undo.getAttribute("aria-disabled")).toBe("true");
+    const said = () => screen.getAllByRole("status").map((s) => s.textContent).join(" ");
+    cell("A1").focus();
+    await typeIn("A1", "5");
+    await typeIn("A2", "7");
+    await typeIn("A3", "=SUMA(A1:A2)");
+    expect(undo.getAttribute("aria-disabled")).toBe("false");
+
+    // Supr empties the whole block, and says how to get it back.
+    await fireEvent.keyDown(cell("A4"), { key: "Home", ctrlKey: true });
+    await fireEvent.keyDown(cell("A1"), { key: "ArrowDown", shiftKey: true });
+    await fireEvent.keyDown(cell("A2"), { key: "Delete" });
+    expect(cell("A1").textContent?.trim()).toBe("");
+    expect(cell("A3").textContent?.trim()).toBe("0");
+    expect(said()).toContain(t.announceClearedMany.replace("{n}", "2").replace("{range}", "A1:A2"));
+
+    // Ctrl+Z brings both cells back and selects them; Ctrl+Y empties them again.
+    await fireEvent.keyDown(cell("A2"), { key: "z", ctrlKey: true });
+    expect(cell("A1").textContent?.trim()).toBe("5");
+    expect(cell("A2").textContent?.trim()).toBe("7");
+    expect(cell("A3").textContent?.trim()).toBe("12");
+    expect(cell("A2").getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(cell("A1"));
+    expect(said()).toContain(t.undone.replace("{range}", "A1:A2"));
+    await fireEvent.keyDown(cell("A1"), { key: "y", ctrlKey: true });
+    expect(cell("A3").textContent?.trim()).toBe("0");
+    await fireEvent.click(undo);
+    expect(cell("A3").textContent?.trim()).toBe("12");
+    expect(redo.getAttribute("aria-disabled")).toBe("false");
+
+    // A format is undone too; a new change forgets what could be redone.
+    await fireEvent.click(screen.getByRole("button", { name: t.formats.currency }));
+    expect(cell("A1").textContent?.trim()).toBe(`5,00${NBSP}€`);
+    await fireEvent.click(undo);
+    expect(cell("A1").textContent?.trim()).toBe("5");
+    await typeIn("A1", "6");
+    expect(redo.getAttribute("aria-disabled")).toBe("true");
+    await fireEvent.click(redo);
+    expect(said()).toContain(t.nothingToRedo);
+    await fireEvent.click(undo);
+    expect(cell("A1").textContent?.trim()).toBe("5");
+    await noViolations();
+  });
+
   it("writes through the formula bar and goes to a cell typed in the cell box", async () => {
     backend();
     await openNewSheet();
