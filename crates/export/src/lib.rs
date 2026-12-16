@@ -3,6 +3,7 @@
 
 pub mod editor;
 pub mod pdf;
+pub mod sheet;
 pub mod spell;
 pub mod xlsx;
 
