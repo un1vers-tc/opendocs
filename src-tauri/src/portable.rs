@@ -100,7 +100,11 @@ pub fn export_exact_pdf(
         .path()
         .app_cache_dir()
         .map_err(|_| CommandError::code("io"))?;
-    let work = cache.join(format!("exact-pdf-{}", opendocx_core::db::new_id()));
+    let work = cache.join(format!(
+        "{}{}",
+        office::WORK_DIR_PREFIX,
+        opendocx_core::db::new_id()
+    ));
     let pdf = office::docx_to_pdf(&soffice, &bytes, &work, office::TIMEOUT).map_err(|e| {
         eprintln!("opendocx: exact PDF: {e:?}");
         CommandError::code(e.code())

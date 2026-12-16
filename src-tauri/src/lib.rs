@@ -46,6 +46,13 @@ pub fn run() {
             let db = Db::open(&dir.join(DATABASE_FILE))?;
             // A crash during a backup can leave a plaintext work copy behind.
             let _ = opendocx_sync::backup::remove_work_dirs(&db);
+            // …and a stuck LibreOffice, the folder of an exact PDF (a filled invoice).
+            if let Ok(cache) = app.path().app_cache_dir() {
+                opendocx_export::office::remove_stale_work_dirs(
+                    &cache,
+                    opendocx_export::office::TIMEOUT * 2,
+                );
+            }
             // With a PIN set, the app starts locked.
             let locked = opendocx_core::lock::status(db.conn(), lock::now_ms())?.enabled;
             app.manage(AppState {
