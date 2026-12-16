@@ -447,14 +447,51 @@ pub fn dotx_file_name(template: Option<&Template>) -> String {
     }
 }
 
-/// `name` in `dir`, or «name (2)», «name (3)»… when the file already exists.
-pub fn free_file_name(dir: &std::path::Path, name: &str) -> Option<std::path::PathBuf> {
+/// `name`, «name (2)», «name (3)»… in `dir`.
+fn file_name_candidates<'a>(
+    dir: &'a std::path::Path,
+    name: &'a str,
+) -> impl Iterator<Item = std::path::PathBuf> + 'a {
     let (stem, ext) = name.rsplit_once('.').unwrap_or((name, ""));
     let dot = if ext.is_empty() { "" } else { "." };
     std::iter::once(name.to_owned())
-        .chain((2..100).map(|n| format!("{stem} ({n}){dot}{ext}")))
+        .chain((2..100).map(move |n| format!("{stem} ({n}){dot}{ext}")))
         .map(|candidate| dir.join(candidate))
-        .find(|path| !path.exists())
+}
+
+/// `name` in `dir`, or «name (2)», «name (3)»… when the file already exists.
+pub fn free_file_name(dir: &std::path::Path, name: &str) -> Option<std::path::PathBuf> {
+    file_name_candidates(dir, name).find(|path| !path.exists())
+}
+
+/// Writes `bytes` to a NEW file `name` in `dir` («name (2)»… when it exists)
+/// and returns its path. An existing file is never replaced, even one that
+/// appears while this runs (`create_new`).
+pub fn write_new_file(
+    dir: &std::path::Path,
+    name: &str,
+    bytes: &[u8],
+) -> std::io::Result<std::path::PathBuf> {
+    use std::io::Write;
+    for path in file_name_candidates(dir, name) {
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(mut file) => {
+                if let Err(e) = file.write_all(bytes).and_then(|()| file.sync_all()) {
+                    drop(file);
+                    let _ = std::fs::remove_file(&path); // never leave half a file
+                    return Err(e);
+                }
+                return Ok(path);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::ErrorKind::AlreadyExists.into())
 }
 
 #[cfg(test)]
@@ -660,6 +697,11 @@ mod tests {
             free_file_name(&dir, "Otra.dotx"),
             Some(dir.join("Otra.dotx"))
         );
+        // Writing never replaces a file: the old one keeps its bytes.
+        let path = write_new_file(&dir, "Mía.dotx", b"nuevo").unwrap();
+        assert_eq!(path, dir.join("Mía (3).dotx"));
+        assert_eq!(std::fs::read(dir.join("Mía.dotx")).unwrap(), b"x");
+        assert_eq!(std::fs::read(&path).unwrap(), b"nuevo");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

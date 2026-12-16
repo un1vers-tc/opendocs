@@ -16,10 +16,10 @@ const MAX_TEMPLATE_FILE_BYTES: usize = 30 * 1024 * 1024;
 /// Largest filled .docx sent for the exact PDF.
 const MAX_DOCX_BYTES: usize = 20 * 1024 * 1024;
 
+/// Saves `bytes` as a new file (never replaces one) and returns its path.
 fn write_new(dir: PathBuf, name: &str, bytes: &[u8]) -> Result<String, CommandError> {
-    let path = templates::free_file_name(&dir, name).ok_or_else(|| CommandError::code("io"))?;
-    std::fs::write(&path, bytes).map_err(|e| {
-        eprintln!("opendocx: cannot write {}: {e}", path.display());
+    let path = templates::write_new_file(&dir, name, bytes).map_err(|e| {
+        eprintln!("opendocx: cannot write {name} in {}: {e}", dir.display());
         CommandError::code("io")
     })?;
     Ok(path.to_string_lossy().into_owned())
@@ -107,10 +107,5 @@ pub fn export_exact_pdf(
     })?;
     let name = opendocx_export::file_name(&doc, "pdf");
     let name = format!("{} (mi plantilla).pdf", name.trim_end_matches(".pdf"));
-    let path = output_dir(&app, &state)?.join(name);
-    std::fs::write(&path, pdf).map_err(|e| {
-        eprintln!("opendocx: cannot write {}: {e}", path.display());
-        CommandError::code("io")
-    })?;
-    Ok(path.to_string_lossy().into_owned())
+    write_new(output_dir(&app, &state)?, &name, &pdf)
 }
