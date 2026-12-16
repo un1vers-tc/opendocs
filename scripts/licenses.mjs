@@ -24,16 +24,68 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const LIST_FILE = "THIRD_PARTY_LICENSES.md";
 export const NOTICES_FILE = "src-tauri/resources/licenses/THIRD_PARTY_NOTICES.txt";
 
-/** Platforms release.yml builds for: the crates linked for them are shipped. */
-const SHIPPED_TARGETS = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-linux-android"];
+/**
+ * Platforms release.yml builds for: the crates linked for them are shipped.
+ * src/app/licenseTargets.test.ts keeps this equal to the targets of
+ * release.yml and android.yml.
+ */
+export const SHIPPED_TARGETS = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-linux-android"];
 
-/** Every target opendocx is built for (Linux, Windows, all Android ABIs). */
-const BUILT_TARGETS = [
+/**
+ * Every target opendocx is built for (Linux, Windows, all Android ABIs).
+ * The same test fails when a workflow builds for a target missing here.
+ */
+export const BUILT_TARGETS = [
   ...SHIPPED_TARGETS,
   "armv7-linux-androideabi",
   "i686-linux-android",
   "x86_64-linux-android",
 ];
+
+/** Rust targets of the short names `tauri android build --target` takes. */
+const TAURI_ANDROID = {
+  aarch64: "aarch64-linux-android",
+  armv7: "armv7-linux-androideabi",
+  i686: "i686-linux-android",
+  x86_64: "x86_64-linux-android",
+};
+
+/** Rust target of the machine a `runs-on:` label names. */
+function hostTarget(runsOn) {
+  if (/ubuntu|linux/i.test(runsOn)) return /arm/i.test(runsOn) ? "aarch64-unknown-linux-gnu" : "x86_64-unknown-linux-gnu";
+  if (/windows/i.test(runsOn)) return /arm/i.test(runsOn) ? "aarch64-pc-windows-msvc" : "x86_64-pc-windows-msvc";
+  if (/macos/i.test(runsOn)) return "aarch64-apple-darwin";
+  return `unknown runner ${runsOn}`;
+}
+
+/**
+ * Every Rust target a GitHub workflow builds for: `--target` of cargo and
+ * tauri, `rustup target add`, `targets:` of the toolchain action, and the
+ * runner's own target for builds without `--target`.
+ */
+export function workflowTargets(yaml) {
+  const found = new Set();
+  let runsOn = "";
+  for (const raw of yaml.split(/\r?\n/)) {
+    const line = raw.replace(/\s+#.*$/, "");
+    const runner = /^\s*runs-on:\s*(\S+)/.exec(line);
+    if (runner) runsOn = runner[1] ?? "";
+    const toolchain = /^\s*targets:\s*(.+)$/.exec(line);
+    if (toolchain) for (const t of (toolchain[1] ?? "").split(/[\s,]+/)) if (t) found.add(t);
+    const rustup = /rustup\s+target\s+add\s+(.+)$/.exec(line);
+    if (rustup) for (const t of (rustup[1] ?? "").split(/\s+/)) if (/^[\w.-]+$/.test(t)) found.add(t);
+    const builds = /\b(?:tauri\s+(?:android\s+)?build|cargo\s+(?:build|test|clippy|check|run))\b/.test(line);
+    if (!builds) continue;
+    const android = /tauri\s+android\s+build/.test(line);
+    const targets = [...line.matchAll(/--target[\s=]+([\w.-]+)/g)].map((m) => m[1] ?? "");
+    for (const t of targets) found.add(android ? (TAURI_ANDROID[t] ?? t) : t);
+    if (targets.length === 0) {
+      if (android) for (const t of Object.values(TAURI_ANDROID)) found.add(t);
+      else found.add(hostTarget(runsOn));
+    }
+  }
+  return found;
+}
 
 /**
  * Dev dependencies whose code ends up in the web bundle: the Svelte runtime,
