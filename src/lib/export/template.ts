@@ -16,6 +16,7 @@ import type { DocKind, Document, Unit } from "../api/types";
 import { displayDate } from "../dates";
 import { formatEuros } from "../money";
 import { formatMilli, formatPercent } from "../numbers";
+import { templateStyle, type TemplateStyle } from "./templateLook";
 import { normalizeTag } from "./templateNeeds";
 
 const CONTENT_TYPES = "[Content_Types].xml";
@@ -313,6 +314,8 @@ export interface PreparedTemplate {
   bytes: Uint8Array;
   /** Tag paths found, normalized: `numero`, `lineas.descripcion`… */
   tags: string[];
+  /** Colour and font of the template, for its PDF (5.13). */
+  style: TemplateStyle;
 }
 
 /** Checks a file picked by the user and lists its tags (rules: core `check_tags`). */
@@ -322,7 +325,7 @@ export function prepareTemplate(file: Uint8Array): PreparedTemplate {
   const collector = new TagCollector();
   compile(bytes, [collector]);
   if (collector.raw.length > 0) throw new TemplateFileError("syntax", [...new Set(collector.raw)].slice(0, 10));
-  return { bytes, tags: [...new Set(paths(collector.tags()))] };
+  return { bytes, tags: [...new Set(paths(collector.tags()))], style: templateStyle(bytes) };
 }
 
 function escapeXml(text: string): string {

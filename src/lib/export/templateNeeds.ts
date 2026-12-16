@@ -60,3 +60,46 @@ export function missingFor(doc: Document, tags: readonly string[]): string[] {
   if (fiscal) missing.push(...FISCAL_LINE_TAGS.filter((tag) => !inLines.has(tag)));
   return missing;
 }
+
+/** Mirror of `REQUIRED_TAGS` in crates/core/src/templates.rs (a Vitest compares them). */
+export const REQUIRED_TAGS = [
+  "tipo",
+  "numero",
+  "fecha",
+  "fecha_operacion",
+  "emisor_nombre",
+  "emisor_nif",
+  "emisor_direccion",
+  "emisor_poblacion",
+  "cliente_nombre",
+  "cliente_nif",
+  "cliente_direccion",
+  "cliente_poblacion",
+  LOOP,
+  "base",
+  "iva_porcentaje",
+  "iva",
+  "irpf",
+  "total",
+  "texto_legal",
+];
+/** Mirror of `REQUIRED_LINE_TAGS` in crates/core/src/templates.rs. */
+export const REQUIRED_LINE_TAGS = FISCAL_LINE_TAGS;
+
+/**
+ * Required data a template with these tag paths does not show, the way the
+ * core's `check_tags` reports it after import (used while mapping a template).
+ */
+export function templateMissing(tags: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const inLines = new Set<string>();
+  for (const path of tags) {
+    const parts = path.split(".").map(normalizeTag).filter(Boolean);
+    const loop = parts.indexOf(LOOP);
+    parts.forEach((part, i) => (loop >= 0 && i > loop ? inLines : seen).add(part));
+  }
+  return [
+    ...REQUIRED_TAGS.filter((tag) => !seen.has(tag)),
+    ...REQUIRED_LINE_TAGS.filter((tag) => !inLines.has(tag)),
+  ];
+}
