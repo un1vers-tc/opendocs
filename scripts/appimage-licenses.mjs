@@ -260,8 +260,11 @@ export function buildNotices({ appdir, version, sys = SYSTEM, runtime }) {
   const licences = [];
   for (const name of [...cited].sort()) {
     const text = readText(join(sys.licensesDir, name));
-    if (text === null) problems.push(`sin texto de licencia: ${join(sys.licensesDir, name)}`);
-    else licences.push({ name, text });
+    if (text !== null) licences.push({ name, text });
+    // The LGPL/GPL texts must be there; another name a copyright file cites
+    // wrongly (a file the system does not have) is only reported.
+    else if (ALWAYS.includes(name)) problems.push(`sin texto de licencia: ${join(sys.licensesDir, name)}`);
+    else console.warn(`Aviso: un archivo de copyright cita ${join(sys.licensesDir, name)}, que no existe.`);
   }
 
   const os = distro(sys);
