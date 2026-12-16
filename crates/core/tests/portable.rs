@@ -255,3 +255,30 @@ fn a_corrective_invoice_needs_the_invoice_it_corrects() {
         .unwrap();
     assert_eq!(same.outcome, Outcome::AlreadyPresent);
 }
+
+#[test]
+fn an_irpf_rate_not_offered_in_ajustes_becomes_the_default() {
+    let (mut here, client) = setup(true);
+    let quote = draft(&mut here, DocKind::Presupuesto, &client.unwrap());
+    assert_eq!(quote.irpf_bp, 1500);
+    let file = portable::export_document(here.conn(), &quote.id).unwrap();
+
+    let (mut other, _) = setup(false);
+    other
+        .write(|tx| {
+            let mut tax = settings::tax(tx)?;
+            tax.irpf_options_bp = vec![0, 700];
+            tax.irpf_default_bp = 700;
+            settings::set_tax(tx, &tax).map(|_| ())
+        })
+        .unwrap();
+    let added = other
+        .write(|tx| portable::import_document(tx, &file))
+        .unwrap();
+    assert!(added.irpf_changed);
+    assert_eq!(documents::get(other.conn(), &added.id).unwrap().irpf_bp, 700);
+
+    // A rate that Ajustes offers is kept as it is.
+    let kept = setup(false).0.write(|tx| portable::import_document(tx, &file));
+    assert!(!kept.unwrap().irpf_changed);
+}

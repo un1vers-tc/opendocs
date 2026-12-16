@@ -17,6 +17,8 @@ export interface DocumentImport {
   /** Number of the document in the file. */
   number: string | null;
   client: "none" | "linked" | "added" | "not_added" | "erased";
+  /** The file's IRPF rate is not offered in Ajustes: the draft has the default one. */
+  irpf_changed: boolean;
 }
 
 /** Saves document `id` as an `.opendocx.json` file in the output folder; returns its path. */
