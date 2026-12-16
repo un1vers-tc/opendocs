@@ -12,7 +12,10 @@ name: Release
 #            Ubuntu 24.04 and Debian 12 (older glibc). The AppImage carries
 #            Ubuntu libraries (GTK, WebKitGTK, GLib…, many LGPL/GPL): their
 #            licences go inside it and next to it, their exact Ubuntu sources
-#            next to it (scripts/appimage-licenses.mjs, REVIEW-phase5 H1).
+#            next to it (scripts/appimage-licenses.mjs, REVIEW-phase5 H1). Its
+#            runtime is the one pinned in scripts/appimage-runtime.json, whose
+#            exact sources (type2-runtime, libfuse…) are published too; `check`
+#            stops the release while that pin is incomplete.
 #   windows  NSIS installer (not code-signed).
 #   android  android.yml: the APK is built WITHOUT secrets, then the `sign` job
 #            signs it in the `android-release` environment (required reviewer).
@@ -65,6 +68,8 @@ jobs:
           code="$(node scripts/release-check.mjs "$GITHUB_REF_NAME")"
           echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           echo "opendocx ${GITHUB_REF_NAME#v}: Android versionCode $code" >> "$GITHUB_STEP_SUMMARY"
+      - name: The AppImage runtime is pinned (scripts/appimage-runtime.json)
+        run: node scripts/appimage-licenses.mjs runtime-pin
 
   test:
     needs: check
@@ -99,6 +104,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Licence texts complete and up to date (they are bundled)
         run: pnpm licenses:check
+      # The runtime at the start of the AppImage links libfuse (LGPL-2.1) and
+      # others statically. linuxdeploy downloads whichever is current, so it
+      # is replaced by a pinned one whose exact sources are published too.
+      - name: "AppImage: pinned runtime and the sources of everything linked into it"
+        run: node scripts/appimage-licenses.mjs runtime-fetch "$RUNNER_TEMP/runtime"
       - name: Build the .deb and the AppImage
         run: pnpm tauri build --bundles deb,appimage --ci
       # The AppImage carries libraries of this Ubuntu (GTK, WebKitGTK, GLib…).
@@ -107,17 +117,19 @@ jobs:
       - name: "AppImage: map every bundled file to its Ubuntu package and licence"
         run: |
           appimage="$PWD/target/release/bundle/appimage/opendocx_${VERSION}_amd64.AppImage"
+          node scripts/appimage-licenses.mjs runtime-replace "$appimage" "$RUNNER_TEMP/runtime/runtime-x86_64"
+          test "$("$appimage" --appimage-offset)" -eq "$(stat -c %s "$RUNNER_TEMP/runtime/runtime-x86_64")"
           mkdir -p "$RUNNER_TEMP/first"
           (cd "$RUNNER_TEMP/first" && "$appimage" --appimage-extract > /dev/null)
-          head -c "$("$appimage" --appimage-offset)" "$appimage" > "$RUNNER_TEMP/runtime"
           node scripts/appimage-licenses.mjs notices "$RUNNER_TEMP/first/squashfs-root" \
-            "$RUNNER_TEMP/appimage" "$VERSION" --runtime "$RUNNER_TEMP/runtime" \
-            --runtime-version "$("$appimage" --appimage-version 2>&1 || true)"
+            "$RUNNER_TEMP/appimage" "$VERSION" "$RUNNER_TEMP/runtime"
           cat "$RUNNER_TEMP/appimage/sources.tsv"
-      - name: "AppImage: build it again with LICENSES.txt inside"
+      - name: "AppImage: build it again with LICENSES.txt inside and the pinned runtime"
         run: |
           pnpm tauri build --bundles appimage --ci --config "$RUNNER_TEMP/appimage/tauri.json"
           appimage="$PWD/target/release/bundle/appimage/opendocx_${VERSION}_amd64.AppImage"
+          node scripts/appimage-licenses.mjs runtime-replace "$appimage" "$RUNNER_TEMP/runtime/runtime-x86_64"
+          test "$("$appimage" --appimage-offset)" -eq "$(stat -c %s "$RUNNER_TEMP/runtime/runtime-x86_64")"
           mkdir -p "$RUNNER_TEMP/second"
           (cd "$RUNNER_TEMP/second" && "$appimage" --appimage-extract > /dev/null)
           node scripts/appimage-licenses.mjs check "$RUNNER_TEMP/second/squashfs-root" "$RUNNER_TEMP/appimage"
@@ -144,6 +156,8 @@ jobs:
           done < "$RUNNER_TEMP/appimage/sources.tsv"
           node "$GITHUB_WORKSPACE/scripts/appimage-licenses.mjs" sources "$src" "$RUNNER_TEMP/appimage"
           cp "$RUNNER_TEMP/appimage/LICENSES.txt" "$RUNNER_TEMP/appimage/sources.tsv" "$src/"
+          # The runtime's own sources (type2-runtime, libfuse…), checked by sha256.
+          cp -r "$RUNNER_TEMP/runtime/appimage-runtime" "$src/"
       - name: Collect and check
         run: |
           out="$RUNNER_TEMP/out"

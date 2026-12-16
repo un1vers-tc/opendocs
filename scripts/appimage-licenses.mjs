@@ -8,8 +8,16 @@
 // licence texts and their corresponding source (LGPL-2.1 §6, GPL-2.0 §3,
 // GPL-3.0 §6). The .deb, the NSIS installer and the APK bundle none of them.
 //
-//   node scripts/appimage-licenses.mjs notices <appdir> <outdir> <version>
-//        [--runtime <file>] [--runtime-version <text>]
+//   node scripts/appimage-licenses.mjs runtime-pin
+//     scripts/appimage-runtime.json is complete (release.yml `check`).
+//   node scripts/appimage-licenses.mjs runtime-fetch <dir>
+//     Downloads the pinned AppImage runtime and the exact source of it and of
+//     every library linked into it (libfuse…), checks their sha256 and takes
+//     each licence text out of its archive.
+//   node scripts/appimage-licenses.mjs runtime-replace <appimage> <runtime>
+//     Puts the pinned runtime in front of the AppImage's file system, in
+//     place of the one linuxdeploy added.
+//   node scripts/appimage-licenses.mjs notices <appdir> <outdir> <version> <runtime-dir>
 //     <appdir> is the extracted AppImage (`--appimage-extract`). Maps every
 //     file to the Ubuntu package that installed it (dpkg database) and writes
 //     into <outdir>:
@@ -31,6 +39,10 @@ import { join, posix, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const PRODUCT = "opendocx";
+/** The pinned AppImage runtime and its sources (filled by hand, see its comment). */
+export const PIN_FILE = "scripts/appimage-runtime.json";
+/** File name of the pinned runtime in the runtime folder. */
+export const RUNTIME = "runtime-x86_64";
 /** Where the notices go inside the AppImage (tauri.json). */
 export const INSIDE = `usr/share/doc/${PRODUCT}/APPIMAGE-LICENSES.txt`;
 /** Licence texts always shipped: those of the LGPL/GPL libraries. */
@@ -197,6 +209,65 @@ function readText(path) {
 const pad = (text, width) => (text.length >= width ? `${text} ` : text.padEnd(width));
 const rule = (title, char = "=") => `${title}\n${char.repeat(Math.min(title.length, 78))}\n`;
 
+export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+/** What is missing or wrong in the runtime pin (empty when it can be used). */
+export function pinProblems(pin) {
+  const problems = [];
+  const hex = /^[0-9a-f]{64}$/;
+  const https = /^https:\/\/\S+$/;
+  if (!https.test(pin?.runtime?.url ?? "")) problems.push("runtime.url: dirección https del runtime fijado");
+  if (!hex.test(pin?.runtime?.sha256 ?? "")) problems.push("runtime.sha256");
+  const sources = Array.isArray(pin?.sources) ? pin.sources : [];
+  for (const needed of ["type2-runtime", "libfuse"]) {
+    if (!sources.some((s) => s?.name === needed)) problems.push(`sources: falta ${needed}`);
+  }
+  sources.forEach((s, i) => {
+    const at = `sources[${i}] (${s?.name ?? "?"})`;
+    for (const key of ["name", "version", "licence", "licenseFile"]) if (!s?.[key]) problems.push(`${at}.${key}`);
+    if (!https.test(s?.url ?? "")) problems.push(`${at}.url`);
+    if (!hex.test(s?.sha256 ?? "")) problems.push(`${at}.sha256`);
+  });
+  return problems;
+}
+
+/** File name of a pinned source archive (`libfuse-fuse-3.16.2.tar.gz`). */
+export function sourceFileName(source) {
+  const base = posix.basename(new URL(source.url).pathname);
+  return base.startsWith(source.name) ? base : `${source.name}-${base}`;
+}
+
+/**
+ * Size of the runtime at the start of an AppImage, computed as the runtime
+ * does: the end of its ELF section headers or of its last section.
+ */
+export function runtimeSize(bytes) {
+  if (bytes.length < 64 || bytes.readUInt32BE(0) !== 0x7f454c46 || bytes[4] !== 2) {
+    throw new Error("no empieza con un ELF de 64 bits");
+  }
+  const le = bytes[5] === 1;
+  const u16 = (at) => (le ? bytes.readUInt16LE(at) : bytes.readUInt16BE(at));
+  const u64 = (at) => Number(le ? bytes.readBigUInt64LE(at) : bytes.readBigUInt64BE(at));
+  const shoff = u64(0x28);
+  const entsize = u16(0x3a);
+  const count = u16(0x3c);
+  const tableEnd = shoff + entsize * count;
+  if (count === 0) return tableEnd;
+  const last = shoff + entsize * (count - 1);
+  if (last + 0x28 > bytes.length) throw new Error("tabla de secciones fuera del archivo");
+  return Math.max(tableEnd, u64(last + 0x18) + u64(last + 0x20)); // sh_offset + sh_size
+}
+
+/** `appimage` with its runtime replaced by `runtime`; the file system stays byte for byte. */
+export function withRuntime(appimage, runtime) {
+  const offset = runtimeSize(appimage);
+  if (appimage.subarray(offset, offset + 4).toString("latin1") !== "hsqs") {
+    throw new Error("no hay un sistema de archivos squashfs tras el runtime");
+  }
+  if (runtimeSize(runtime) !== runtime.length) throw new Error("el runtime fijado no acaba donde dice su ELF");
+  return Buffer.concat([runtime, appimage.subarray(offset)]);
+}
+
 /** Name and code name of the build system (`Ubuntu 22.04.5 LTS`, `jammy`). */
 function distro(sys) {
   const text = readText(sys.osRelease) ?? "";
@@ -209,6 +280,7 @@ function distro(sys) {
  * documentation folders and dpkg-query (SYSTEM on the build machine).
  */
 export function buildNotices({ appdir, version, sys = SYSTEM, runtime }) {
+  // runtime: { pin, licences: { name: text } } of the pinned runtime (`notices` needs it).
   const owners = readOwners(sys.infoDir);
   const files = [];
   const unknown = [];
@@ -327,15 +399,27 @@ archivo de usr/lib/.
 Herramientas de empaquetado (licencia MIT, texto en la sección 5):
 - AppRun: AppImageKit, https://github.com/AppImage/AppImageKit
 - apprun-hooks/: linuxdeploy y sus plugins, https://github.com/linuxdeploy
-- El arranque del AppImage (runtime, antes del sistema de archivos):
-  https://github.com/AppImage/type2-runtime\n`;
+`;
   if (runtime) {
-    text += `  sha256 ${runtime.sha256}${runtime.version ? `; ${runtime.version}` : ""}\n`;
-    if (runtime.libfuse) {
-      text +=
-        "  Lleva enlazadas libfuse (LGPL-2.1), squashfuse (BSD-2-Clause) y zlib/zstd;\n" +
-        "  su código está en ese repositorio, en la versión indicada.\n";
+    const { pin, licences: texts } = runtime;
+    text += `
+Arranque del AppImage (runtime): son los primeros bytes del archivo, antes de
+este sistema de archivos. Es el runtime de AppImage fijado en
+scripts/${posix.basename(PIN_FILE)} (sha256 ${pin.runtime.sha256},
+${pin.runtime.url}). Lleva enlazadas dentro estas bibliotecas; el código
+fuente exacto de todas está en ${asset}, carpeta appimage-runtime/:
+`;
+    for (const s of pin.sources) text += `  ${pad(`${s.name} ${s.version}`, 28)}${s.licence}, ${sourceFileName(s)}\n`;
+    text += `
+Para cambiar libfuse u otra de ellas, compila el runtime con ese código y pon
+el tuyo en lugar de los primeros bytes del AppImage (los que indica
+--appimage-offset): el sistema de archivos que sigue no cambia.
+`;
+    for (const s of pin.sources) {
+      if (!texts?.[s.name]) problems.push(`sin texto de licencia del runtime: ${s.name}`);
     }
+  } else {
+    problems.push("falta el runtime fijado del AppImage");
   }
   text += "\n";
   text += rule("4. Copyright de cada paquete", "-");
@@ -345,7 +429,11 @@ Herramientas de empaquetado (licencia MIT, texto en la sección 5):
   text += "\n";
   text += rule("5. Textos de las licencias", "-");
   for (const l of licences) text += `\n=== ${l.name} (${join(sys.licensesDir, l.name)}) ===\n\n${l.text.trimEnd()}\n`;
-  text += `\n=== MIT (AppRun, linuxdeploy, runtime de AppImage) ===\n\n${MIT}\n`;
+  text += `\n=== MIT (AppRun, linuxdeploy) ===\n\n${MIT}\n`;
+  for (const s of runtime?.pin.sources ?? []) {
+    const licence = runtime?.licences?.[s.name];
+    if (licence) text += `\n=== ${s.name} ${s.version} (runtime): ${s.licenseFile} ===\n\n${licence.trimEnd()}\n`;
+  }
 
   return {
     text,
@@ -382,7 +470,7 @@ export function checkRebuilt({ appdir, outdir, sys = SYSTEM }) {
     problems.push(`el AppImage no lleva ${INSIDE} (o no es el generado)`);
   }
   const { files, problems: found } = buildNotices({ appdir, version: "", sys });
-  problems.push(...found);
+  problems.push(...found.filter((p) => !p.includes("runtime")));
   const wanted = new Set(readFileSync(join(outdir, "files.tsv"), "utf8").split("\n").filter(Boolean));
   const now = new Set(files.split("\n").filter((line) => line && !inside.some((rel) => line.startsWith(`${rel}\t`))));
   for (const line of now) if (!wanted.has(line)) problems.push(`archivo nuevo: ${line}`);
@@ -401,14 +489,45 @@ export function missingSources(dir, sourcesTsv) {
     .map(([name, version]) => `${name} ${version}`);
 }
 
-/** sha256, version text and libfuse inside, of the AppImage runtime. */
-function readRuntime(path, version) {
-  const bytes = readFileSync(path);
-  return {
-    sha256: createHash("sha256").update(bytes).digest("hex"),
-    version: version?.trim().split("\n")[0] ?? "",
-    libfuse: bytes.includes("FUSE library version") || bytes.includes("fuse: unknown option"),
-  };
+function readPin() {
+  return JSON.parse(readFileSync(new URL(`../${PIN_FILE}`, import.meta.url), "utf8"));
+}
+
+/** The pinned runtime and its licence texts, from the folder of `runtime-fetch`. */
+function readRuntime(dir, pin) {
+  const licences = {};
+  for (const s of pin.sources) {
+    const text = readText(join(dir, `${s.name}.LICENSE.txt`));
+    if (text) licences[s.name] = text;
+  }
+  if (sha256(readFileSync(join(dir, RUNTIME))) !== pin.runtime.sha256) throw new Error(`${RUNTIME} no es el fijado`);
+  return { pin, licences };
+}
+
+/** Downloads `url` and checks its sha256. */
+async function download(url, expected) {
+  const response = await fetch(url, { redirect: "follow" });
+  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const actual = sha256(bytes);
+  if (actual !== expected) throw new Error(`${url}: sha256 ${actual}, se esperaba ${expected}`);
+  return bytes;
+}
+
+async function fetchRuntime(dir, pin) {
+  mkdirSync(join(dir, "appimage-runtime"), { recursive: true });
+  writeFileSync(join(dir, RUNTIME), await download(pin.runtime.url, pin.runtime.sha256), { mode: 0o755 });
+  for (const s of pin.sources) {
+    const file = join(dir, "appimage-runtime", sourceFileName(s));
+    writeFileSync(file, await download(s.url, s.sha256));
+    // GNU tar finds the compression by itself; the archive has one top folder.
+    const text = execFileSync("tar", ["-xOf", file, "--wildcards", "--no-wildcards-match-slash", `*/${s.licenseFile}`], {
+      maxBuffer: 16 << 20,
+    });
+    if (text.length === 0) throw new Error(`${sourceFileName(s)}: no lleva ${s.licenseFile}`);
+    writeFileSync(join(dir, `${s.name}.LICENSE.txt`), text);
+    writeFileSync(join(dir, "appimage-runtime", `${s.name}.LICENSE.txt`), text);
+  }
 }
 
 function fail(problems) {
@@ -416,18 +535,31 @@ function fail(problems) {
   process.exit(1);
 }
 
-function main(argv) {
+async function main(argv) {
   const [command, ...args] = argv;
-  const option = (name) => {
-    const i = args.indexOf(name);
-    return i >= 0 ? args.splice(i, 2)[1] : undefined;
-  };
-  if (command === "notices") {
-    const runtimeFile = option("--runtime");
-    const runtimeVersion = option("--runtime-version");
-    const [appdir, outdir, version] = args;
-    if (!appdir || !outdir || !version) fail(["uso: notices <appdir> <outdir> <versión>"]);
-    const runtime = runtimeFile ? readRuntime(runtimeFile, runtimeVersion) : undefined;
+  if (command === "runtime-pin") {
+    const problems = pinProblems(readPin());
+    if (problems.length > 0) {
+      console.error(`${PIN_FILE} está incompleto: el AppImage no se puede publicar sin su runtime fijado.`);
+      fail(problems);
+    }
+    console.log("AppImage: runtime fijado.");
+  } else if (command === "runtime-fetch") {
+    const [dir] = args;
+    const pin = readPin();
+    const problems = pinProblems(pin);
+    if (!dir || problems.length > 0) fail(problems.length > 0 ? problems : ["uso: runtime-fetch <carpeta>"]);
+    await fetchRuntime(dir, pin);
+    console.log(`AppImage: runtime fijado y ${pin.sources.length} fuentes descargados y comprobados.`);
+  } else if (command === "runtime-replace") {
+    const [appimage, runtime] = args;
+    if (!appimage || !runtime) fail(["uso: runtime-replace <appimage> <runtime>"]);
+    writeFileSync(appimage, withRuntime(readFileSync(appimage), readFileSync(runtime)), { mode: 0o755 });
+    console.log(`AppImage: runtime fijado puesto (${readFileSync(runtime).length} bytes).`);
+  } else if (command === "notices") {
+    const [appdir, outdir, version, runtimeDir] = args;
+    if (!appdir || !outdir || !version || !runtimeDir) fail(["uso: notices <appdir> <outdir> <versión> <carpeta del runtime>"]);
+    const runtime = readRuntime(runtimeDir, readPin());
     const notices = buildNotices({ appdir, version, runtime });
     if (notices.problems.length > 0) {
       console.error(`Archivos del AppImage sin licencia conocida (${notices.problems.length}):`);
@@ -459,9 +591,11 @@ function main(argv) {
     }
     console.log(`AppImage: código fuente de ${readdirSync(dir).filter((f) => f.endsWith(".dsc")).length} paquetes.`);
   } else {
-    fail([`orden desconocida: ${command ?? ""} (notices, check o sources)`]);
+    fail([`orden desconocida: ${command ?? ""} (runtime-pin, runtime-fetch, runtime-replace, notices, check o sources)`]);
   }
 }
 
 // Run only when executed directly.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).catch((error) => fail([String(error?.message ?? error)]));
+}
