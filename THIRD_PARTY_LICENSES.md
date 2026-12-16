@@ -22,7 +22,7 @@ crates/export/dict/NOTICE.txt.
 Android libraries inside the APK (AndroidX, Material Components, Kotlin, Jackson;
 all Apache-2.0): see scripts/licenses/android.txt.
 
-## npm packages (195)
+## npm packages (196)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -113,6 +113,7 @@ all Apache-2.0): see scripts/licenses/android.txt.
 | devalue | 6.0.4 | MIT |
 | dingbat-to-unicode | 1.0.2 | BSD-2-Clause |
 | docx | 9.16.2 | MIT |
+| docx-preview | 0.4.1 | Apache-2.0 |
 | docxtemplater | 3.71.2 | MIT |
 | dom-accessibility-api | 0.5.16 | MIT |
 | dompurify | 3.5.1 | (MPL-2.0 OR Apache-2.0) |
