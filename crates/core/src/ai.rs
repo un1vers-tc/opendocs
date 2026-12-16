@@ -182,10 +182,11 @@ pub fn parse_endpoint(input: &str) -> Result<Endpoint> {
     })
 }
 
-/// This computer or a private network address (never a public host).
+/// This computer or a private network address (never a public host). Of the
+/// names, only `localhost` itself: a `*.localhost` name is whatever DNS says.
 fn is_local(host: &Host<&str>) -> bool {
     match host {
-        Host::Domain(name) => *name == "localhost" || name.ends_with(".localhost"),
+        Host::Domain(name) => *name == "localhost",
         Host::Ipv4(ip) => ip.is_loopback() || ip.is_private(),
         Host::Ipv6(ip) => ip.is_loopback() || is_unique_local(ip) || mapped_local(ip),
     }
@@ -425,6 +426,16 @@ mod tests {
         assert_eq!(home.host, "localhost:11434");
         assert!(parse_endpoint("http://192.168.1.20:8080/v1").unwrap().local);
         assert!(parse_endpoint("http://[::1]:8080").unwrap().local);
+        // Only `localhost` itself: other names may resolve to any address.
+        assert_eq!(
+            code(parse_endpoint("http://servidor.localhost/v1")),
+            "ai_endpoint.insecure"
+        );
+        assert!(
+            !parse_endpoint("https://servidor.localhost/v1")
+                .unwrap()
+                .local
+        );
 
         assert_eq!(
             code(parse_endpoint("http://api.example.com/v1")),
