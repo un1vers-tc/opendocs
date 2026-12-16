@@ -276,9 +276,14 @@ fn an_irpf_rate_not_offered_in_ajustes_becomes_the_default() {
         .write(|tx| portable::import_document(tx, &file))
         .unwrap();
     assert!(added.irpf_changed);
-    assert_eq!(documents::get(other.conn(), &added.id).unwrap().irpf_bp, 700);
+    assert_eq!(
+        documents::get(other.conn(), &added.id).unwrap().irpf_bp,
+        700
+    );
 
     // A rate that Ajustes offers is kept as it is.
-    let kept = setup(false).0.write(|tx| portable::import_document(tx, &file));
+    let kept = setup(false)
+        .0
+        .write(|tx| portable::import_document(tx, &file));
     assert!(!kept.unwrap().irpf_changed);
 }
