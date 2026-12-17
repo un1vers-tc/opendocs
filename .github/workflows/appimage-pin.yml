@@ -1,0 +1,124 @@
+# Fills scripts/appimage-runtime.json once (REVIEW-phase5 H1, PLAN §0.12).
+#
+# The AppImage runtime of AppImage/type2-runtime release 20251108 links libfuse
+# 3.15.0 and squashfuse 0.5.2 (their hashes are the ones that release's build
+# script checks) plus zstd, zlib, musl and mimalloc from Alpine 3.21. This job
+# downloads every piece, checks what it can, writes their sha256 into the pin
+# and commits it to the branch it ran on. Review the commit before merging it.
+name: Fill the AppImage runtime pin
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [pin/appimage-runtime]
+
+permissions:
+  contents: write
+
+env:
+  T2R_TAG: "20251108"
+  T2R_COMMIT: dd6cebedcbddde9c82f89b011e8e1d40b6e43868
+  FUSE_SHA256: 70589cfd5e1cff7ccd6ac91c86c01be340b227285c5e200baa284e401eea2ca0
+  SQUASHFUSE_SHA256: db0238c5981dabbd80ee09ae15387f390091668ca060a7bc38047912491443d3
+
+jobs:
+  pin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: The release tag is the reviewed commit
+        run: |
+          got="$(git ls-remote https://github.com/AppImage/type2-runtime "refs/tags/$T2R_TAG" | cut -f1)"
+          test "$got" = "$T2R_COMMIT"
+      - name: Library versions in Alpine 3.21 (zstd, zlib, musl, mimalloc)
+        run: |
+          docker run --rm alpine:3.21 sh -c 'apk update -q && apk list zstd-static zlib-static musl-dev mimalloc-dev' \
+            | tee "$RUNNER_TEMP/apk.txt"
+      - name: Download every piece and write the pin
+        run: |
+          mkdir -p "$RUNNER_TEMP/dl"
+          node --input-type=module - "$RUNNER_TEMP/dl" "$RUNNER_TEMP/apk.txt" <<'EOF'
+          import { createHash } from "node:crypto";
+          import { execFileSync } from "node:child_process";
+          import { readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const [dir, apkFile] = process.argv.slice(2);
+          const env = process.env;
+          const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
+          async function get(url, name) {
+            const res = await fetch(url, { redirect: "follow" });
+            if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+            const bytes = Buffer.from(await res.arrayBuffer());
+            writeFileSync(join(dir, name), bytes);
+            return sha(bytes);
+          }
+          // Upstream version of an Alpine package line: "zstd-static-1.5.6-r2 x86_64 {zstd} …".
+          const apk = readFileSync(apkFile, "utf8");
+          const version = (pkg) => {
+            const m = apk.match(new RegExp(`^${pkg}-([0-9][0-9.]*)-r\\d+ `, "m"));
+            if (!m) throw new Error(`no version for ${pkg}`);
+            return m[1];
+          };
+          // The licence text inside an archive, without the top folder.
+          function licenceFile(name, candidates) {
+            const list = execFileSync("tar", ["-tf", join(dir, name)], { encoding: "utf8" }).split("\n");
+            for (const c of candidates) if (list.some((p) => p.replace(/^[^/]+\//, "") === c)) return c;
+            throw new Error(`${name}: none of ${candidates.join(", ")}`);
+          }
+          const t2r = `https://github.com/AppImage/type2-runtime`;
+          const runtimeUrl = `${t2r}/releases/download/${env.T2R_TAG}/runtime-x86_64`;
+          const runtimeSha = await get(runtimeUrl, "runtime-x86_64");
+          const runtime = readFileSync(join(dir, "runtime-x86_64")).toString("latin1");
+          const zlib = version("zlib-static");
+          // zlib prints its version into the binary: it must be the one Alpine ships.
+          const inflate = runtime.match(/inflate ([0-9.]+) Copyright/);
+          if (inflate && inflate[1] !== zlib) throw new Error(`runtime has zlib ${inflate[1]}, Alpine 3.21 ${zlib}`);
+          const pieces = [
+            { name: "type2-runtime", version: env.T2R_TAG, licence: "MIT", candidates: ["LICENSE"],
+              url: `${t2r}/archive/${env.T2R_COMMIT}.tar.gz` },
+            { name: "libfuse", version: "3.15.0", licence: "LGPL-2.1-only", candidates: ["LGPL2.txt"],
+              url: "https://github.com/libfuse/libfuse/releases/download/fuse-3.15.0/fuse-3.15.0.tar.xz", expect: env.FUSE_SHA256 },
+            { name: "squashfuse", version: "0.5.2", licence: "BSD-2-Clause", candidates: ["LICENSE"],
+              url: "https://github.com/vasi/squashfuse/archive/0.5.2.tar.gz", expect: env.SQUASHFUSE_SHA256 },
+            { name: "zstd", version: version("zstd-static"), licence: "BSD-3-Clause", candidates: ["LICENSE"] },
+            { name: "zlib", version: zlib, licence: "Zlib", candidates: ["LICENSE", "README"] },
+            { name: "musl", version: version("musl-dev"), licence: "MIT", candidates: ["COPYRIGHT"] },
+            { name: "mimalloc", version: version("mimalloc-dev"), licence: "MIT", candidates: ["LICENSE"] },
+          ];
+          const urls = {
+            zstd: (v) => `https://github.com/facebook/zstd/releases/download/v${v}/zstd-${v}.tar.gz`,
+            zlib: (v) => `https://github.com/madler/zlib/releases/download/v${v}/zlib-${v}.tar.gz`,
+            musl: (v) => `https://musl.libc.org/releases/musl-${v}.tar.gz`,
+            mimalloc: (v) => `https://github.com/microsoft/mimalloc/archive/refs/tags/v${v}.tar.gz`,
+          };
+          const sources = [];
+          for (const p of pieces) {
+            const url = p.url ?? urls[p.name](p.version);
+            const file = `${p.name}-${url.split("/").pop()}`;
+            const sum = await get(url, file);
+            if (p.expect && sum !== p.expect) throw new Error(`${p.name}: sha256 ${sum}, type2-runtime checks ${p.expect}`);
+            sources.push({ name: p.name, version: p.version, licence: p.licence,
+              licenseFile: licenceFile(file, p.candidates), url, sha256: sum });
+          }
+          const pinFile = "scripts/appimage-runtime.json";
+          const pin = JSON.parse(readFileSync(pinFile, "utf8"));
+          pin.runtime = { url: runtimeUrl, sha256: runtimeSha };
+          pin.sources = sources;
+          writeFileSync(pinFile, `${JSON.stringify(pin, null, 2)}\n`);
+          console.log(JSON.stringify(pin, null, 2));
+          EOF
+      - name: The pin is complete and its downloads match
+        run: |
+          node scripts/appimage-licenses.mjs runtime-pin
+          node scripts/appimage-licenses.mjs runtime-fetch "$RUNNER_TEMP/check"
+      - name: Commit the pin to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scripts/appimage-runtime.json
+          git commit -m "chore: pin the AppImage runtime (type2-runtime $T2R_TAG) and its sources"
+          git push origin "HEAD:$GITHUB_REF_NAME"
