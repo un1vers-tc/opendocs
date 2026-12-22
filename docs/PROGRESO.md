@@ -13,11 +13,12 @@
   - Vista de factura: importe, estado y botón principal arriba; el resto en «Guardar en otro formato» y «Más opciones». Inicio y pestañas más cortos en el móvil
   - Un presupuesto o albarán dice en qué factura se convirtió (`invoiced_in`) y pregunta antes de facturarlo otra vez
   - Hoja: copiar, cortar y pegar (también con Excel; las fórmulas se desplazan) y «Copias automáticas…»
+  - Móvil: la cinta del editor es una fila que se desliza y se queda arriba; herramientas de la hoja compactas (texto y cuadrícula en la primera pantalla)
   - Icono propio (`src-tauri/icons/source`; se regenera con `pnpm tauri icon src-tauri/icons/source/icons.json`)
 
 ## Siguiente paso exacto
 1. Usuario: `docs/PRUEBAS-DISPOSITIVO.md` en sus aparatos (sobre todo «Enviar la factura desde el móvil»), crear el keystore y los secretos de `android-release`, y etiqueta `v0.1.0` (README «Publicar una versión»)
-2. AppImage: `scripts/appimage-runtime.json` está vacío (la versión sale sin AppImage). El flujo `appimage-pin.yml` corrió en la rama `pin/appimage-runtime` sin dejar resultado: mirar el error en la pestaña Actions
+2. AppImage: `scripts/appimage-runtime.json` está vacío (la versión sale sin AppImage). El flujo `appimage-pin.yml` tenía mal un nombre de paquete y las versiones; corregido. El usuario lo lanza en Actions → «Fill the AppImage runtime pin» → «Run workflow» (rama `main`); deja el resultado en `pin/appimage-runtime`, que se revisa y se fusiona
 
 ## Decisiones
 - Talonario único para las series fiscales; sync Noise sobre TCP; copia cifrada con age; PDF con Typst (`docs/PLAN.md`)
@@ -27,6 +28,6 @@
 
 ## Problemas abiertos
 - `gh` no funciona aquí: solo `git push`; las Actions las mira el usuario. Sin SDK de Android ni Windows: esos builds van por CI
-- Sin probar en un aparato: compartir, cámara, certificados de la IA en Android, lectores de pantalla
+- 571 Vitest y 157 Rust pasan; copiar/pegar, «Abrir» y la cinta, probados en la app real de Linux. Sin probar en un aparato: compartir, cámara, certificados de la IA en Android, lectores de pantalla
 - Menores: L10 de REVIEW-phase1 (bytes de .docx como JSON), L12/L13 de REVIEW-phase3, imágenes EMF al importar .docx
 - Los hooks bloquean en Bash descargas directas, borrados recursivos y la identidad de git

@@ -1361,6 +1361,10 @@
   .format select {
     min-height: 2.25rem;
     width: auto;
+    padding: var(--space-1) var(--space-2);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
   }
   .more summary {
     min-height: var(--target);
