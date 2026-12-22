@@ -41,7 +41,7 @@ describe("quarterly report", () => {
     expect(screen.getByRole("heading", { name: t.title })).toBeTruthy();
     expect(screen.getByRole("group", { name: t.quarter })).toBeTruthy();
     expect(screen.getAllByRole("radio")).toHaveLength(4);
-    expect(screen.queryByRole("button", { name: t.openFolder })).toBeNull();
+    expect(screen.queryByRole("button", { name: es.saved.folder })).toBeNull();
 
     await fireEvent.change(screen.getByLabelText(t.year), { target: { value: String(lastYear) } });
     await fireEvent.click(screen.getByLabelText(t.quarters[1]));
@@ -50,7 +50,7 @@ describe("quarterly report", () => {
     await waitFor(() => expect(messages()).toContain(t.saved.replace("{ruta}", PATH)));
     expect(calls).toContainEqual(["export_quarter", { year: lastYear, quarter: 1 }]);
 
-    await fireEvent.click(await screen.findByRole("button", { name: t.openFolder }));
+    await fireEvent.click(await screen.findByRole("button", { name: es.saved.folder }));
     await waitFor(() => expect(calls.at(-1)).toEqual(["open_output_folder", {}]));
 
     const results = await axe.run(document.body, {

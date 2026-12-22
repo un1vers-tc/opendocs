@@ -5,10 +5,10 @@
 
 use crate::commands::{open_db, AppState, CommandError};
 use crate::files::output_dir;
+use crate::saved;
 use opendocx_core::portable::{self, DocumentImport, TEMPLATE_FORMAT};
 use opendocx_core::{documents, templates};
 use opendocx_export::office;
-use std::path::PathBuf;
 use tauri::{AppHandle, Manager, State};
 
 /// Largest template file accepted from the UI (base64 of a 20 MiB template).
@@ -16,13 +16,20 @@ const MAX_TEMPLATE_FILE_BYTES: usize = 30 * 1024 * 1024;
 /// Largest filled .docx sent for the exact PDF.
 const MAX_DOCX_BYTES: usize = 20 * 1024 * 1024;
 
-/// Saves `bytes` as a new file (never replaces one) and returns its path.
-fn write_new(dir: PathBuf, name: &str, bytes: &[u8]) -> Result<String, CommandError> {
+/// Saves `bytes` as a new file of the output folder (never replaces one) and
+/// returns its path.
+fn write_new(
+    app: &AppHandle,
+    state: &AppState,
+    name: &str,
+    bytes: &[u8],
+) -> Result<String, CommandError> {
+    let dir = output_dir(app, state)?;
     let path = templates::write_new_file(&dir, name, bytes).map_err(|e| {
         eprintln!("opendocx: cannot write {name} in {}: {e}", dir.display());
         CommandError::code("io")
     })?;
-    Ok(path.to_string_lossy().into_owned())
+    Ok(saved::remember(state, &path))
 }
 
 /// Saves document `id` as «Factura 2026-001 - Cliente.opendocx.json».
@@ -40,7 +47,7 @@ pub fn export_document_file(
         )
     };
     let name = opendocx_export::file_name(&doc, "opendocx.json");
-    write_new(output_dir(&app, &state)?, &name, &bytes)
+    write_new(&app, &state, &name, &bytes)
 }
 
 /// Imports a document file picked by the user (never overwrites or renumbers).
@@ -71,7 +78,7 @@ pub fn save_template_file(
     }
     let template = templates::get(open_db(&state)?.conn(), &id)?;
     let name = templates::dotx_file_name(Some(&template)).replace(".dotx", ".opendocx.json");
-    write_new(output_dir(&app, &state)?, &name, &bytes)
+    write_new(&app, &state, &name, &bytes)
 }
 
 /// True on a computer with LibreOffice installed (never on phones).
@@ -111,5 +118,5 @@ pub fn export_exact_pdf(
     })?;
     let name = opendocx_export::file_name(&doc, "pdf");
     let name = format!("{} (mi plantilla).pdf", name.trim_end_matches(".pdf"));
-    write_new(output_dir(&app, &state)?, &name, &pdf)
+    write_new(&app, &state, &name, &pdf)
 }

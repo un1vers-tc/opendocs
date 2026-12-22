@@ -40,7 +40,13 @@ export function stateIcon(doc: DocumentSummary, today = todayIso()): string {
 }
 
 /** State in words (never shown by colour alone). */
-export function documentState(doc: DocumentSummary, today = todayIso()): string {
+export function documentState(
+  doc: Pick<DocumentSummary, "kind" | "status" | "payment_status" | "due_date" | "ready_to_issue" | "archived"> & {
+    rectified_by?: string | null;
+    invoiced?: boolean;
+  },
+  today = todayIso(),
+): string {
   const parts: string[] = [];
   if (doc.status === "borrador") {
     parts.push(f.states.borrador);
@@ -54,6 +60,7 @@ export function documentState(doc: DocumentSummary, today = todayIso()): string 
     if (doc.rectified_by) parts.push(f.states.rectificada.replace("{n}", doc.rectified_by));
   } else {
     parts.push(f.states.finalizado);
+    if (doc.invoiced) parts.push(f.states.facturado);
   }
   if (doc.archived) parts.push(f.states.archivado);
   return parts.join(" · ");

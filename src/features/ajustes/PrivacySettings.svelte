@@ -2,14 +2,18 @@
 <script lang="ts">
   import { errorMessage } from "../../lib/api/errors";
   import { chooseExportFolder, exportAllData } from "../../lib/api/files";
+  import { savedMessage } from "../../lib/api/saved";
+  import { isPhone } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
+  import SavedFile from "../../lib/ui/SavedFile.svelte";
   import { focusLater } from "../../lib/ui/focusLater";
   import { announce } from "../../lib/ui/toast.svelte";
 
   const t = es.ajustes;
   let busy = $state(false);
   let path = $state("");
+  const phone = isPhone();
   /** A Google Drive folder was picked: ask before uploading everyone's data. */
   let confirmDrive = $state(false);
 
@@ -28,7 +32,7 @@
   async function save(): Promise<void> {
     confirmDrive = false;
     path = await exportAllData();
-    announce(t.exportDone.replace("{ruta}", path), "ok");
+    announce(savedMessage(t.exportDone, path, phone), "ok");
   }
 
   const start = () =>
@@ -45,7 +49,7 @@
 </script>
 
 <h4>{t.exportTitle}</h4>
-<p>{t.exportHelp}</p>
+<p>{phone ? t.exportHelpPhone : t.exportHelp}</p>
 <p class="muted">{t.exportWarning}</p>
 {#if confirmDrive}
   <p role="alert" class="drive"><span aria-hidden="true">☁️</span> {t.exportDrive}</p>
@@ -59,7 +63,11 @@
 {:else}
   <Button {busy} data-confirm="export-start" onclick={start}>{t.exportButton}</Button>
 {/if}
-{#if path}<p class="path">{t.exportDone.replace("{ruta}", path)}</p>{/if}
+{#if path && phone}
+  <SavedFile {path} {phone} />
+{:else if path}
+  <p class="path">{t.exportDone.replace("{ruta}", path)}</p>
+{/if}
 
 <style>
   h4 {

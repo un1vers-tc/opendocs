@@ -24,6 +24,8 @@ pub struct AppState {
     pub blobs_dir: PathBuf,
     /// Folder the user picked for «Exportar todos mis datos».
     pub export_dir: Mutex<Option<PathBuf>>,
+    /// Files opendocx has written: the only ones it opens or sends.
+    pub saved: Mutex<crate::saved::SavedFiles>,
 }
 
 /// Error sent to the UI. `code` picks the Spanish message (src/lib/api/errors.ts);
@@ -422,6 +424,7 @@ mod tests {
             locked: AtomicBool::new(true),
             blobs_dir: PathBuf::new(),
             export_dir: Mutex::new(None),
+            saved: Mutex::default(),
         };
         assert_eq!(open_db(&state).err().unwrap().code, "locked");
         state.locked.store(false, Ordering::SeqCst);

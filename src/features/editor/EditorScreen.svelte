@@ -20,6 +20,7 @@
   import { ApiError, errorMessage, toApiError } from "../../lib/api/errors";
   import { backupDoc, createDoc, saveDoc, saveDocAs } from "../../lib/api/odoc";
   import { spellCheck } from "../../lib/api/spell";
+  import { fileNameOf } from "../../lib/api/saved";
   import { isPhone } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
@@ -27,6 +28,7 @@
   import { announce } from "../../lib/ui/toast.svelte";
   import AiDialog from "./AiDialog.svelte";
   import { createAutosave, type SaveStatus } from "./autosave";
+  import SavedFile from "../../lib/ui/SavedFile.svelte";
   import BackupsDialog from "./BackupsDialog.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
   import ClassPaperDialog, { type ClassPaperInput } from "./ClassPaperDialog.svelte";
@@ -113,6 +115,8 @@
   let panel = $state<"none" | "find" | "replace" | "spell">("none");
   let panelKey = $state(0);
   let exporting = $state(false);
+  /** The file exported last, with its «Abrir» and «Enviar» buttons. */
+  let savedFile = $state("");
   let host: HTMLDivElement | undefined = $state();
   let headerInput: HTMLInputElement | undefined = $state();
   let footerInput: HTMLInputElement | undefined = $state();
@@ -395,7 +399,10 @@
     exporting = true;
     try {
       const out = await run(snapshot());
-      if (out) announce(es.editor.exported.replace("{path}", out), "ok");
+      if (out) {
+        savedFile = out;
+        announce(es.editor.exported.replace("{path}", phone ? fileNameOf(out) : out), "ok");
+      }
       return out !== null;
     } catch (e) {
       announce(errorMessage(e), "error");
@@ -622,6 +629,18 @@
       {phone}
       {exporting}
       ai={aiHost !== ""}
+    />
+  {/if}
+
+  {#if savedFile}
+    <SavedFile
+      path={savedFile}
+      folder={false}
+      {phone}
+      onclose={() => {
+        savedFile = "";
+        editor?.commands.focus();
+      }}
     />
   {/if}
 

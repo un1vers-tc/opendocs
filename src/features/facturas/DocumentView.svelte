@@ -16,8 +16,10 @@
     setArchived,
     setPayment,
   } from "../../lib/api/facturas";
-  import { openOutputFolder, readBlob } from "../../lib/api/files";
+  import { readBlob } from "../../lib/api/files";
   import { exactPdfAvailable, exportDocumentFile, exportExactPdf } from "../../lib/api/portable";
+  import { savedMessage, shareSavedFile } from "../../lib/api/saved";
+  import { isPhone } from "../../lib/api/sync";
   import { listTemplates, type Template } from "../../lib/api/templates";
   import type { DocKind, Document, Line } from "../../lib/api/types";
   import { displayDate, todayIso } from "../../lib/dates";
@@ -27,9 +29,10 @@
   import Button from "../../lib/ui/Button.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
   import Field from "../../lib/ui/Field.svelte";
+  import SavedFile from "../../lib/ui/SavedFile.svelte";
   import Table, { type Column } from "../../lib/ui/Table.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
-  import { documentName, isOverdue } from "./labels";
+  import { documentName, documentState, isOverdue } from "./labels";
   import { missingFor } from "../../lib/export/templateNeeds";
 
   interface Props {
@@ -40,9 +43,10 @@
     onopen: (id: string) => void;
     /** Quotes and delivery notes can still be edited. */
     onedit: () => void;
+    phone?: boolean;
   }
 
-  let { doc, onchange, onopen, onedit }: Props = $props();
+  let { doc, onchange, onopen, onedit, phone = isPhone() }: Props = $props();
   const f = es.facturas;
   const t = f.view;
   const fiscal = $derived(doc.kind === "factura" || doc.kind === "rectificativa");
@@ -55,6 +59,13 @@
   const rows = $derived(doc.lines.map((line) => ({ ...line, id: String(line.position) })));
 
   let busy = $state(false);
+  /** The file saved last, shown next to the buttons that saved it. */
+  let saved = $state<{ path: string; at: "main" | "formats" } | null>(null);
+  let againOpen = $state(false);
+  /** «2026-014», or words for a draft. */
+  const invoiceName = $derived(
+    doc.invoiced_in ? (doc.invoiced_in.display_number ?? t.invoicedDraft) : null,
+  );
   let rectifyOpen = $state(false);
   let reason = $state("");
   let reasonError = $state<string | null>(null);
@@ -167,17 +178,27 @@
       onopen(created.id);
     });
 
+  /** Shows the saved file with its buttons, and announces it. */
+  function done(path: string, text: string, at: "main" | "formats" = "formats"): void {
+    saved = { path, at };
+    announce(savedMessage(text, path, phone), "ok");
+  }
+
   const savePdf = () =>
     run(async () => {
       const path = await exportPdf(doc.id);
-      announce(t.pdfSaved.replace("{ruta}", path), "ok");
+      done(path, t.pdfSaved, "main");
+      if (phone) await shareSavedFile(path);
     });
 
+  /** A quote or delivery note already invoiced: ask before invoicing it again. */
+  function toInvoice(): void {
+    if (doc.invoiced_in) againOpen = true;
+    else void copy("factura");
+  }
+
   const savePdfWithTemplate = () =>
-    run(async () => {
-      const path = await exportPdf(doc.id, true);
-      announce(t.pdfSaved.replace("{ruta}", path), "ok");
-    });
+    run(async () => done(await exportPdf(doc.id, true), t.pdfSaved));
 
   /** The filled Word template, or null (and a message) if it lacks data this document needs. */
   async function filledTemplate(): Promise<Uint8Array | null> {
@@ -203,14 +224,11 @@
       if (!filled) return;
       announce(t.exactPdfWorking, "ok");
       const { liberationOnly } = await import("../../lib/export/templateLook");
-      const path = await exportExactPdf(doc.id, liberationOnly(filled));
-      announce(t.pdfSaved.replace("{ruta}", path), "ok");
+      done(await exportExactPdf(doc.id, liberationOnly(filled)), t.pdfSaved);
     });
 
   const saveFile = () =>
-    run(async () => {
-      announce(t.fileSaved.replace("{ruta}", await exportDocumentFile(doc.id)), "ok");
-    });
+    run(async () => done(await exportDocumentFile(doc.id), t.fileSaved));
 
   const saveWord = () =>
     run(async () => {
@@ -224,16 +242,14 @@
       // Issued documents print the footer frozen with them.
       const footer = doc.footer_text ?? settings.footer_note;
       const bytes = await buildDocx(doc, { footer, logo, style });
-      const path = await exportDocx(doc.id, bytes);
-      announce(t.wordSaved.replace("{ruta}", path), "ok");
+      done(await exportDocx(doc.id, bytes), t.wordSaved);
     });
 
   const saveWithTemplate = () =>
     run(async () => {
       const bytes = await filledTemplate();
       if (!bytes) return;
-      const path = await exportDocx(doc.id, bytes, true);
-      announce(t.wordSaved.replace("{ruta}", path), "ok");
+      done(await exportDocx(doc.id, bytes, true), t.wordSaved);
     });
 
   function quantity(line: Line): string {
@@ -242,16 +258,44 @@
 </script>
 
 <h2 tabindex="-1">{documentName(doc)}</h2>
-{#if fiscal}<p class="locked">{t.locked}</p>{/if}
-{#if doc.rectified_by}
-  <p><strong>{es.facturas.states.rectificada.replace("{n}", doc.rectified_by)}.</strong></p>
-{/if}
+<p class="summary">
+  <strong class="amount">{formatEuros(doc.total_cents)}</strong>
+  <span>{documentState(doc, todayIso())}</span>
+</p>
 {#if overdue}
   <p class="overdue-note"><span aria-hidden="true">⚠</span> <strong>{es.facturas.filters.overdueBadge}.</strong> {t.overdueNote}</p>
 {/if}
 {#if doc.payment_status === "pagada" && doc.paid_at}
   <p>{t.paidOn.replace("{d}", displayDate(doc.paid_at))}</p>
 {/if}
+{#if invoiceName}
+  <p>{t.invoicedIn.replace("{n}", invoiceName)}</p>
+{/if}
+
+<!-- What is done with nearly every document comes first, without scrolling. -->
+<div class="actions main-actions">
+  <Button variant="primary" big {busy} aria-describedby={phone ? "view-send-note" : undefined} onclick={savePdf}>
+    {phone ? t.sendPdf : t.savePdf}
+  </Button>
+  {#if doc.kind === "factura"}
+    {#if doc.payment_status === "pagada"}
+      <Button {busy} onclick={markPending}>{t.markPending}</Button>
+    {:else}
+      <Button {busy} onclick={askPayment}>{t.markPaid}</Button>
+    {/if}
+  {:else if doc.kind !== "rectificativa"}
+    {#if doc.invoiced_in}
+      {@const invoice = doc.invoiced_in}
+      <Button {busy} onclick={() => onopen(invoice.id)}>{t.openInvoice}</Button>
+    {:else}
+      <Button {busy} onclick={toInvoice}>{t.toInvoice}</Button>
+    {/if}
+    <Button {busy} onclick={onedit}>{t.edit}</Button>
+  {/if}
+</div>
+{#if phone}<p id="view-send-note" class="muted">{t.sendPdfHint}</p>{/if}
+{#if saved?.at === "main"}<SavedFile path={saved.path} {phone} />{/if}
+{#if fiscal}<p class="locked">{t.locked}</p>{/if}
 
 <div class="parties">
   <section aria-labelledby="view-issuer">
@@ -338,10 +382,9 @@
   </section>
 {/if}
 
-<section aria-labelledby="view-actions">
-  <h3 id="view-actions">{t.actions}</h3>
+<section aria-labelledby="view-formats">
+  <h3 id="view-formats">{t.formats}</h3>
   <div class="actions">
-    <Button variant="primary" {busy} onclick={savePdf}>{t.savePdf}</Button>
     <Button {busy} onclick={saveWord}>{t.saveWord}</Button>
     {#if myTemplate && !templateGaps}
       <Button {busy} aria-describedby="view-template-note" onclick={saveWithTemplate}>
@@ -358,22 +401,8 @@
       <Button {busy} aria-describedby="view-exact-pdf-note" onclick={saveExactPdf}>{t.saveExactPdf}</Button>
     {/if}
     <Button {busy} onclick={saveFile}>{t.saveFile}</Button>
-    <Button {busy} onclick={() => run(openOutputFolder)}>{t.openFolder}</Button>
-    {#if doc.kind === "factura"}
-      {#if doc.payment_status === "pagada"}
-        <Button {busy} onclick={markPending}>{t.markPending}</Button>
-      {:else}
-        <Button {busy} onclick={askPayment}>{t.markPaid}</Button>
-      {/if}
-      <Button {busy} onclick={() => copy(null)}>{t.duplicate}</Button>
-      <Button {busy} onclick={() => ((rectifyOpen = true), (reasonError = null))}>{t.rectify}</Button>
-    {:else if doc.kind !== "rectificativa"}
-      <Button {busy} onclick={() => copy("factura")}>{t.toInvoice}</Button>
-      <Button {busy} onclick={onedit}>{t.edit}</Button>
-      <Button {busy} onclick={() => copy(null)}>{t.duplicate}</Button>
-    {/if}
-    <Button {busy} onclick={toggleArchived}>{doc.archived ? t.unarchive : t.archive}</Button>
   </div>
+  {#if saved?.at === "formats"}<SavedFile path={saved.path} {phone} />{/if}
   {#if templateGaps}
     <p class="overdue-note"><span aria-hidden="true">⚠</span> {templateGaps}</p>
   {:else if myTemplate}
@@ -386,6 +415,31 @@
     <p id="view-exact-pdf-note" class="muted">{t.exactPdfNote}</p>
   {/if}
 </section>
+
+<section aria-labelledby="view-more">
+  <h3 id="view-more">{t.more}</h3>
+  <div class="actions">
+    {#if doc.kind !== "rectificativa"}
+      <Button {busy} onclick={() => copy(null)}>{t.duplicate}</Button>
+    {/if}
+    {#if doc.kind === "factura"}
+      <Button {busy} onclick={() => ((rectifyOpen = true), (reasonError = null))}>{t.rectify}</Button>
+    {/if}
+    {#if doc.invoiced_in}
+      <Button {busy} onclick={toInvoice}>{t.toInvoice}</Button>
+    {/if}
+    <Button {busy} onclick={toggleArchived}>{doc.archived ? t.unarchive : t.archive}</Button>
+  </div>
+</section>
+
+<Dialog bind:open={againOpen} title={t.invoiceAgainTitle}>
+  <p>{t.invoiceAgain.replace("{n}", invoiceName ?? "")}</p>
+  {#snippet actions()}
+    <Button variant="primary" {busy} onclick={() => ((againOpen = false), void copy("factura"))}>
+      {t.invoiceAgainYes}
+    </Button>
+  {/snippet}
+</Dialog>
 
 <Dialog bind:open={payOpen} title={t.payTitle}>
   <Field
@@ -426,6 +480,20 @@
 <style>
   section {
     margin-bottom: var(--space-4);
+  }
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+    font-size: 1.125rem;
+  }
+  .amount {
+    font-size: 1.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .main-actions {
+    margin-bottom: var(--space-3);
   }
   .overdue-note {
     font-size: 1.125rem;

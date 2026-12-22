@@ -11,6 +11,7 @@
     resetOutputFolder,
     type OutputFolder,
   } from "../../lib/api/files";
+  import { isPhone } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
@@ -18,15 +19,17 @@
   interface Props {
     /** First-use wizard: only the proposal and «Cambiar carpeta». */
     inWizard?: boolean;
+    phone?: boolean;
   }
 
-  let { inWizard = false }: Props = $props();
+  let { inWizard = false, phone = isPhone() }: Props = $props();
   const t = es.ajustes;
 
   let folder = $state<OutputFolder | null>(null);
   let busy = $state(false);
 
   $effect(() => {
+    if (phone) return;
     outputFolder()
       .then((value) => (folder = value))
       .catch(() => (folder = null));
@@ -49,7 +52,15 @@
   }
 </script>
 
-{#if folder || !inWizard}
+{#if phone}
+  <!-- Android keeps the folder private to the app: there is nothing to pick or to open. -->
+  {#if !inWizard}
+    <div class="card">
+      <h3>{t.folderTitle}</h3>
+      <p>{t.folderPhone}</p>
+    </div>
+  {/if}
+{:else if folder || !inWizard}
 <div class="card">
   <h3>{t.folderTitle}</h3>
   <p class="muted">{t.folderHelp}</p>

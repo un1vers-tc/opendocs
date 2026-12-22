@@ -18,10 +18,13 @@
 
 <script lang="ts">
   import { errorMessage } from "../../lib/api/errors";
-  import { exportQuarter, openOutputFolder } from "../../lib/api/files";
+  import { exportQuarter } from "../../lib/api/files";
+  import { savedMessage } from "../../lib/api/saved";
+  import { isPhone } from "../../lib/api/sync";
   import { todayIso } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
+  import SavedFile from "../../lib/ui/SavedFile.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
 
   const t = es.facturas.report;
@@ -36,7 +39,8 @@
   let year = $state(proposed.year);
   let quarter = $state<Quarter>(proposed.quarter);
   let busy = $state(false);
-  let saved = $state(false);
+  let saved = $state("");
+  const phone = isPhone();
 
   async function run(action: () => Promise<void>): Promise<void> {
     busy = true;
@@ -51,9 +55,8 @@
 
   const save = () =>
     run(async () => {
-      const path = await exportQuarter(year, quarter);
-      saved = true;
-      announce(t.saved.replace("{ruta}", path), "ok");
+      saved = await exportQuarter(year, quarter);
+      announce(savedMessage(t.saved, saved, phone), "ok");
     });
 </script>
 
@@ -79,10 +82,8 @@
   </div>
   <div class="actions">
     <Button variant="primary" {busy} onclick={save}>{t.save}</Button>
-    {#if saved}
-      <Button {busy} onclick={() => run(openOutputFolder)}>{t.openFolder}</Button>
-    {/if}
   </div>
+  {#if saved}<SavedFile path={saved} {phone} />{/if}
 </section>
 
 <style>

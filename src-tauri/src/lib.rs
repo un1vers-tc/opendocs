@@ -8,6 +8,7 @@ mod files;
 mod lock;
 mod odoc;
 mod portable;
+mod saved;
 mod spell;
 mod sync;
 mod templates;
@@ -38,7 +39,10 @@ pub fn run() {
     // Phone: opens the `content://` documents of the system file screens
     // (backup copies); also used only from Rust.
     #[cfg(mobile)]
-    let builder = builder.plugin(tauri_plugin_fs::init());
+    let builder = builder
+        .plugin(tauri_plugin_fs::init())
+        // «Enviar» and «Abrir» for the saved files (SharePlugin.kt).
+        .plugin(saved::phone::init());
     builder
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
@@ -60,6 +64,7 @@ pub fn run() {
                 locked: AtomicBool::new(locked),
                 blobs_dir: dir.join("blobs"),
                 export_dir: Mutex::new(None),
+                saved: Mutex::default(),
             });
             app.manage(backup::BackupState::default());
             sync::setup(app)?;
@@ -106,6 +111,8 @@ pub fn run() {
             files::choose_output_folder,
             files::reset_output_folder,
             files::open_output_folder,
+            saved::open_saved_file,
+            saved::share_saved_file,
             files::store_logo,
             files::read_blob,
             editor_files::editor_save_export,

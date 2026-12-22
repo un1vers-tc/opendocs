@@ -128,5 +128,14 @@
       width: 100%;
       padding-inline: var(--space-3);
     }
+    /* Two columns while they fit (one with very large text), so the latest
+       documents are seen sooner. */
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    }
+    .actions .btn {
+      height: 100%;
+    }
   }
 </style>

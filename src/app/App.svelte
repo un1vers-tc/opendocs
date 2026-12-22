@@ -11,8 +11,8 @@
 
   type TabId = "facturas" | "editor" | "ajustes";
 
-  const tabs: readonly { id: TabId; label: string }[] = [
-    { id: "facturas", label: es.tabs.facturas },
+  const tabs: readonly { id: TabId; label: string; short?: string }[] = [
+    { id: "facturas", label: es.tabs.facturas, short: es.tabs.facturasShort },
     { id: "editor", label: es.tabs.editor },
     { id: "ajustes", label: es.tabs.ajustes },
   ];

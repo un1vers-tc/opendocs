@@ -18,10 +18,13 @@
     type TagReport,
     type Template,
   } from "../../lib/api/templates";
+  import { savedMessage } from "../../lib/api/saved";
+  import { isPhone } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
   import Field from "../../lib/ui/Field.svelte";
+  import SavedFile from "../../lib/ui/SavedFile.svelte";
   import Table, { type Column } from "../../lib/ui/Table.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import TemplateMapper from "./TemplateMapper.svelte";
@@ -173,13 +176,21 @@
     document.getElementById("templates-map-open")?.focus();
   }
 
+  /** The file saved last, with its «Abrir» and «Enviar» buttons. */
+  let saved = $state<{ path: string; at: "list" | "example" } | null>(null);
+  const phone = isPhone();
+  function showSaved(path: string, text: string, at: "list" | "example" = "list"): void {
+    saved = { path, at };
+    announce(savedMessage(text, path, phone), "ok");
+  }
+
   const saveFile = (template: Template) =>
     run(async () => {
       if (!template.tagged_blob) return;
       const { buildTemplateFile } = await import("../../lib/export/opendocxFile");
       const docx = await readBlob(template.tagged_blob);
       const bytes = buildTemplateFile({ name: template.name, tags: template.tags ?? [], style: template.style }, docx);
-      announce(t.fileSaved.replace("{ruta}", await saveTemplateFile(template.id, bytes)), "ok");
+      showSaved(await saveTemplateFile(template.id, bytes), t.fileSaved);
     });
 
   const useTemplate = (template: Template) =>
@@ -199,8 +210,7 @@
         const { buildExampleTemplate } = await import("../../lib/export/exampleTemplate");
         docx = await buildExampleTemplate();
       }
-      const path = await exportDotx(template?.id ?? null, toDotx(docx));
-      announce(t.dotxSaved.replace("{ruta}", path), "ok");
+      showSaved(await exportDotx(template?.id ?? null, toDotx(docx)), t.dotxSaved, template ? "list" : "example");
     });
 
   function askRemove(template: Template): void {
@@ -326,12 +336,14 @@
       {/if}
     {/snippet}
   </Table>
+  {#if saved?.at === "list"}<SavedFile path={saved.path} {phone} />{/if}
 </section>
 
 <section aria-labelledby="templates-example">
   <h3 id="templates-example">{t.exampleTitle}</h3>
   <p>{t.exampleText}</p>
   <Button {busy} onclick={() => saveDotx(null)}>{t.exampleButton}</Button>
+  {#if saved?.at === "example"}<SavedFile path={saved.path} {phone} />{/if}
 </section>
 
 <!-- No landmark name here: the table region inside already has it. -->

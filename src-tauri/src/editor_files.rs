@@ -14,7 +14,7 @@ use opendocx_export::editor::{editor_pdf, MAX_DOCUMENT_BYTES};
 use opendocx_export::sheet::sheet_xlsx;
 use serde::Deserialize;
 use std::borrow::Cow;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tauri::{AppHandle, State};
 
 /// Largest file exported (images are embedded).
@@ -143,7 +143,7 @@ fn save(
         if !has_extension(&path, extension) {
             let mut with = path.clone().into_os_string();
             with.push(format!(".{extension}"));
-            path = PathBuf::from(with);
+            path = with.into();
         }
         path
     };
@@ -154,7 +154,7 @@ fn save(
             .ok_or_else(|| failed("export_failed"))?
     };
     write(&path, bytes)?;
-    Ok(Some(path.to_string_lossy().into_owned()))
+    Ok(Some(crate::saved::remember(state, &path)))
 }
 
 /// What the UI says about the bytes it sends.

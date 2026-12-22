@@ -169,6 +169,8 @@ export interface Document {
   footer_text?: string | null;
   /** Number of the issued rectificativa of this document (read-only). */
   rectified_by?: string | null;
+  /** Invoice made from this quote or delivery note (read-only). */
+  invoiced_in?: { id: string; display_number: string | null } | null;
 }
 
 export interface DocumentSummary {
@@ -184,6 +186,8 @@ export interface DocumentSummary {
   archived: boolean;
   ready_to_issue: boolean;
   rectified_by: string | null;
+  /** An invoice (even a draft) was already made from this quote or delivery note. */
+  invoiced?: boolean;
 }
 
 export interface DocumentFilter {

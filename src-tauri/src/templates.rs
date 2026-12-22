@@ -4,6 +4,7 @@
 
 use crate::commands::{open_db, AppState, CommandError};
 use crate::files::output_dir;
+use crate::saved;
 use opendocx_core::templates::{self, Imported, Template, TemplateStyle, MAX_TEMPLATE_BYTES};
 use tauri::{AppHandle, State};
 
@@ -68,5 +69,5 @@ pub fn export_dotx(
         eprintln!("opendocx: cannot write {}: {e}", path.display());
         CommandError::code("io")
     })?;
-    Ok(path.to_string_lossy().into_owned())
+    Ok(saved::remember(&state, &path))
 }

@@ -2,6 +2,7 @@
 //! output folder chosen in Ajustes, or to "Documentos/opendocx" by default.
 
 use crate::commands::{open_db, AppState, CommandError};
+use crate::saved;
 use opendocx_core::error::Error as CoreError;
 use opendocx_core::model::{DocStatus, DocumentFilter};
 use opendocx_core::{blobs, documents, privacy, settings, templates};
@@ -247,7 +248,7 @@ pub fn export_pdf(
         eprintln!("opendocx: cannot write {}: {e}", path.display());
         failed("io")
     })?;
-    Ok(path.to_string_lossy().into_owned())
+    Ok(saved::remember(&state, &path))
 }
 
 /// Saves the quarterly report of issued invoices («Facturas T1 2026.xlsx»)
@@ -290,7 +291,7 @@ pub fn export_quarter(
         eprintln!("opendocx: cannot write {}: {e}", path.display());
         failed("io")
     })?;
-    Ok(path.to_string_lossy().into_owned())
+    Ok(saved::remember(&state, &path))
 }
 
 /// Largest .docx accepted from the UI (a document with a logo is far smaller).
@@ -324,7 +325,7 @@ pub fn export_docx(
         eprintln!("opendocx: cannot write {}: {e}", path.display());
         failed("io")
     })?;
-    Ok(path.to_string_lossy().into_owned())
+    Ok(saved::remember(&state, &path))
 }
 
 /// Folder picked for the full data export.
@@ -376,10 +377,11 @@ pub fn choose_export_folder(
 }
 
 /// Saves all the data as JSON plus the logo in a new folder inside the folder
-/// picked with [`choose_export_folder`] and returns its path. Nothing is
-/// encrypted: the UI warns about it first.
+/// picked with [`choose_export_folder`] and returns its path. On phones it is
+/// one .zip instead, so that it can be sent or copied out of the app's private
+/// folder. Nothing is encrypted: the UI warns about it first.
 #[tauri::command]
-pub fn export_all_data(state: State<'_, AppState>) -> Result<String, CommandError> {
+pub fn export_all_data(app: AppHandle, state: State<'_, AppState>) -> Result<String, CommandError> {
     let base = state
         .export_dir
         .lock()
@@ -387,13 +389,40 @@ pub fn export_all_data(state: State<'_, AppState>) -> Result<String, CommandErro
         .take()
         .ok_or_else(|| failed("io"))?;
     let name = format!("opendocx-datos-{}", opendocx_core::dates::today_local());
-    let target = std::iter::once(base.join(&name))
-        .chain((2..100).map(|n| base.join(format!("{name}-{n}"))))
-        .find(|dir| !dir.exists())
+    let extension = if cfg!(mobile) { ".zip" } else { "" };
+    let target = std::iter::once(base.join(format!("{name}{extension}")))
+        .chain((2..100).map(|n| base.join(format!("{name}-{n}{extension}"))))
+        .find(|path| !path.exists())
         .ok_or_else(|| failed("io"))?;
     let db = open_db(&state)?;
-    privacy::export_all(db.conn(), &state.blobs_dir, &target)?;
-    Ok(target.to_string_lossy().into_owned())
+    #[cfg(desktop)]
+    {
+        let _ = app;
+        privacy::export_all(db.conn(), &state.blobs_dir, &target)?;
+        Ok(target.to_string_lossy().into_owned())
+    }
+    #[cfg(mobile)]
+    {
+        let work = app
+            .path()
+            .app_cache_dir()
+            .map_err(|_| failed("io"))?
+            .join(format!("export-{}", opendocx_core::db::new_id()));
+        let done = privacy::export_all(db.conn(), &state.blobs_dir, &work)
+            .map_err(CommandError::from)
+            .and_then(|_| {
+                saved::zip_folder(&work, &target).map_err(|e| {
+                    eprintln!("opendocx: cannot write {}: {e}", target.display());
+                    failed("io")
+                })
+            });
+        // The work copy is plain text: never leave it behind.
+        let _ = std::fs::remove_dir_all(&work);
+        if done.is_err() {
+            let _ = std::fs::remove_file(&target);
+        }
+        done.map(|()| saved::remember(&state, &target))
+    }
 }
 
 /// Stores the logo (a PNG already resized by the UI) and returns its hash,

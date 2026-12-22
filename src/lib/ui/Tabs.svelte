@@ -7,6 +7,8 @@
   interface Tab {
     id: T;
     label: string;
+    /** The start of `label`, all that narrow screens show (screen readers get it whole). */
+    short?: string;
   }
 
   interface Props {
@@ -65,7 +67,7 @@
       onclick={() => select(index)}
       onkeydown={(event) => onKeydown(event, index)}
     >
-      {tab.label}
+      {#if tab.short}{tab.short} <span class="rest">{tab.label.slice(tab.short.length).trim()}</span>{:else}{tab.label}{/if}
     </button>
   {/each}
 </div>
@@ -98,5 +100,20 @@
     border-bottom-color: var(--primary);
     color: var(--primary-text);
     font-weight: 700;
+  }
+
+  /* Phone: the three tabs fit in one row. */
+  @media (max-width: 40rem) {
+    .tab {
+      padding-inline: var(--space-2);
+    }
+    .rest {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 </style>

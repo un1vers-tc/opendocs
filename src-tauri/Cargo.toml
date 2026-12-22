@@ -41,3 +41,8 @@ ai = ["dep:reqwest", "dep:rustls"]
 # «Abrir» screens return (backup copies). Already a dependency of the dialog plugin.
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-fs = "2"
+# «Exportar todos mis datos» is one .zip on phones (already in the tree).
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+zip = { version = "9", default-features = false, features = ["deflate"] }

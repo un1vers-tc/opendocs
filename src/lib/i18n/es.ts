@@ -19,9 +19,19 @@ export const es = {
     emptyTable: "No hay nada todavía.",
     cancel: "Cancelar",
   },
+  /** A file that was just saved (src/lib/ui/SavedFile.svelte). */
+  saved: {
+    title: "Guardado:",
+    share: "Enviar (WhatsApp, correo…)",
+    open: "Abrir",
+    folder: "Abrir carpeta",
+    close: "Quitar aviso",
+  },
   tabs: {
     label: "Secciones de opendocx",
     facturas: "Facturas y albaranes",
+    /** What narrow screens show of the tab above (its first word). */
+    facturasShort: "Facturas",
     editor: "Word y Excel",
     ajustes: "Ajustes",
   },
@@ -59,6 +69,7 @@ export const es = {
       borrador: "Borrador",
       emitida: "Emitida",
       finalizado: "Terminado",
+      facturado: "Pasado a factura",
       pagada: "Cobrada",
       pendiente: "Pendiente de cobro",
       archivado: "Archivado",
@@ -98,7 +109,17 @@ export const es = {
       dueDate: "Vencimiento",
       lines: "Trabajos",
       legal: "Menciones",
-      actions: "Acciones",
+      formats: "Guardar en otro formato",
+      more: "Más opciones",
+      sendPdf: "Enviar PDF",
+      sendPdfHint: "Por WhatsApp, correo o lo que uses en el móvil.",
+      invoicedIn: "Ya hay una factura hecha con este documento: {n}.",
+      invoicedDraft: "un borrador sin emitir",
+      openInvoice: "Abrir esa factura",
+      invoiceAgainTitle: "¿Hacer otra factura?",
+      invoiceAgain:
+        "Ya hay una factura hecha con este documento: {n}. Si haces otra, comprueba que no cobras dos veces el mismo trabajo.",
+      invoiceAgainYes: "Sí, hacer otra factura",
       locked: "Esta factura está emitida y no se puede cambiar ni borrar.",
       markPaid: "Marcar como cobrada",
       payTitle: "Marcar como cobrada",
@@ -153,7 +174,6 @@ export const es = {
         total: "el total",
         texto_legal: "el texto legal (inversión del sujeto pasivo o factura que se rectifica)",
       } as Record<string, string>,
-      openFolder: "Abrir carpeta",
       savePdfTemplate: "PDF con mi plantilla",
       pdfTemplateNote:
         "«PDF con mi plantilla» usa el diseño de opendocx con el color y la letra de tu plantilla. El diseño exacto es el del archivo de Word: «Guardar con mi plantilla».",
@@ -510,7 +530,6 @@ export const es = {
       },
       save: "Guardar Excel",
       saved: "Excel guardado en {ruta}",
-      openFolder: "Abrir carpeta",
     },
     wizard: {
       title: "Te damos la bienvenida a opendocx",
@@ -830,7 +849,7 @@ export const es = {
     loading: "Preparando la hoja de cálculo…",
     loadFailed:
       "No se ha podido preparar la hoja de cálculo. Vuelve a documentos y ábrela otra vez; si sigue fallando, cierra y abre opendocx.",
-    help: "Muévete con las flechas. Para escribir en una celda, pulsa Intro o F2, o empieza a escribir; Intro guarda y Esc cancela. Mayúsculas y las flechas seleccionan varias celdas. Supr vacía las celdas seleccionadas; Ctrl+Z deshace y Ctrl+Y rehace. Tab sale de la hoja.",
+    help: "Muévete con las flechas. Para escribir en una celda, pulsa Intro o F2, o empieza a escribir; Intro guarda y Esc cancela. Mayúsculas y las flechas seleccionan varias celdas. Supr vacía las celdas seleccionadas; Ctrl+C copia, Ctrl+X corta y Ctrl+V pega; Ctrl+Z deshace y Ctrl+Y rehace. Tab sale de la hoja.",
     helpTouch: "En el móvil: toca una celda y escribe en «Contenido», debajo de «Celda».",
     grid: "Hoja «{t}», {rows} filas y {cols} columnas",
     corner: "Columnas y filas",
@@ -848,6 +867,18 @@ export const es = {
     announceCleared: "{range} vaciada. Para recuperarla, pulsa Ctrl+Z o «Deshacer».",
     announceClearedMany: "Vaciadas {n} celdas de {range}. Para recuperarlas, pulsa Ctrl+Z o «Deshacer».",
     announceAlreadyEmpty: "No había nada que vaciar en {range}.",
+    clipboardLabel: "Copiar y pegar",
+    copy: "Copiar",
+    cut: "Cortar",
+    paste: "Pegar",
+    copied: "Copiado {range}.",
+    cutDone: "Cortado {range}. Pégalo donde quieras; «Deshacer» lo devuelve a su sitio.",
+    pasted: "Pegado en {range}.",
+    pastedClipped: "Pegado en {range}. El resto no cabe: la hoja llega como máximo a {rows} filas y a la columna {c}.",
+    pasteNothing: "No hay nada que pegar.",
+    pasteBlocked:
+      "opendocx no puede leer lo que copiaste en otro programa con este botón. Elige una celda y pulsa Ctrl+V, o mantén el dedo en «Contenido» y toca Pegar.",
+    backups: "Copias automáticas…",
     undoLabel: "Cambios",
     undo: "Deshacer",
     redo: "Rehacer",
@@ -1226,6 +1257,8 @@ export const es = {
     autoLockSaved: "Bloqueo automático guardado.",
     lockNow: "Bloquear ahora",
     exportTitle: "Exportar todos mis datos",
+    exportHelpPhone:
+      "Crea un archivo .zip con todo lo que opendocx guarda: tus datos, clientes, trabajos habituales, impuestos, facturas, presupuestos y albaranes, tu logotipo y tus plantillas de Word. Después pulsa «Enviar» para guardarlo donde quieras.",
     exportHelp:
       "Crea una carpeta con todo lo que opendocx guarda: tus datos, clientes, trabajos habituales, impuestos, facturas, presupuestos y albaranes (en un archivo data.json), tu logotipo y tus plantillas de Word. Tú eliges dónde se guarda.",
     exportWarning:
@@ -1287,6 +1320,8 @@ export const es = {
     },
     folderTitle: "Carpeta de los documentos",
     folderHelp: "Aquí se guardan los PDF y los documentos de Word que creas.",
+    folderPhone:
+      "En el móvil, los PDF y documentos que guardas quedan dentro de opendocx. Para mandarlos o guardarlos en otro sitio, pulsa «Enviar» al crearlos.",
     folderProposed: "Es la carpeta propuesta por opendocx.",
     folderDrive:
       "Esta carpeta se sincroniza con Google: Google guarda una copia de todo lo que pongas en ella.",
@@ -1385,6 +1420,7 @@ export const es = {
       lock_failed: "No se ha podido comprobar el PIN. Vuelve a intentarlo.",
       pin_not_set: "No hay ningún PIN puesto.",
       not_supported: "Esto no se puede hacer en este dispositivo.",
+      file_gone: "Ese archivo ya no está donde se guardó. Guárdalo otra vez.",
       not_implemented: "Esto todavía no está hecho. Llegará en una próxima versión.",
       odoc_invalid: "Este archivo no es un documento ni una hoja de cálculo de opendocx, o está dañado.",
       odoc_too_new: "Este archivo se hizo con una versión más nueva de opendocx. Actualiza la aplicación.",
