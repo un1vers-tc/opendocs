@@ -40,8 +40,13 @@ GPL-compatible) and ML Kit sends usage metrics to Google (no-telemetry rule).
 `ACTION_CREATE_DOCUMENT`): Descargas, Google Drive, a memory card… The copy is written to the
 app cache, then into the chosen `content://` document through `tauri-plugin-fs`. «Elegir copia»
 copies the picked document into the cache (size-limited) and opens it there.
-Follow-up [user]: a share sheet («Compartir» by WhatsApp/e-mail) needs a small Kotlin plugin
-(`ACTION_SEND` + the existing FileProvider, cache path only).
+
+**Exported files on the phone**: the output folder is `Android/data/es.opendocx.app/files/Documents`,
+which no file manager or other app can read. `SharePlugin.kt` (called only from
+`src-tauri/src/saved.rs`, never from the web view) sends one file through Android's share screen
+(`ACTION_SEND`) or opens it (`ACTION_VIEW`) with a read-only `content://` address from the existing
+FileProvider. Rust only accepts files that opendocx itself has just written. «Exportar todos mis
+datos» makes one .zip on phones, so that it can be sent too.
 
 **Signing**: README «Firmar el APK», `scripts/sign-apk.sh`, `.github/workflows/android.yml`.
 CI has two jobs. `build` runs on every push to `main` and pull request with no secrets; it builds,

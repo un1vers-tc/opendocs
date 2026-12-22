@@ -13,6 +13,10 @@ opendocx está hecho para que tus datos no salgan de tus dispositivos.
 | Tema claro u oscuro y otras preferencias | Solo en el dispositivo |
 | Ayuda de IA, si la activas: dirección del servicio, modelo, tu clave de la API y la fecha de tu permiso | Solo en el dispositivo: no se sincroniza, no se exporta y no va en las copias de seguridad |
 
+En el móvil, los PDF y documentos que guardas quedan dentro de opendocx y las demás aplicaciones no
+los ven. Solo salen si pulsas «Enviar» o «Abrir»: entonces la aplicación que elijas (WhatsApp, el
+correo…) recibe una copia de ese archivo y se aplican sus condiciones.
+
 Si eliges una carpeta que otro servicio sincroniza (Google Drive, OneDrive…), ese servicio
 recibe una copia de los archivos que guardes en ella. En el ordenador, si tienes Google Drive
 instalado, opendocx propone su carpeta «Mi unidad/opendocx» y lo avisa en Ajustes; puedes
@@ -127,6 +131,7 @@ Los datos son tuyos y están en tus dispositivos. Puedes:
   crea, en la carpeta que elijas, una carpeta con un archivo `data.json` (tus datos, ajustes,
   clientes, trabajos habituales y documentos), tu logotipo y tus plantillas de Word. No va cifrado: guárdalo en un sitio
   seguro. Si eliges una carpeta de Google Drive, opendocx te avisa antes de que se suba a Google.
+  En el móvil es un solo archivo `.zip` que mandas o guardas con «Enviar».
 - **Borrar los datos personales de un cliente** (derecho de supresión): en la ficha del cliente,
   «Borrar cliente». Sus datos se borran del todo (también de la base de datos en disco y de las
   copias automáticas que opendocx hace antes de actualizarse), y también en borradores,

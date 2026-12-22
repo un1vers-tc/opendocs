@@ -42,6 +42,14 @@ Usa solo **datos inventados** (cliente «Cliente de Prueba S.L.», NIF `B0000000
 4. Emite otra factura en el móvil y sincroniza. ✔ si el número sigue la serie y **no se repite** en el ordenador.
 5. Solo con datos de prueba: «Recuperar el talonario» (escribe RECUPERAR). ✔ si avisa de que empieza una serie nueva.
 
+### Enviar la factura desde el móvil
+1. Abre una factura emitida: arriba salen el importe y «Enviar PDF». Púlsalo.
+   ✔ si aparece la pantalla de compartir de Android con WhatsApp, el correo, Drive…
+2. Mándatela a ti. ✔ si llega el PDF y se abre bien.
+3. Vuelve a opendocx y pulsa «Abrir». ✔ si se abre en tu lector de PDF.
+4. En «Word y Excel», exporta un documento a Word y pulsa «Enviar». ✔ si llega el .docx.
+5. Ajustes → «Exportar todos mis datos». ✔ si se crea un .zip y se puede enviar.
+
 ## 5. Copia de seguridad
 1. Móvil: Ajustes → «Hacer copia de seguridad» → contraseña de 10 letras o más → «Guardar copia».
    ✔ si puedes compartirla o guardarla y la app dice dónde quedó.

@@ -40,7 +40,7 @@ reales ([`docs/PRUEBAS-DISPOSITIVO.md`](docs/PRUEBAS-DISPOSITIVO.md)). Qué hace
   correlativa por serie (`2026-001`, `R-2026-001`); una factura emitida no se puede editar ni
   borrar, solo rectificar. IVA 21 % / 10 % / inversión del sujeto pasivo e IRPF configurable.
   PDF y Word con tus datos y tu logotipo, o con tu propia plantilla de Word (se prepara paso a
-  paso). Clientes, trabajos y precios, cobros e informe trimestral.
+  paso); en el móvil, el PDF se envía por WhatsApp o correo con un toque. Clientes, trabajos y precios, cobros e informe trimestral.
 - **Móvil y ordenador:** se vinculan con un código QR y se sincronizan por la red de casa, cifrado
   y sin servidores. Solo el dispositivo que tiene el «talonario» numera facturas, así no se repite
   ningún número.

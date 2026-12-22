@@ -79,7 +79,7 @@ cómodo solo con ratón o dedo. Para teclado y lector de pantalla están las lis
 - Aún no se ha probado con lectores de pantalla reales (Orca, NVDA, TalkBack) ni con el tamaño
   de letra de Android: solo con pruebas automáticas.
 - Hoja de cálculo: las celdas de una selección se distinguen solo por un fondo suave; la fila y
-  la columna se marcan en las cabeceras (invertidas y subrayadas). No hay deshacer, copiar ni pegar.
+  la columna se marcan en las cabeceras (invertidas y subrayadas). Se puede deshacer y rehacer (Ctrl+Z, Ctrl+Y) y copiar, cortar y pegar (Ctrl+C, Ctrl+X, Ctrl+V), también con botones.
 - La hoja de cálculo se desplaza en horizontal y en vertical, como cualquier tabla de datos.
 - Las licencias de terceros están en inglés, que es el idioma de esos textos.
 - Un PDF «exacto» hecho con LibreOffice depende de LibreOffice; opendocx solo lo guarda si sale
