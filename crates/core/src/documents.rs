@@ -10,7 +10,7 @@ use crate::db::{new_id, now_ms, WriteTx};
 use crate::error::{Error, Result};
 use crate::model::{
     ClientSnapshot, DocKind, DocStatus, Document, DocumentFilter, DocumentInput, DocumentSummary,
-    Issuer, IvaMode, Line, LineInput, PaymentStatus,
+    InvoicedIn, Issuer, IvaMode, Line, LineInput, PaymentStatus,
 };
 use crate::{audit, clients, dates, money, numbering, settings};
 use rusqlite::{named_params, Connection, OptionalExtension, Row};
@@ -98,6 +98,7 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Document> {
         content_hash: row.get(33)?,
         footer_text: row.get(34)?,
         rectified_by: None,
+        invoiced_in: None,
     })
 }
 
@@ -105,6 +106,13 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Document> {
 const RECTIFIED_BY: &str = "SELECT r.display_number FROM documents r
      WHERE r.rectifies_id = ?1 AND r.status = 'emitida' AND r.deleted = 0
      ORDER BY r.number LIMIT 1";
+
+/// Condition for `i` to be an invoice made from document `d`. An invoice that
+/// was corrected does not count: the work may have to be invoiced again.
+const INVOICE_OF: &str = "i.source_id = d.id AND i.kind = 'factura' AND i.deleted = 0
+     AND d.kind IN ('presupuesto', 'albaran')
+     AND NOT EXISTS (SELECT 1 FROM documents r
+                      WHERE r.rectifies_id = i.id AND r.status = 'emitida' AND r.deleted = 0)";
 
 pub fn get(conn: &Connection, id: &str) -> Result<Document> {
     let mut doc = conn
@@ -118,26 +126,43 @@ pub fn get(conn: &Connection, id: &str) -> Result<Document> {
     doc.rectified_by = conn
         .query_row(RECTIFIED_BY, [id], |row| row.get(0))
         .optional()?;
+    // An issued invoice is named before a draft.
+    doc.invoiced_in = conn
+        .query_row(
+            &format!(
+                "SELECT i.id, i.display_number FROM documents d JOIN documents i ON {INVOICE_OF}
+                 WHERE d.id = ?1 ORDER BY i.number IS NULL, i.year, i.number, i.id LIMIT 1"
+            ),
+            [id],
+            |row| {
+                Ok(InvoicedIn {
+                    id: row.get(0)?,
+                    display_number: row.get(1)?,
+                })
+            },
+        )
+        .optional()?;
     Ok(doc)
 }
 
 /// Documents for the list screen: drafts first, then newest first.
 pub fn list(conn: &Connection, filter: &DocumentFilter) -> Result<Vec<DocumentSummary>> {
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare(&format!(
         "SELECT d.id, d.kind, d.status, d.display_number, d.issue_date, d.due_date,
                 COALESCE(json_extract(d.client_snapshot_json, '$.name'), ''),
                 d.total_cents, d.payment_status, d.archived, d.ready_to_issue,
                 (SELECT r.display_number FROM documents r
                   WHERE r.rectifies_id = d.id AND r.status = 'emitida' AND r.deleted = 0
-                  ORDER BY r.number LIMIT 1)
+                  ORDER BY r.number LIMIT 1),
+                EXISTS (SELECT 1 FROM documents i WHERE {INVOICE_OF})
          FROM documents d
          WHERE d.deleted = 0
            AND (?1 IS NULL OR d.kind = ?1)
            AND (?2 IS NULL OR d.status = ?2)
            AND (?3 IS NULL OR d.payment_status = ?3)
            AND (?4 OR d.archived = 0)
-         ORDER BY d.status = 'borrador' DESC, d.issue_date DESC, d.number DESC, d.id DESC",
-    )?;
+         ORDER BY d.status = 'borrador' DESC, d.issue_date DESC, d.number DESC, d.id DESC"
+    ))?;
     let rows = statement.query_map(
         rusqlite::params![
             filter.kind,
@@ -159,6 +184,7 @@ pub fn list(conn: &Connection, filter: &DocumentFilter) -> Result<Vec<DocumentSu
                 archived: row.get(9)?,
                 ready_to_issue: row.get(10)?,
                 rectified_by: row.get(11)?,
+                invoiced: row.get(12)?,
             })
         },
     )?;
@@ -266,6 +292,7 @@ pub(crate) fn blank(kind: DocKind) -> Document {
         content_hash: None,
         footer_text: None,
         rectified_by: None,
+        invoiced_in: None,
     }
 }
 

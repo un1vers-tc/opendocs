@@ -991,3 +991,65 @@ fn export_writes_all_data_as_json() {
     assert!(data["catalogue"].as_array().unwrap().is_empty());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_quote_says_which_invoice_was_made_from_it() {
+    let (mut db, client) = setup();
+    let quote = issued(&mut db, DocKind::Presupuesto, &input(&client), TODAY);
+    let row = |db: &Db| {
+        documents::list(db.conn(), &DocumentFilter::default())
+            .unwrap()
+            .into_iter()
+            .find(|row| row.id == quote.id)
+            .unwrap()
+    };
+    assert_eq!(quote.invoiced_in, None);
+    assert!(!row(&db).invoiced);
+
+    let invoice = db
+        .write(|tx| documents::duplicate(tx, &quote.id, Some(DocKind::Factura)))
+        .unwrap();
+    let link = documents::get(db.conn(), &quote.id)
+        .unwrap()
+        .invoiced_in
+        .unwrap();
+    assert_eq!(
+        (link.id.as_str(), link.display_number),
+        (invoice.id.as_str(), None)
+    );
+    assert!(row(&db).invoiced);
+    // A copy of the invoice, or of the quote, is not an invoice of the quote.
+    let copy = db
+        .write(|tx| documents::duplicate(tx, &quote.id, None))
+        .unwrap();
+    assert_eq!(
+        documents::get(db.conn(), &copy.id).unwrap().invoiced_in,
+        None
+    );
+    db.write(|tx| documents::duplicate(tx, &invoice.id, None))
+        .unwrap();
+    assert_eq!(
+        documents::get(db.conn(), &invoice.id).unwrap().invoiced_in,
+        None
+    );
+
+    db.write(|tx| documents::issue(tx, &invoice.id, TODAY))
+        .unwrap();
+    let link = documents::get(db.conn(), &quote.id)
+        .unwrap()
+        .invoiced_in
+        .unwrap();
+    assert_eq!(link.display_number.as_deref(), Some("2026-001"));
+
+    // The invoice is cancelled: the quote can be invoiced again.
+    let corrective = db
+        .write(|tx| documents::rectify(tx, &invoice.id, "Anulada"))
+        .unwrap();
+    db.write(|tx| documents::issue(tx, &corrective.id, TODAY))
+        .unwrap();
+    assert_eq!(
+        documents::get(db.conn(), &quote.id).unwrap().invoiced_in,
+        None
+    );
+    assert!(!row(&db).invoiced);
+}

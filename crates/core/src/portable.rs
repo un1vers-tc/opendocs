@@ -93,7 +93,9 @@ pub struct DocumentImport {
 /// The `.opendocx.json` bytes of document `id`.
 pub fn export_document(conn: &Connection, id: &str) -> Result<Vec<u8>> {
     let mut document = documents::get(conn, id)?;
-    document.rectified_by = None; // looked up when read, never stored
+    // Looked up when read, never stored.
+    document.rectified_by = None;
+    document.invoiced_in = None;
     let file = DocumentFile {
         format: DOCUMENT_FORMAT.to_owned(),
         version: VERSION,

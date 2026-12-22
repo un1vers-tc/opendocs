@@ -79,7 +79,8 @@ impl Kind {
         }
     }
 
-    /// Name of the file type in the save dialog.
+    /// Name of the file type in the save dialog (phones have none).
+    #[cfg(desktop)]
     fn label(self) -> &'static str {
         match self {
             Kind::Doc => "Documento de opendocx",
@@ -227,6 +228,7 @@ fn has_extension(path: &Path) -> bool {
 }
 
 /// `path` with the extension of `kind` added if it has not got it.
+#[cfg(any(desktop, test))]
 fn with_extension(path: PathBuf, kind: Kind) -> PathBuf {
     if Kind::of_path(&path) == Some(kind) {
         return path;

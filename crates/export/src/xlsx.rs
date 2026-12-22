@@ -285,6 +285,7 @@ mod tests {
             content_hash: None,
             footer_text: None,
             rectified_by: None,
+            invoiced_in: None,
         }
     }
 

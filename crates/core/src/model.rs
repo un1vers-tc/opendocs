@@ -368,6 +368,18 @@ pub struct Document {
     /// looked up when the document is read, never stored.
     #[serde(default)]
     pub rectified_by: Option<String>,
+    /// Invoice made from this quote or delivery note. Read-only, like
+    /// `rectified_by`.
+    #[serde(default)]
+    pub invoiced_in: Option<InvoicedIn>,
+}
+
+/// The invoice made from a quote or delivery note.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InvoicedIn {
+    pub id: String,
+    /// `None` while that invoice is a draft.
+    pub display_number: Option<String>,
 }
 
 /// One row of the documents list.
@@ -386,6 +398,8 @@ pub struct DocumentSummary {
     pub ready_to_issue: bool,
     /// Number of the corrective invoice that rectifies this one, if any.
     pub rectified_by: Option<String>,
+    /// An invoice (even a draft) was already made from this quote or delivery note.
+    pub invoiced: bool,
 }
 
 /// Filters of the documents list. `None` means "any".
