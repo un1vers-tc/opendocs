@@ -2,7 +2,7 @@
   Spreadsheet (tasks 5.1–5.4, 5.7): title and «Guardado», number formats,
   export to .xlsx and .csv, what opening an .xlsx or .csv left out,
   the cell box and the formula bar, the grid (ARIA grid pattern, one tab
-  stop), undo and redo (Ctrl+Z, Ctrl+Y and two buttons), the error of the active cell in plain words, and an empty state with
+  stop), copy and paste, undo and redo (Ctrl+Z, Ctrl+Y and two buttons), the error of the active cell in plain words, and an empty state with
   an example. Autosave as in the editor: 1.5 s after the last change, into
   the output folder (the same file commands as `.odoc` documents).
 -->
@@ -13,12 +13,15 @@
   import { track } from "../../lib/api/client";
   import { ApiError, errorMessage, toApiError } from "../../lib/api/errors";
   import { backupDoc, createDoc, saveDoc, saveDocAs } from "../../lib/api/odoc";
+  import { fileNameOf } from "../../lib/api/saved";
   import { isPhone } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
+  import SavedFile from "../../lib/ui/SavedFile.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import { createAutosave, type SaveStatus } from "../editor/autosave";
+  import BackupsDialog from "../editor/BackupsDialog.svelte";
   import { keepUnsaved, wasReopenedUnsaved } from "../editor/unsaved";
   import {
     cellName,
@@ -30,6 +33,7 @@
     rectSize,
     type Cell,
   } from "./address";
+  import { isSameText, pasteOver, toTsv, type Clip } from "./clipboard";
   import { createEngine, type SheetEngine } from "./engine";
   import { errorExplanation } from "./explain";
   import { FORMAT_IDS, type FormatId } from "./format";
@@ -42,6 +46,7 @@
     MAX_ROWS,
     OHOJA_FORMAT,
     OHOJA_VERSION,
+    parseSheet,
     serializeSheet,
     type OhojaSheet,
   } from "./ohoja";
@@ -68,7 +73,7 @@
 
   // ---- The sheet ----
 
-  let id = start.id;
+  let id = $state(start.id);
   let title = $state(start.title);
   let rows = $state(start.rows);
   let cols = $state(start.cols);
@@ -161,6 +166,10 @@
   let leaveKind: "back" | "window" = "back";
   let leaveBusy = $state(false);
   let leaveSaid = $state("");
+
+  /** The file exported last, with its «Abrir» and «Enviar» buttons. */
+  let savedFile = $state("");
+  let backupsOpen = $state(false);
 
   // ---- Exporting and import notes ----
 
@@ -558,6 +567,149 @@
     void tell(said.replace("{range}", rectName(block)).replace("{n}", String(erased)));
   }
 
+  // ---- Copy, cut and paste ----
+
+  /** The block copied last here: keeps the formulas and formats the clipboard text loses. */
+  let clip: Clip | null = null;
+
+  /** Copies the selection (and empties it when cutting); returns the text for the clipboard. */
+  function take(cut: boolean): string {
+    const block = rect;
+    const raw: string[][] = [];
+    const kinds: FormatId[][] = [];
+    const shown: string[][] = [];
+    const entries: { row: number; col: number; raw: string }[] = [];
+    for (let r = block.top; r <= block.bottom; r++) {
+      const line: Cell[] = [];
+      for (let c = block.left; c <= block.right; c++) line.push({ row: r, col: c });
+      raw.push(line.map((at) => rawAt(at.row, at.col)));
+      kinds.push(line.map((at) => formatAt(at.row, at.col)));
+      // The spaces before «€» and «%» are no-break ones: other programs want plain ones.
+      shown.push(line.map((at) => viewAt(at.row, at.col).text.replace(/[\u00a0\u202f]/g, " ")));
+      entries.push(...line.map((at) => ({ ...at, raw: "" })));
+    }
+    clip = { text: toTsv(shown), from: { row: block.top, col: block.left }, raw, formats: kinds, cut };
+    if (cut) write(entries);
+    void tell((cut ? t.cutDone : t.copied).replace("{range}", rectName(block)));
+    return clip.text;
+  }
+
+  function paste(text: string): void {
+    if (text === "") {
+      void tell(t.pasteNothing);
+      return;
+    }
+    const done = pasteOver(rect, isSameText(clip, text) ? clip : text);
+    const grows = done.rect.bottom >= rows || done.rect.right >= cols;
+    rows = Math.max(rows, done.rect.bottom + 1);
+    cols = Math.max(cols, done.rect.right + 1);
+    // One action: «Deshacer» takes the content and the formats back at once.
+    const typed = setCells(done.cells);
+    const changed = done.cells.flatMap(({ row, col, format }) => (format ? [{ row, col, format }] : []));
+    remember({ cells: typed, formats: setFormats(changed) });
+    if (grows) redraw();
+    active = { row: done.rect.top, col: done.rect.left };
+    anchor = rectSize(done.rect) > 1 ? { row: done.rect.bottom, col: done.rect.right } : null;
+    boxError = "";
+    const said = (done.clipped ? t.pastedClipped : t.pasted)
+      .replace("{range}", rectName(done.rect))
+      .replace("{rows}", String(MAX_ROWS))
+      .replace("{c}", columnName(MAX_COLS - 1));
+    if (done.clipped) announce(said);
+    else void tell(said);
+    void focusActive();
+  }
+
+  /** Ctrl+C, Ctrl+X and Ctrl+V on the grid; while writing in a cell they act on its text. */
+  function clipboardKeys(node: HTMLElement): () => void {
+    // WebKit only sends these events without a text selection if the «before» ones are taken.
+    const before = (event: Event) => {
+      if (mode === "nav") event.preventDefault();
+    };
+    const copyOrCut = (event: ClipboardEvent) => {
+      if (mode !== "nav") return;
+      event.preventDefault();
+      event.clipboardData?.setData("text/plain", take(event.type === "cut"));
+    };
+    const onPaste = (event: ClipboardEvent) => {
+      if (mode !== "nav") return;
+      event.preventDefault();
+      paste(event.clipboardData?.getData("text/plain") ?? "");
+    };
+    const stop = new AbortController();
+    const { signal } = stop;
+    for (const name of ["beforecopy", "beforecut", "beforepaste"]) node.addEventListener(name, before, { signal });
+    node.addEventListener("copy", copyOrCut, { signal });
+    node.addEventListener("cut", copyOrCut, { signal });
+    node.addEventListener("paste", onPaste, { signal });
+    return () => stop.abort();
+  }
+
+  /** The buttons, for touch screens. */
+  async function copyButton(cut: boolean): Promise<void> {
+    if (mode !== "nav") commit();
+    const text = take(cut);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Not allowed here: it can still be pasted in this sheet.
+    }
+  }
+
+  async function pasteButton(): Promise<void> {
+    if (mode !== "nav") commit();
+    let text: string | undefined;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      text = clip?.text; // Many web views do not let a button read the clipboard.
+    }
+    if (text === undefined) announce(t.pasteBlocked);
+    else paste(text);
+  }
+
+  // ---- Automatic copies ----
+
+  /** Brings an automatic copy back; what is there now is kept as one more copy. */
+  async function restore(content: string, when: string): Promise<boolean> {
+    if (mode !== "nav") commit();
+    let doc: OhojaSheet;
+    let ready: SheetEngine;
+    try {
+      doc = parseSheet(content);
+      ready = await createEngine(doc.rows, doc.cols, new Map(Object.entries(doc.cells)), key);
+    } catch (e) {
+      announce(errorMessage(e), "error");
+      return false;
+    }
+    try {
+      await backupDoc(serializeSheet(snapshot()), true);
+    } catch (e) {
+      ready.destroy();
+      announce(`${es.editor.backups.keepFailed} ${errorMessage(e)}`, "error");
+      return false;
+    }
+    engine?.destroy();
+    engine = ready;
+    title = doc.title;
+    rows = doc.rows;
+    cols = doc.cols;
+    cells.clear();
+    for (const [name, raw] of Object.entries(doc.cells)) cells.set(name, raw);
+    formats.clear();
+    for (const [name, format] of Object.entries(doc.formats)) formats.set(name, format);
+    filled = cells.size;
+    undoSteps.length = redoSteps.length = 0;
+    canUndo = canRedo = false;
+    active = { row: 0, col: 0 };
+    anchor = null;
+    revision++;
+    redraw();
+    touch();
+    announce(es.editor.backups.restored.replace("{d}", when), "ok");
+    return true;
+  }
+
   // ---- Keyboard and pointer in the grid ----
 
   function onGridKeydown(event: KeyboardEvent): void {
@@ -708,7 +860,9 @@
     if (mode !== "nav") commit();
     try {
       const saved = await work();
-      if (saved) announce(es.editor.exported.replace("{path}", saved), "ok");
+      if (!saved) return;
+      savedFile = saved;
+      announce(es.editor.exported.replace("{path}", phone ? fileNameOf(saved) : saved), "ok");
     } catch (e) {
       announce(errorMessage(e), "error");
     }
@@ -848,6 +1002,7 @@
     {/if}
     {#if engine}
       <Button onclick={() => void saveAs()}>{phone ? t.saveCopy : t.saveAs}</Button>
+      <Button onclick={() => (backupsOpen = true)}>{t.backups}</Button>
     {/if}
   </div>
   <p class="sr-only" role="status" aria-atomic="true">{live}</p>
@@ -895,6 +1050,20 @@
           >
         </div>
       </div>
+      <div class="group" role="group" aria-labelledby="{uid}-clipboard">
+        <span class="group-label" id="{uid}-clipboard">{t.clipboardLabel}</span>
+        <div class="buttons">
+          <button type="button" class="btn tool" aria-keyshortcuts="Control+C" onclick={() => void copyButton(false)}
+            >{t.copy}</button
+          >
+          <button type="button" class="btn tool" aria-keyshortcuts="Control+X" onclick={() => void copyButton(true)}
+            >{t.cut}</button
+          >
+          <button type="button" class="btn tool" aria-keyshortcuts="Control+V" onclick={() => void pasteButton()}
+            >{t.paste}</button
+          >
+        </div>
+      </div>
       <div class="group" role="group" aria-labelledby="{uid}-formats" aria-describedby="{uid}-formats-hint">
         <span class="group-label" id="{uid}-formats">{t.formatsLabel}</span>
         <div class="buttons">
@@ -927,6 +1096,18 @@
         <span class="hint" id="{uid}-export-hint">{t.exportHint}</span>
       </div>
     </div>
+
+    {#if savedFile}
+      <SavedFile
+        path={savedFile}
+        folder={false}
+        {phone}
+        onclose={() => {
+          savedFile = "";
+          void focusActive();
+        }}
+      />
+    {/if}
 
     {#if filled === 0}
       <section class="empty" aria-labelledby="{uid}-empty">
@@ -1003,6 +1184,7 @@
         onpointerdown={onGridPointerdown}
         onclick={onGridClick}
         ondblclick={onGridDblclick}
+        {@attach clipboardKeys}
       >
         <thead>
           <tr>
@@ -1058,6 +1240,8 @@
     {#if path}<p class="hint path">{t.savedIn.replace("{path}", path)}</p>{/if}
   {/if}
 </div>
+
+<BackupsDialog bind:open={backupsOpen} docId={id} onrestore={restore} />
 
 <Dialog
   bind:open={leaveOpen}

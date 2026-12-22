@@ -354,4 +354,51 @@ describe("spreadsheet", () => {
     ]);
     expect(text).toContain(`,"1254,5",`);
   });
+
+  it("copies a formula with its format, pastes it one cell away and undoes it at once", async () => {
+    backend();
+    render(EditorHome);
+    await fireEvent.click(await screen.findByRole("button", { name: "Notas de redes" }));
+    await screen.findByRole("grid");
+    const clipboard = { text: "", setData: (_: string, v: string) => (clipboard.text = v), getData: () => clipboard.text };
+    await fireEvent.click(cell("B3"));
+    await fireEvent.copy(cell("B3"), { clipboardData: clipboard });
+    expect(clipboard.text).toBe("8,25");
+    await fireEvent.click(cell("C3"));
+    await fireEvent.paste(cell("C3"), { clipboardData: clipboard });
+    // PROMEDIO(C1:C2) of two empty cells: the reference moved with the formula.
+    const bar = screen.getByLabelText(t.content.replace("{cell}", "C3")) as HTMLInputElement;
+    await waitFor(() => expect(bar.value).toBe("=PROMEDIO(C1:C2)"));
+    await fireEvent.click(screen.getByRole("button", { name: t.undo }));
+    await waitFor(() => expect(bar.value).toBe(""));
+
+    // A block from another program, tab-separated.
+    clipboard.text = "Lunes\t2\r\nMartes\t3\r\n";
+    await fireEvent.click(cell("D1"));
+    await fireEvent.paste(cell("D1"), { clipboardData: clipboard });
+    await waitFor(() => expect(cell("E2").textContent).toContain("3"));
+    expect(cell("D2").textContent).toContain("Martes");
+  });
+
+  it("brings an automatic copy back and keeps what was there as another copy", async () => {
+    const calls = backend();
+    const old = newSheet("Notas de redes");
+    old.cells = { A1: "Versión de ayer" };
+    const known = calls;
+    mockIPC((command, args) => {
+      known.push([command, args as Record<string, unknown> | undefined]);
+      if (command === "odoc_backups") return [1_760_000_000_000];
+      if (command === "odoc_read_backup") return serializeSheet(old);
+      if (command === "odoc_create") return { path: `${FOLDER}/Hoja.ohoja`, title: "", opened_ms: 1 };
+      return command === "odoc_folder" ? { picker: true, docs: [] } : command === "odoc_recent" ? [] : null;
+    });
+    await openNewSheet();
+    await typeIn("A1", "Hoy");
+    await fireEvent.click(screen.getByRole("button", { name: t.backups }));
+    await fireEvent.click(await screen.findByRole("button", { name: /^Recuperar/ }));
+    await fireEvent.click(await screen.findByRole("button", { name: es.editor.backups.confirmYes }));
+    await waitFor(() => expect(cell("A1").textContent).toContain("Versión de ayer"));
+    const kept = known.find(([name, args]) => name === "odoc_backup" && args?.force === true);
+    expect(parseSheet(kept?.[1]?.content as string).cells.A1).toBe("Hoy");
+  });
 });
