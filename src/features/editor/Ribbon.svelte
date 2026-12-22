@@ -339,10 +339,40 @@
   :global(.glyph-s) {
     text-decoration: line-through;
   }
+  /* At hand while writing a long text. Not on low screens (a phone on its side
+     with the keyboard up), where it would leave no room for the text. */
+  @media (min-height: 36rem), (max-width: 40rem) and (min-height: 22rem) {
+    .ribbon {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+    /* What gets the focus stays clear of it (WCAG 2.4.11). */
+    :global(html:has(.ribbon)) {
+      scroll-padding-top: 14rem;
+    }
+  }
+  /* Phone: one row that slides sideways (the arrow keys and the finger move it),
+     so the text is on the first screen. */
   @media (max-width: 40rem) {
+    .ribbon {
+      padding-inline: var(--space-1);
+    }
+    .toolbar {
+      flex-wrap: nowrap;
+      gap: var(--space-2);
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: thin;
+      /* Room for the focus ring, which the scroller would cut. */
+      padding: var(--space-2) 5px var(--space-1);
+    }
+    .group {
+      flex: none;
+      flex-wrap: nowrap;
+    }
     .group + .group {
-      padding-inline-start: 0;
-      border-inline-start: 0;
+      padding-inline-start: var(--space-2);
     }
   }
 </style>

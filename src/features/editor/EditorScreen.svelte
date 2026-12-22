@@ -212,6 +212,14 @@
     editor?.commands.focus();
   }
 
+  /** Room the caret keeps from the edges of the window. */
+  const clear = { right: 5, bottom: 40, left: 5 };
+  /** How much of the window's top the ribbon covers once it stays there (0 on low screens). */
+  function ribbonHeight(): number {
+    const ribbon = document.querySelector<HTMLElement>(".ribbon");
+    return ribbon && getComputedStyle(ribbon).position === "sticky" ? ribbon.offsetHeight : 0;
+  }
+
   onMount(() => {
     aiStatus()
       .then((ai) => (aiHost = ai.enabled ? ai.host : ""))
@@ -234,6 +242,9 @@
           spellcheck: "false",
           class: "doc-text",
         },
+        // The line being written stays clear of the ribbon, which stays at the top.
+        scrollThreshold: { ...clear, get top() { return ribbonHeight() + 8; } },
+        scrollMargin: { ...clear, get top() { return ribbonHeight() + 16; } },
       },
       // Read without tracking: panels run editor commands inside their effects.
       onTransaction: () => {

@@ -159,11 +159,11 @@ describe("spreadsheet", () => {
     expect(cell("A2").getAttribute("aria-selected")).toBe("true");
     expect(cell("A3").getAttribute("aria-selected")).toBe("false");
     expect(screen.getByText(t.announceSelected.replace("{range}", "A1:A2").replace("{n}", "2"))).toBeTruthy();
-    const euros = screen.getByRole("button", { name: t.formats.currency });
-    await fireEvent.click(euros);
+    const format = screen.getByLabelText(t.formatsLabel) as HTMLSelectElement;
+    await fireEvent.change(format, { target: { value: "currency" } });
     expect(cell("A1").textContent?.trim()).toBe(`1.234,50${NBSP}€`);
     expect(cell("A2").textContent?.trim()).toBe(`20,00${NBSP}€`);
-    expect(euros.getAttribute("aria-pressed")).toBe("true");
+    expect(format.value).toBe("currency");
 
     // Delete empties the block, and the formula that used it changes.
     cell("A2").focus();
@@ -209,7 +209,7 @@ describe("spreadsheet", () => {
     expect(redo.getAttribute("aria-disabled")).toBe("false");
 
     // A format is undone too; a new change forgets what could be redone.
-    await fireEvent.click(screen.getByRole("button", { name: t.formats.currency }));
+    await fireEvent.change(screen.getByLabelText(t.formatsLabel), { target: { value: "currency" } });
     expect(cell("A1").textContent?.trim()).toBe(`5,00${NBSP}€`);
     await fireEvent.click(undo);
     expect(cell("A1").textContent?.trim()).toBe("5");

@@ -1000,10 +1000,6 @@
     {#if status === "error"}
       <Button onclick={() => void saveNow()}>{es.editor.status.retry}</Button>
     {/if}
-    {#if engine}
-      <Button onclick={() => void saveAs()}>{phone ? t.saveCopy : t.saveAs}</Button>
-      <Button onclick={() => (backupsOpen = true)}>{t.backups}</Button>
-    {/if}
   </div>
   <p class="sr-only" role="status" aria-atomic="true">{live}</p>
   <div class="save-error" role="alert">
@@ -1031,71 +1027,66 @@
     <p role="status">{t.loading}</p>
   {:else}
     <div class="tools">
-      <div class="group" role="group" aria-labelledby="{uid}-undo">
-        <span class="group-label" id="{uid}-undo">{t.undoLabel}</span>
-        <div class="buttons">
-          <button
-            type="button"
-            class="btn tool"
-            aria-disabled={!canUndo}
-            aria-keyshortcuts="Control+Z"
-            onclick={() => travel(true)}><span aria-hidden="true">↶</span> {t.undo}</button
-          >
-          <button
-            type="button"
-            class="btn tool"
-            aria-disabled={!canRedo}
-            aria-keyshortcuts="Control+Y"
-            onclick={() => travel(false)}><span aria-hidden="true">↷</span> {t.redo}</button
-          >
-        </div>
+      <div class="buttons" role="group" aria-label={t.undoLabel}>
+        <button
+          type="button"
+          class="btn tool"
+          aria-disabled={!canUndo}
+          aria-keyshortcuts="Control+Z"
+          onclick={() => travel(true)}><span aria-hidden="true">↶</span> {t.undo}</button
+        >
+        <button
+          type="button"
+          class="btn tool"
+          aria-disabled={!canRedo}
+          aria-keyshortcuts="Control+Y"
+          onclick={() => travel(false)}><span aria-hidden="true">↷</span> {t.redo}</button
+        >
       </div>
-      <div class="group" role="group" aria-labelledby="{uid}-clipboard">
-        <span class="group-label" id="{uid}-clipboard">{t.clipboardLabel}</span>
-        <div class="buttons">
-          <button type="button" class="btn tool" aria-keyshortcuts="Control+C" onclick={() => void copyButton(false)}
-            >{t.copy}</button
-          >
-          <button type="button" class="btn tool" aria-keyshortcuts="Control+X" onclick={() => void copyButton(true)}
-            >{t.cut}</button
-          >
-          <button type="button" class="btn tool" aria-keyshortcuts="Control+V" onclick={() => void pasteButton()}
-            >{t.paste}</button
-          >
-        </div>
+      <div class="buttons" role="group" aria-label={t.clipboardLabel}>
+        <button type="button" class="btn tool" aria-keyshortcuts="Control+C" onclick={() => void copyButton(false)}
+          >{t.copy}</button
+        >
+        <button type="button" class="btn tool" aria-keyshortcuts="Control+X" onclick={() => void copyButton(true)}
+          >{t.cut}</button
+        >
+        <button type="button" class="btn tool" aria-keyshortcuts="Control+V" onclick={() => void pasteButton()}
+          >{t.paste}</button
+        >
       </div>
-      <div class="group" role="group" aria-labelledby="{uid}-formats" aria-describedby="{uid}-formats-hint">
-        <span class="group-label" id="{uid}-formats">{t.formatsLabel}</span>
-        <div class="buttons">
-          {#each FORMAT_IDS as format (format)}
-            <button
-              type="button"
-              class="btn tool"
-              aria-pressed={activeFormat === format}
-              onclick={() => applyFormat(format)}>{t.formats[format]}</button
-            >
-          {/each}
-        </div>
-        <span class="hint" id="{uid}-formats-hint">{t.formatsHint}</span>
-      </div>
-      <div class="group" role="group" aria-labelledby="{uid}-size">
-        <span class="group-label" id="{uid}-size">{t.sizeLabel}</span>
-        <div class="buttons">
-          <button type="button" class="btn tool" onclick={() => grow(10, 0)}>{t.addRows}</button>
-          <button type="button" class="btn tool" onclick={() => grow(0, 1)}>{t.addCol}</button>
-        </div>
-      </div>
-      <div class="group" role="group" aria-labelledby="{uid}-export" aria-describedby="{uid}-export-hint">
-        <span class="group-label" id="{uid}-export">{t.exportLabel}</span>
-        <div class="buttons">
-          <button type="button" class="btn tool" onclick={() => void exported(() => exportXlsx(source()))}
-            >{t.exportXlsx}</button
-          >
-          <button type="button" class="btn tool" onclick={() => (csvOpen = true)}>{t.exportCsv}</button>
-        </div>
-        <span class="hint" id="{uid}-export-hint">{t.exportHint}</span>
-      </div>
+      <label class="format">
+        <span>{t.formatsLabel}</span>
+        <select
+          class="control"
+          aria-describedby="{uid}-formats-hint"
+          value={activeFormat}
+          onchange={(e) => applyFormat(e.currentTarget.value as FormatId)}
+        >
+          {#each FORMAT_IDS as format (format)}<option value={format}>{t.formats[format]}</option>{/each}
+        </select>
+      </label>
+      <span class="sr-only" id="{uid}-formats-hint">{t.formatsHint}</span>
     </div>
+    <!-- Closed on phones, so that the grid is on the first screen. -->
+    <details class="more" open={!phone}>
+      <summary>{t.moreTools}</summary>
+      <div class="buttons">
+        <button type="button" class="btn tool" onclick={() => void saveAs()}>{phone ? t.saveCopy : t.saveAs}</button>
+        <button type="button" class="btn tool" onclick={() => (backupsOpen = true)}>{t.backups}</button>
+        <button
+          type="button"
+          class="btn tool"
+          aria-describedby="{uid}-export-hint"
+          onclick={() => void exported(() => exportXlsx(source()))}>{t.exportXlsx}</button
+        >
+        <button type="button" class="btn tool" aria-describedby="{uid}-export-hint" onclick={() => (csvOpen = true)}
+          >{t.exportCsv}</button
+        >
+        <button type="button" class="btn tool" onclick={() => grow(10, 0)}>{t.addRows}</button>
+        <button type="button" class="btn tool" onclick={() => grow(0, 1)}>{t.addCol}</button>
+      </div>
+      <span class="hint" id="{uid}-export-hint">{t.exportHint}</span>
+    </details>
 
     {#if savedFile}
       <SavedFile
@@ -1152,7 +1143,7 @@
         />
       </div>
     </div>
-    <p id="{uid}-box-hint" class="hint">{t.cellBoxHint}</p>
+    <p id="{uid}-box-hint" class="hint box-hint">{t.cellBoxHint}</p>
     {#if boxError}
       <p id="{uid}-box-error" class="problem" role="alert"><span aria-hidden="true">⚠</span> {boxError}</p>
     {/if}
@@ -1321,8 +1312,7 @@
     flex-direction: column;
     gap: 0.125rem;
   }
-  .field-label,
-  .group-label {
+  .field-label {
     font-size: 0.8125rem;
     font-weight: 600;
     color: var(--text-muted);
@@ -1361,11 +1351,22 @@
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-4);
   }
-  .group {
+  .format {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    font-weight: 600;
+  }
+  .format select {
+    min-height: 2.25rem;
+    width: auto;
+  }
+  .more summary {
+    min-height: var(--target);
+    padding: var(--space-2) 0;
+    font-weight: 600;
+    cursor: pointer;
   }
   .buttons {
     display: flex;
@@ -1376,13 +1377,6 @@
     min-height: 2.25rem;
     padding: var(--space-1) var(--space-2);
     font-weight: 600;
-  }
-  /* Pressed: thick border and bold, not only a colour (WCAG 1.4.1). */
-  .tool[aria-pressed="true"] {
-    border-width: 3px;
-    border-color: var(--primary);
-    background: var(--surface-2);
-    font-weight: 800;
   }
   /* Nothing to undo: still focusable (it says so when pressed), dashed and greyed. */
   .tool[aria-disabled="true"] {
@@ -1533,5 +1527,25 @@
     border: 0;
     outline: none;
     background: transparent;
+  }
+  /* Phone: the cell box and its content share a row, and their hint is only read out. */
+  @media (max-width: 40rem) {
+    .bar {
+      flex-wrap: nowrap;
+    }
+    .box {
+      flex: 0 0 5.5rem;
+    }
+    .formula {
+      flex: 1 1 0;
+    }
+    .box-hint {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 </style>

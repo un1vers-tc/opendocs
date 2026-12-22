@@ -273,6 +273,15 @@ dt,
 dd {
   overflow-wrap: anywhere;
 }
+/* Long words, addresses and file names (320 px with double-size text). */
+h1,
+h2,
+h3,
+h4,
+p,
+li {
+  overflow-wrap: break-word;
+}
 
 /* Phone layout (task 3.9): one column and full-width main buttons. Sizes stay
    in rem, so the phone's own font size still applies. */

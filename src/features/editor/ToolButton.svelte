@@ -39,9 +39,9 @@
     align-items: center;
     justify-content: center;
     gap: 0.125rem;
-    min-width: 3.25rem;
+    min-width: 3rem;
     min-height: 3rem;
-    padding: var(--space-1) var(--space-2);
+    padding: var(--space-1);
     border: 2px solid transparent;
     border-radius: var(--radius);
     background: transparent;
