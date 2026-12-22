@@ -22,5 +22,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.ts"],
+    // Whole screens with accessibility checks take a few seconds on a busy machine.
+    testTimeout: 20_000,
   },
 });

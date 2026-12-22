@@ -62,13 +62,13 @@ Las fases y su avance están en [`docs/PLAN.md`](docs/PLAN.md) y
 
 Con datos inventados.
 
-![Inicio de «Facturas y albaranes» con el botón «Nueva factura» y los últimos documentos](docs/capturas/facturas.png)
+![Inicio de «Facturas y albaranes» con el botón «Nueva factura», lo que te deben y los últimos documentos](docs/capturas/facturas.png)
 
 ![Formulario de una factura nueva: cliente, fechas y trabajos](docs/capturas/nueva-factura.png)
 
 ![«Word y Excel»: nuevo documento, trabajo de clase, nueva hoja de cálculo y recientes](docs/capturas/word-y-excel.png)
 
-![Hoja de cálculo con una lista de gastos y el total =SUMA(B2:B5) en euros](docs/capturas/hoja.png)
+![Hoja de cálculo en modo fácil: lista de material de obra con «Añadir línea», «Quitar línea», «Sumar» y el total](docs/capturas/hoja.png)
 
 ## Instalar y actualizar
 

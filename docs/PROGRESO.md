@@ -14,6 +14,8 @@
   - Un presupuesto o albarán dice en qué factura se convirtió (`invoiced_in`) y pregunta antes de facturarlo otra vez
   - Hoja: copiar, cortar y pegar (también con Excel; las fórmulas se desplazan) y «Copias automáticas…»
   - Móvil: la cinta del editor es una fila que se desliza y se queda arriba; herramientas de la hoja compactas (texto y cuadrícula en la primera pantalla)
+  - **Hoja en modo fácil** (por defecto; `src/features/hoja/easy.ts`, acciones en Rust `core::sheet`): sin casillas ni fórmulas, listas preparadas, «Añadir línea», «Quitar línea», «Sumar»; «Ver como Excel» en «Más opciones». Una lista pasa a presupuesto, albarán o factura (`core::lists`)
+  - Varios albaranes en una factura y dinero en el inicio (`core::billing`; `source_id` guarda varios ids separados por espacio); mensajes para WhatsApp o correo (`core::messages`); «Guardar en Excel» (`export::document_xlsx`)
   - Icono propio (`src-tauri/icons/source`; se regenera con `pnpm tauri icon src-tauri/icons/source/icons.json`)
 
 ## Siguiente paso exacto
@@ -27,7 +29,8 @@
 - QR con jsQR en vez del plugin oficial (ML Kit no es libre). AppImage se mantiene: está en los objetivos del usuario
 
 ## Problemas abiertos
+- Ramas `wip/editor`, `wip/fase4` y `wip/hoja` ya están en `main`: desde aquí no se pueden borrar (403), las borra el usuario
 - `gh` no funciona aquí: solo `git push`; las Actions las mira el usuario. Sin SDK de Android ni Windows: esos builds van por CI
-- 571 Vitest y 157 Rust pasan; copiar/pegar, «Abrir» y la cinta, probados en la app real de Linux. Sin probar en un aparato: compartir, cámara, certificados de la IA en Android, lectores de pantalla
+- 602 Vitest y 180 Rust pasan; copiar/pegar, «Abrir» y la cinta, probados en la app real de Linux. Sin probar en un aparato: compartir, cámara, certificados de la IA en Android, lectores de pantalla
 - Menores: L10 de REVIEW-phase1 (bytes de .docx como JSON), L12/L13 de REVIEW-phase3, imágenes EMF al importar .docx
 - Los hooks bloquean en Bash descargas directas, borrados recursivos y la identidad de git
