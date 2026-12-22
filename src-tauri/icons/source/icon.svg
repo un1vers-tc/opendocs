@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- opendocx: a page with two lines and its total. Drawn for this project, GPL-3.0-or-later. -->
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="#6d28d9"/>
+  <path d="M312 202h290l150 150v430a40 40 0 0 1-40 40H312a40 40 0 0 1-40-40V242a40 40 0 0 1 40-40z" fill="#ffffff"/>
+  <path d="M602 202l150 150H642a40 40 0 0 1-40-40z" fill="#c4b5fd"/>
+  <path d="M356 436h312M356 540h312" stroke="#6d28d9" stroke-width="52" stroke-linecap="round" fill="none"/>
+  <path d="M530 690h138" stroke="#f59e0b" stroke-width="76" stroke-linecap="round" fill="none"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Inside the circle that every launcher shows (66 of 108 dp). -->
+  <g transform="translate(512 512) scale(0.7) translate(-512 -512)">
+  <path d="M312 202h290l150 150v430a40 40 0 0 1-40 40H312a40 40 0 0 1-40-40V242a40 40 0 0 1 40-40z" fill="#ffffff"/>
+  <path d="M602 202l150 150H642a40 40 0 0 1-40-40z" fill="#c4b5fd"/>
+  <path d="M356 436h312M356 540h312" stroke="#6d28d9" stroke-width="52" stroke-linecap="round" fill="none"/>
+  <path d="M530 690h138" stroke="#f59e0b" stroke-width="76" stroke-linecap="round" fill="none"/>
+  </g>
+</svg>

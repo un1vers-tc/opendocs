@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Inside the circle that every launcher shows (66 of 108 dp). -->
+  <g transform="translate(512 512) scale(0.7) translate(-512 -512)">
+  <path fill-rule="evenodd" d="M312 202h290l150 150v430a40 40 0 0 1-40 40H312a40 40 0 0 1-40-40V242a40 40 0 0 1 40-40zM356 410a26 26 0 0 0 0 52h312a26 26 0 0 0 0-52zM356 514a26 26 0 0 0 0 52h312a26 26 0 0 0 0-52zM530 652a38 38 0 0 0 0 76h138a38 38 0 0 0 0-76z" fill="#000000"/>
+  </g>
+</svg>
