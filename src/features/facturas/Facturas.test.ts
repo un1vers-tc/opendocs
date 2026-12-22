@@ -191,16 +191,27 @@ describe("home screen", () => {
     );
   });
 
-  it("shows how many invoices are overdue and opens them filtered", async () => {
+  it("shows what is owed, and opens the overdue invoices", async () => {
     installed();
     mockIPC((command) => {
       if (command === "setup_status")
         return { installed: true, has_issuer: true, holds_numbering: true, device_id: "d1" };
       if (command === "list_documents") return [{ ...summary, due_date: "2026-03-20" }];
+      if (command === "money_summary")
+        return {
+          pending_cents: 123456, pending_count: 3, overdue_cents: 25572, overdue_count: 1,
+          year: 2026, quarter: 1, quarter_base_cents: 500000, quarter_iva_cents: 105000, quarter_count: 4,
+        };
+      if (command === "pending_notes")
+        return [{ client_id: "c1", client_name: "X", notes: [{ id: "a1" }, { id: "a2" }] }];
       throw { code: "unknown" };
     });
     render(Facturas);
-    await fireEvent.click(await screen.findByRole("button", { name: /1 factura vencida/ }));
+    const owed = await screen.findByRole("button", { name: /Te deben/ });
+    expect(owed.textContent).toContain(formatEuros(123456));
+    expect(owed.textContent).toContain("3 facturas sin cobrar");
+    expect(await screen.findByRole("button", { name: /2 albaranes sin facturar/ })).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: /1 factura vencida/ }));
     await waitFor(() =>
       expect((screen.getByLabelText(es.facturas.filters.payment) as HTMLSelectElement).value).toBe(
         "vencidas",

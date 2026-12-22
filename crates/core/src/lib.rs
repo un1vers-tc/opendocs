@@ -5,6 +5,7 @@
 
 pub mod ai;
 pub mod audit;
+pub mod billing;
 pub mod blobs;
 pub mod clients;
 pub mod dates;
@@ -12,7 +13,9 @@ pub mod db;
 pub mod documents;
 pub mod error;
 pub mod hlc;
+pub mod lists;
 pub mod lock;
+pub mod messages;
 pub mod model;
 pub mod money;
 pub mod numbering;
@@ -20,6 +23,7 @@ pub mod password;
 pub mod portable;
 pub mod privacy;
 pub mod settings;
+pub mod sheet;
 pub mod templates;
 pub mod validate;
 

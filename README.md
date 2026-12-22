@@ -41,11 +41,16 @@ reales ([`docs/PRUEBAS-DISPOSITIVO.md`](docs/PRUEBAS-DISPOSITIVO.md)). Qué hace
   borrar, solo rectificar. IVA 21 % / 10 % / inversión del sujeto pasivo e IRPF configurable.
   PDF y Word con tus datos y tu logotipo, o con tu propia plantilla de Word (se prepara paso a
   paso); en el móvil, el PDF se envía por WhatsApp o correo con un toque. Clientes, trabajos y precios, cobros e informe trimestral.
+- **Para cobrar:** el inicio dice cuánto te deben y cuánto has facturado en el trimestre; mensajes ya
+  escritos para enviar un documento o recordar un pago por WhatsApp o correo; varios albaranes en una
+  sola factura; y cualquier documento también en Excel, con sus cuentas.
 - **Móvil y ordenador:** se vinculan con un código QR y se sincronizan por la red de casa, cifrado
   y sin servidores. Solo el dispositivo que tiene el «talonario» numera facturas, así no se repite
   ningún número.
 - **Word y Excel:** documentos con formato, encabezado y pie, «Página X de Y», corrector de español
-  y plantilla «Trabajo de clase»; hoja de cálculo con fórmulas en español (SUMA, PROMEDIO) y euros.
+  y plantilla «Trabajo de clase»; hoja de cálculo con un modo fácil sin fórmulas
+  (listas preparadas, «Añadir línea», «Sumar») y otro como Excel (SUMA, PROMEDIO); una lista se
+  convierte en presupuesto, albarán o factura.
   Abre y guarda Word (.docx, .dotx), Excel (.xlsx), CSV, PDF, HTML, texto y Markdown.
 - **Seguridad:** PIN, copia de seguridad cifrada, exportar todos tus datos y borrar los de un
   cliente. Ayuda de IA opcional («Corregir», «Resumir») con tu propia clave, apagada por defecto.

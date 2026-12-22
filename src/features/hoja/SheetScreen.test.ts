@@ -8,6 +8,7 @@ import { getToasts } from "../../lib/ui/toast.svelte";
 import EditorHome from "../editor/EditorHome.svelte";
 import { keepUnsaved, takeUnsaved } from "../editor/unsaved";
 import { parseCellName } from "./address";
+import { saveEasyMode } from "./easy";
 import { newSheet, parseSheet, serializeSheet } from "./ohoja";
 
 const t = es.hoja;
@@ -76,12 +77,14 @@ async function openNewSheet(): Promise<HTMLElement> {
 
 describe("spreadsheet", () => {
   beforeEach(() => {
+    saveEasyMode(false); // The Excel way: cell names and formulas.
     (globalThis as { isTauri?: boolean }).isTauri = true;
   });
   afterEach(async () => {
     cleanup();
     await settled();
     takeUnsaved();
+    localStorage.clear();
     clearMocks();
     delete (globalThis as { isTauri?: boolean }).isTauri;
   });

@@ -77,7 +77,7 @@ pub fn quarter_file_name(year: i32, quarter: u8) -> String {
 }
 
 /// `YYYY-MM-DD` → (year, month, day).
-fn parse_date(date: &str) -> Option<(u16, u8, u8)> {
+pub(crate) fn parse_date(date: &str) -> Option<(u16, u8, u8)> {
     let mut parts = date.trim().splitn(3, '-');
     let year: u16 = parts.next()?.parse().ok()?;
     let month: u8 = parts.next()?.parse().ok()?;
@@ -115,14 +115,14 @@ pub fn report_rows(docs: &[Document], year: i32, quarter: u8) -> Vec<&Document> 
 
 /// Exact decimal text of an amount in cents ("-1234.50"), used as the cached
 /// value of the total formulas.
-fn euros_text(cents: i64) -> String {
+pub(crate) fn euros_text(cents: i64) -> String {
     let sign = if cents < 0 { "-" } else { "" };
     let abs = cents.unsigned_abs();
     format!("{sign}{}.{:02}", abs / 100, abs % 100)
 }
 
 #[allow(clippy::cast_precision_loss)] // invoice amounts are far below 2^53 cents
-fn euros(cents: i64) -> f64 {
+pub(crate) fn euros(cents: i64) -> f64 {
     cents as f64 / 100.0
 }
 

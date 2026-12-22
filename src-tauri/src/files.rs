@@ -4,8 +4,9 @@
 use crate::commands::{open_db, AppState, CommandError};
 use crate::saved;
 use opendocx_core::error::Error as CoreError;
-use opendocx_core::model::{DocStatus, DocumentFilter};
+use opendocx_core::model::{DocStatus, Document, DocumentFilter};
 use opendocx_core::{blobs, documents, privacy, settings, templates};
+use opendocx_export::document_xlsx::document_xlsx;
 use opendocx_export::pdf::{document_pdf, PdfExtras};
 use opendocx_export::xlsx;
 use serde::Serialize;
@@ -184,20 +185,16 @@ pub fn open_output_folder(app: AppHandle, state: State<'_, AppState>) -> Result<
         })
 }
 
-/// Saves the document as PDF in the output folder and returns the file path.
-/// With `with_template`, the layout takes the colour and font of the user's
-/// Word template («… (mi plantilla).pdf»); the exact Word layout is the .docx.
-#[tauri::command]
-pub fn export_pdf(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    id: String,
-    with_template: Option<bool>,
-) -> Result<String, CommandError> {
-    let with_template = with_template == Some(true);
+/// A document and what goes with it on paper: footer, logo and style. With
+/// `with_template`, the colour and font of the user's Word template.
+fn printable(
+    state: &AppState,
+    id: &str,
+    with_template: bool,
+) -> Result<(Document, PdfExtras), CommandError> {
     let (doc, footer, style) = {
-        let db = open_db(&state)?;
-        let mut doc = documents::get(db.conn(), &id)?;
+        let db = open_db(state)?;
+        let mut doc = documents::get(db.conn(), id)?;
         // Drafts have no frozen issuer yet: show the current details.
         if doc.issuer.is_none() {
             doc.issuer = settings::issuer(db.conn())?;
@@ -226,15 +223,48 @@ pub fn export_pdf(
                 None
             }
         });
-    let bytes = document_pdf(
-        &doc,
-        &PdfExtras {
-            footer,
-            logo,
-            style,
-        },
-    )
-    .map_err(|e| {
+    let extras = PdfExtras {
+        footer,
+        logo,
+        style,
+    };
+    Ok((doc, extras))
+}
+
+/// Saves the document as an Excel file with its formulas («Factura 2026-001 -
+/// Cliente.xlsx») in the output folder and returns the file path.
+#[tauri::command]
+pub fn export_xlsx(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<String, CommandError> {
+    let (doc, extras) = printable(&state, &id, false)?;
+    let bytes = document_xlsx(&doc, &extras).map_err(|e| {
+        eprintln!("opendocx: {e}");
+        failed("export_failed")
+    })?;
+    let path = output_dir(&app, &state)?.join(opendocx_export::file_name(&doc, "xlsx"));
+    std::fs::write(&path, bytes).map_err(|e| {
+        eprintln!("opendocx: cannot write {}: {e}", path.display());
+        failed("io")
+    })?;
+    Ok(saved::remember(&state, &path))
+}
+
+/// Saves the document as PDF in the output folder and returns the file path.
+/// With `with_template`, the layout takes the colour and font of the user's
+/// Word template («… (mi plantilla).pdf»); the exact Word layout is the .docx.
+#[tauri::command]
+pub fn export_pdf(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    with_template: Option<bool>,
+) -> Result<String, CommandError> {
+    let with_template = with_template == Some(true);
+    let (doc, extras) = printable(&state, &id, with_template)?;
+    let bytes = document_pdf(&doc, &extras).map_err(|e| {
         eprintln!("opendocx: {e}");
         failed("export_failed")
     })?;

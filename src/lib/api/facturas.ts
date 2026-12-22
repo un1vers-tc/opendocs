@@ -71,6 +71,8 @@ export const getStyle = () => call<DocumentStyle>("get_style");
 export const saveStyle = (style: DocumentStyle) => call<DocumentStyle>("save_style", { style });
 /** `withTemplate`: opendocx's layout in the colour and font of the user's Word template. */
 export const exportPdf = (id: string, withTemplate = false) => call<string>("export_pdf", { id, withTemplate });
+/** Saves the document as an Excel file with its formulas. */
+export const exportXlsx = (id: string) => call<string>("export_xlsx", { id });
 /** Saves a .docx built in the UI; bytes travel as a plain number array. */
 export const exportDocx = (id: string, bytes: Uint8Array, withTemplate = false) =>
   call<string>("export_docx", { id, bytes: Array.from(bytes), withTemplate });

@@ -354,6 +354,8 @@ pub struct Document {
     pub paid_at: Option<String>,
     pub rectifies_id: Option<String>,
     pub rectification_reason: Option<String>,
+    /// Document it was copied from or made from (several ids separated by a
+    /// space: an invoice of several delivery notes).
     pub source_id: Option<String>,
     pub template_id: Option<String>,
     pub ready_to_issue: bool,

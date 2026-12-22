@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { wantedDocument } from "../lib/navigate.svelte";
   import { es } from "../lib/i18n/es";
   import Tabs from "../lib/ui/Tabs.svelte";
   import ThemeToggle from "../lib/ui/ThemeToggle.svelte";
@@ -21,6 +22,11 @@
 
   $effect(() => {
     void loadLock();
+  });
+
+  // Another section asked for a document (a list of the spreadsheet made into a quote).
+  $effect(() => {
+    if (wantedDocument()) selected = "facturas";
   });
 
   // Auto-lock after some minutes without use (adjustable in Ajustes, WCAG 2.2.1).

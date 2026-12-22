@@ -17,6 +17,12 @@ En el móvil, los PDF y documentos que guardas quedan dentro de opendocx y las d
 los ven. Solo salen si pulsas «Enviar» o «Abrir»: entonces la aplicación que elijas (WhatsApp, el
 correo…) recibe una copia de ese archivo y se aplican sus condiciones.
 
+«Enviar al cliente» y «Recordar el pago» escriben un mensaje con el número, la fecha y el total de la
+factura y, si la has puesto, tu cuenta (IBAN). opendocx no lo manda: al pulsar «Abrir WhatsApp» o
+«Abrir el correo» se abre ese programa con el texto y el teléfono o el correo del cliente, y tú
+decides si lo envías. WhatsApp se abre con una dirección de internet (`wa.me`) que lleva el mensaje:
+si no quieres que pase por ahí, usa «Copiar el mensaje».
+
 Si eliges una carpeta que otro servicio sincroniza (Google Drive, OneDrive…), ese servicio
 recibe una copia de los archivos que guardes en ella. En el ordenador, si tienes Google Drive
 instalado, opendocx propone su carpeta «Mi unidad/opendocx» y lo avisa en Ajustes; puedes

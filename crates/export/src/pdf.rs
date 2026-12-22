@@ -71,13 +71,13 @@ impl std::fmt::Display for PdfError {
 impl std::error::Error for PdfError {}
 
 #[derive(Serialize)]
-struct Party {
-    name: String,
-    lines: Vec<String>,
+pub(crate) struct Party {
+    pub(crate) name: String,
+    pub(crate) lines: Vec<String>,
 }
 
 #[derive(Serialize)]
-struct LineView {
+pub(crate) struct LineView {
     description: String,
     quantity: String,
     price: String,
@@ -85,34 +85,34 @@ struct LineView {
 }
 
 #[derive(Serialize)]
-struct TotalView {
-    label: String,
-    value: String,
-    strong: bool,
+pub(crate) struct TotalView {
+    pub(crate) label: String,
+    pub(crate) value: String,
+    pub(crate) strong: bool,
 }
 
 #[derive(Serialize)]
-struct View {
-    title: String,
-    heading: String,
-    number: String,
-    draft: bool,
-    issue_date: String,
-    operation_date: String,
-    due_date: String,
-    issuer: Party,
-    client: Party,
-    rectifies: String,
-    lines: Vec<LineView>,
-    totals: Vec<TotalView>,
-    legal: Vec<String>,
-    payment: Vec<String>,
-    notes: String,
-    footer: String,
-    logo: bool,
-    accent: String,
-    font: &'static str,
-    logo_position: &'static str,
+pub(crate) struct View {
+    pub(crate) title: String,
+    pub(crate) heading: String,
+    pub(crate) number: String,
+    pub(crate) draft: bool,
+    pub(crate) issue_date: String,
+    pub(crate) operation_date: String,
+    pub(crate) due_date: String,
+    pub(crate) issuer: Party,
+    pub(crate) client: Party,
+    pub(crate) rectifies: String,
+    pub(crate) lines: Vec<LineView>,
+    pub(crate) totals: Vec<TotalView>,
+    pub(crate) legal: Vec<String>,
+    pub(crate) payment: Vec<String>,
+    pub(crate) notes: String,
+    pub(crate) footer: String,
+    pub(crate) logo: bool,
+    pub(crate) accent: String,
+    pub(crate) font: &'static str,
+    pub(crate) logo_position: &'static str,
 }
 
 fn euros(cents: i64) -> String {
@@ -168,7 +168,8 @@ fn address_lines(address: &str, postal_code: &str, city: &str, province: &str) -
     vec![address.to_owned(), place]
 }
 
-fn view(doc: &Document, extras: &PdfExtras) -> View {
+/// Every text of the document, ready to be laid out (PDF and Excel).
+pub(crate) fn view(doc: &Document, extras: &PdfExtras) -> View {
     let kind = match doc.kind {
         DocKind::Factura => "Factura",
         DocKind::Rectificativa => "Factura rectificativa",

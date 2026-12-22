@@ -1,6 +1,7 @@
 //! opendocx exporters: tagged PDF through Typst (phase 1), quarterly xlsx
 //! report (phase 2), PDF of editor documents (phase 4). See docs/PLAN.md §1 and §8.
 
+pub mod document_xlsx;
 pub mod editor;
 pub mod office;
 pub mod pdf;

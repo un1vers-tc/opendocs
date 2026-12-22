@@ -109,7 +109,9 @@ const RECTIFIED_BY: &str = "SELECT r.display_number FROM documents r
 
 /// Condition for `i` to be an invoice made from document `d`. An invoice that
 /// was corrected does not count: the work may have to be invoiced again.
-const INVOICE_OF: &str = "i.source_id = d.id AND i.kind = 'factura' AND i.deleted = 0
+/// `source_id` has several ids, separated by a space, in an invoice made from
+/// several delivery notes (`billing::invoice_notes`).
+pub(crate) const INVOICE_OF: &str = "instr(' ' || i.source_id || ' ', ' ' || d.id || ' ') > 0 AND i.kind = 'factura' AND i.deleted = 0
      AND d.kind IN ('presupuesto', 'albaran')
      AND NOT EXISTS (SELECT 1 FROM documents r
                       WHERE r.rectifies_id = i.id AND r.status = 'emitida' AND r.deleted = 0)";

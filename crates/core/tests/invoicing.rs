@@ -4,11 +4,12 @@
 use opendocx_core::db::{Db, WriteTx};
 use opendocx_core::documents::{self, IssueHook};
 use opendocx_core::error::{Error, Result};
+use opendocx_core::messages::{self, Purpose};
 use opendocx_core::model::{
     ClientInput, DocKind, DocStatus, Document, DocumentFilter, DocumentInput, Issuer, IvaMode,
     LineInput, PaymentStatus, Unit,
 };
-use opendocx_core::{clients, numbering, settings};
+use opendocx_core::{billing, clients, numbering, settings};
 
 const TODAY: &str = "2026-03-10";
 
@@ -1052,4 +1053,185 @@ fn a_quote_says_which_invoice_was_made_from_it() {
         None
     );
     assert!(!row(&db).invoiced);
+}
+
+#[test]
+fn several_delivery_notes_become_one_invoice() {
+    let (mut db, client) = setup();
+    let first = issued(&mut db, DocKind::Albaran, &input(&client), "2026-03-02");
+    let second = issued(&mut db, DocKind::Albaran, &input(&client), "2026-03-09");
+    let pending = billing::pending_notes(db.conn()).unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].client_name, "Reformas Ejemplo SL");
+    assert_eq!(pending[0].notes.len(), 2);
+
+    // In any order, and a repeated one counts once.
+    let ids = [second.id.clone(), first.id.clone(), second.id.clone()];
+    let invoice = db.write(|tx| billing::invoice_notes(tx, &ids)).unwrap();
+    assert_eq!(
+        (invoice.kind, invoice.status),
+        (DocKind::Factura, DocStatus::Borrador)
+    );
+    assert_eq!(invoice.lines.len(), first.lines.len() * 2);
+    assert_eq!(invoice.lines.last().unwrap().position, 4);
+    assert_eq!(invoice.base_cents, 2 * first.base_cents);
+    assert_eq!(invoice.operation_date.as_deref(), Some("2026-03-09"));
+    assert!(invoice
+        .notes
+        .starts_with("Albaranes incluidos: A-2026-001 (02/03/2026), A-2026-002 (09/03/2026)."));
+
+    // Both say where they went, so they cannot be invoiced twice.
+    for note in [&first, &second] {
+        let link = documents::get(db.conn(), &note.id)
+            .unwrap()
+            .invoiced_in
+            .unwrap();
+        assert_eq!(link.id, invoice.id);
+    }
+    assert!(billing::pending_notes(db.conn()).unwrap().is_empty());
+    let again = db.write(|tx| billing::invoice_notes(tx, std::slice::from_ref(&first.id)));
+    assert!(matches!(
+        again,
+        Err(Error::Rule("combine_already_invoiced"))
+    ));
+    let done = db
+        .write(|tx| documents::issue(tx, &invoice.id, TODAY))
+        .unwrap();
+    assert_eq!(number(&done), "2026-001");
+}
+
+#[test]
+fn delivery_notes_of_other_clients_or_taxes_are_not_mixed() {
+    let (mut db, client) = setup();
+    let other = db
+        .write(|tx| {
+            clients::save_client(
+                tx,
+                None,
+                &ClientInput {
+                    name: "Obras Inventadas SL".into(),
+                    ..ClientInput::default()
+                },
+            )
+        })
+        .unwrap();
+    let note = issued(&mut db, DocKind::Albaran, &input(&client), TODAY);
+    let theirs = issued(&mut db, DocKind::Albaran, &input(&other.id), TODAY);
+    let mut untaxed = input(&client);
+    untaxed.irpf_bp = 0;
+    let taxed = issued(&mut db, DocKind::Albaran, &untaxed, TODAY);
+    let quote = issued(&mut db, DocKind::Presupuesto, &input(&client), TODAY);
+    let mut code = |ids: &[&Document]| {
+        let ids: Vec<String> = ids.iter().map(|d| d.id.clone()).collect();
+        match db.write(|tx| billing::invoice_notes(tx, &ids)) {
+            Err(Error::Rule(code)) => code,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(code(&[&note, &theirs]), "combine_other_client");
+    assert_eq!(code(&[&note, &taxed]), "combine_other_taxes");
+    assert_eq!(code(&[&note, &quote]), "combine_not_finished");
+    assert_eq!(code(&[]), "combine_none");
+    assert_eq!(billing::pending_notes(db.conn()).unwrap().len(), 2);
+}
+
+#[test]
+fn says_what_is_owed_and_what_was_invoiced_in_the_quarter() {
+    let (mut db, client) = setup();
+    let mut late = input(&client);
+    late.due_date = Some("2026-02-15".into());
+    let january = issued(&mut db, DocKind::Factura, &late, "2026-01-15");
+    let march = issued(&mut db, DocKind::Factura, &input(&client), "2026-03-01");
+    let paid = issued(&mut db, DocKind::Factura, &input(&client), "2026-03-02");
+    db.write(|tx| documents::set_payment(tx, &paid.id, PaymentStatus::Pagada, Some("2026-03-05")))
+        .unwrap();
+    let summary = billing::money_summary(db.conn(), TODAY).unwrap();
+    assert_eq!(
+        (summary.pending_count, summary.pending_cents),
+        (2, 2 * march.total_cents)
+    );
+    assert_eq!(
+        (summary.overdue_count, summary.overdue_cents),
+        (1, january.total_cents)
+    );
+    assert_eq!(
+        (summary.year, summary.quarter, summary.quarter_count),
+        (2026, 1, 3)
+    );
+    assert_eq!(summary.quarter_base_cents, 3 * march.base_cents);
+
+    // A cancelled invoice is owed no more, and is taken off the quarter.
+    let cancel = db
+        .write(|tx| documents::rectify(tx, &march.id, "Anulada"))
+        .unwrap();
+    db.write(|tx| documents::issue(tx, &cancel.id, TODAY))
+        .unwrap();
+    let summary = billing::money_summary(db.conn(), "2026-04-01").unwrap();
+    assert_eq!(
+        (
+            summary.pending_count,
+            summary.quarter,
+            summary.quarter_count
+        ),
+        (1, 2, 0)
+    );
+    let summary = billing::money_summary(db.conn(), TODAY).unwrap();
+    assert_eq!(summary.quarter_base_cents, 2 * january.base_cents);
+}
+
+#[test]
+fn writes_the_reminder_of_an_unpaid_invoice() {
+    let (mut db, client) = setup();
+    db.write(|tx| {
+        settings::set_issuer(
+            tx,
+            &Issuer {
+                iban: "ES9121000418450200051332".into(),
+                ..settings::issuer(tx)?.unwrap()
+            },
+        )?;
+        clients::save_client(
+            tx,
+            Some(&client),
+            &ClientInput {
+                email: "obra@ejemplo.test".into(),
+                phone: "600 12 34 56".into(),
+                ..clients::get_client(tx, &client)?.data
+            },
+        )
+    })
+    .unwrap();
+    let mut late = input(&client);
+    late.due_date = Some("2026-02-15".into());
+    let invoice = issued(&mut db, DocKind::Factura, &late, "2026-01-15");
+    let text = messages::message(db.conn(), &invoice.id, Purpose::Reminder, TODAY).unwrap();
+    assert_eq!(text.subject, "Recordatorio: factura 2026-001");
+    assert_eq!(
+        (text.email.as_str(), text.phone.as_str()),
+        ("obra@ejemplo.test", "600 12 34 56")
+    );
+    for part in [
+        "la factura 2026-001, del 15/01/2026",
+        "Venció el 15/02/2026 y no me consta el pago.",
+        "ES91 2100 0418 4502 0005 1332",
+        "Pladur Inventado",
+    ] {
+        assert!(text.body.contains(part), "{part} in {}", text.body);
+    }
+    // A quote is sent, not claimed; and a paid invoice is not claimed either.
+    let quote = issued(&mut db, DocKind::Presupuesto, &input(&client), TODAY);
+    let sent = messages::message(db.conn(), &quote.id, Purpose::Send, TODAY).unwrap();
+    assert!(sent.body.contains("Te mando el presupuesto P-2026-001"));
+    assert!(!sent.body.contains("transferencia"));
+    assert!(messages::message(db.conn(), &quote.id, Purpose::Reminder, TODAY).is_err());
+    db.write(|tx| {
+        documents::set_payment(tx, &invoice.id, PaymentStatus::Pagada, Some("2026-03-05"))
+    })
+    .unwrap();
+    assert!(messages::message(db.conn(), &invoice.id, Purpose::Reminder, TODAY).is_err());
+
+    // An erased client's address is not used.
+    db.write(|tx| clients::delete_client(tx, &client)).unwrap();
+    let sent = messages::message(db.conn(), &invoice.id, Purpose::Send, TODAY).unwrap();
+    assert_eq!((sent.email.as_str(), sent.phone.as_str()), ("", ""));
 }

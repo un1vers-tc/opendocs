@@ -104,12 +104,31 @@ pub fn open_saved_file(
             })
     }
     #[cfg(mobile)]
-    phone::run(&app, "view", &path)
+    phone::run(&app, "view", &path, "")
 }
 
-/// Sends a saved file through the phone's share screen (WhatsApp, e-mail…).
+/// Sends a saved file through the phone's share screen (WhatsApp, e-mail…),
+/// with a text for the programs that take one.
 #[tauri::command]
 pub fn share_saved_file(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    text: Option<String>,
+) -> Result<(), CommandError> {
+    let path = known_file(&state, &path)?;
+    #[cfg(desktop)]
+    {
+        let _ = (app, path, text);
+        Err(failed("not_supported"))
+    }
+    #[cfg(mobile)]
+    phone::run(&app, "share", &path, text.as_deref().unwrap_or_default())
+}
+
+/// Computers: shows a saved file in its folder, to drag it into a message.
+#[tauri::command]
+pub fn show_saved_file(
     app: AppHandle,
     state: State<'_, AppState>,
     path: String,
@@ -117,11 +136,25 @@ pub fn share_saved_file(
     let path = known_file(&state, &path)?;
     #[cfg(desktop)]
     {
+        use tauri_plugin_opener::OpenerExt;
+        // Not every Linux file manager can point at a file: open its folder then.
+        app.opener()
+            .reveal_item_in_dir(&path)
+            .or_else(|_| {
+                let folder = path.parent().unwrap_or(&path);
+                app.opener()
+                    .open_path(folder.to_string_lossy(), None::<&str>)
+            })
+            .map_err(|e| {
+                eprintln!("opendocx: cannot show {}: {e}", path.display());
+                failed("io")
+            })
+    }
+    #[cfg(mobile)]
+    {
         let _ = (app, path);
         Err(failed("not_supported"))
     }
-    #[cfg(mobile)]
-    phone::run(&app, "share", &path)
 }
 
 /// Puts everything inside `dir` in the archive `target` (a phone can only send
@@ -178,6 +211,7 @@ pub mod phone {
         path: &'a str,
         mime: &'a str,
         title: &'a str,
+        text: &'a str,
     }
 
     /// Registered in `run()`. No command of its own: the web view cannot call it.
@@ -195,7 +229,12 @@ pub mod phone {
             .build()
     }
 
-    pub(super) fn run(app: &AppHandle, action: &str, path: &Path) -> Result<(), CommandError> {
+    pub(super) fn run(
+        app: &AppHandle,
+        action: &str,
+        path: &Path,
+        text: &str,
+    ) -> Result<(), CommandError> {
         let share = app
             .try_state::<Share>()
             .ok_or_else(|| failed("not_supported"))?;
@@ -211,6 +250,7 @@ pub mod phone {
                     path: &path.to_string_lossy(),
                     mime: mime(path),
                     title: &title,
+                    text,
                 },
             )
             .map_err(|e| {

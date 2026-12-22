@@ -4,7 +4,9 @@ import { call } from "./client";
 /** Opens it with the system's program for that kind of file. */
 export const openSavedFile = (path: string) => call<void>("open_saved_file", { path });
 /** Phones: the system share screen (WhatsApp, e-mail…). */
-export const shareSavedFile = (path: string) => call<void>("share_saved_file", { path });
+export const shareSavedFile = (path: string, text = "") => call<void>("share_saved_file", { path, text });
+/** Computers: shows it in its folder, to drag it into a message. */
+export const showSavedFile = (path: string) => call<void>("show_saved_file", { path });
 
 /** «Factura 2026-001.pdf» from its full path (either kind of slash). */
 export function fileNameOf(path: string): string {

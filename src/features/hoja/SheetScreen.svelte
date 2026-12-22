@@ -5,6 +5,11 @@
   stop), copy and paste, undo and redo (Ctrl+Z, Ctrl+Y and two buttons), the error of the active cell in plain words, and an empty state with
   an example. Autosave as in the editor: 1.5 s after the last change, into
   the output folder (the same file commands as `.odoc` documents).
+
+  It opens in easy mode, for people who do not know Excel: no cell names or
+  formulas on screen, plain words instead (easy.ts), ready-made lists and big
+  buttons to add a line, take one out and add up (crates/core/src/sheet.rs).
+  «Ver como Excel» shows the cell box and the formula bar.
 -->
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
@@ -15,7 +20,18 @@
   import { backupDoc, createDoc, saveDoc, saveDocAs } from "../../lib/api/odoc";
   import { fileNameOf } from "../../lib/api/saved";
   import { isPhone } from "../../lib/api/sync";
+  import {
+    documentFromList,
+    sheetAddLine,
+    sheetAddUp,
+    sheetRemoveLine,
+    type ListCell,
+    type SheetContent,
+    type SheetEdit,
+  } from "../../lib/api/tools";
+  import type { DocKind } from "../../lib/api/types";
   import { es } from "../../lib/i18n/es";
+  import { openInTab } from "../../lib/navigate.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
   import SavedFile from "../../lib/ui/SavedFile.svelte";
@@ -34,6 +50,16 @@
     type Cell,
   } from "./address";
   import { isSameText, pasteOver, toTsv, type Clip } from "./clipboard";
+  import {
+    columnTitle,
+    explainFormula,
+    nextToFill,
+    placeName,
+    savedEasyMode,
+    saveEasyMode,
+    starters,
+    type Starter,
+  } from "./easy";
   import { createEngine, type SheetEngine } from "./engine";
   import { errorExplanation } from "./explain";
   import { FORMAT_IDS, type FormatId } from "./format";
@@ -70,6 +96,8 @@
   /** Reopened because its last changes could not be saved when the tab was left. */
   const reopenedUnsaved = wasReopenedUnsaved(start.id);
   const phone = isPhone();
+  /** Plain words and big buttons instead of cell names and formulas. */
+  let easy = $state(savedEasyMode());
 
   // ---- The sheet ----
 
@@ -202,6 +230,11 @@
 
   /** «B6: 129,75 €, fórmula =SUMA(B2:B5)», and the error in words if there is one. */
   function describe(row: number, col: number, view: CellView, raw: string): string {
+    if (easy) {
+      const shown = view.error ? errorExplanation(view.error.type) : view.text || t.empty;
+      const text = t.cellLabel.replace("{cell}", placeName(rawAt, { row, col })).replace("{value}", shown);
+      return raw.startsWith("=") ? `${text}. ${explainFormula(raw, rawAt, { row, col })}` : text;
+    }
     const parts = [view.error ? view.text : view.text || t.empty];
     if (raw.startsWith("=")) parts.push(t.formula.replace("{f}", raw));
     let text = t.cellLabel.replace("{cell}", cellName(row, col)).replace("{value}", parts.join(", "));
@@ -210,6 +243,18 @@
   }
 
   const activeLabel = $derived(describe(active.row, active.col, activeView, activeRaw));
+  /** Easy mode: how the active cell is called, and what its formula does. */
+  const activePlace = $derived.by(() => {
+    void revision;
+    return placeName(rawAt, active);
+  });
+  const calculated = $derived(easy && activeRaw.startsWith("="));
+  const activeFormula = $derived(calculated ? explainFormula(activeRaw, rawAt, active) : "");
+  /** The first line is made only of titles: shown in bold in easy mode. */
+  const hasTitles = $derived.by(() => {
+    void revision;
+    return Array.from({ length: cols }, (_, col) => col).some((col) => columnTitle(rawAt, { row: 1, col }) !== "");
+  });
 
   $effect.pre(() => {
     const list = marks;
@@ -476,6 +521,12 @@
   }
 
   function startEdit(initialText?: string): void {
+    if (calculated) {
+      // Typing over a total by mistake would break the sums.
+      void tell(`${activeFormula} ${t.easy.notByHand}`);
+      announce(t.easy.notByHand);
+      return;
+    }
     anchor = null;
     typedEntry = initialText !== undefined;
     draft = initialText ?? activeRaw;
@@ -513,7 +564,11 @@
   }
 
   function onCellInputKey(event: KeyboardEvent): void {
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && easy && !event.shiftKey) {
+      event.preventDefault();
+      commit();
+      void goOn(false);
+    } else if (event.key === "Enter") {
       event.preventDefault();
       commitAndMove(event.shiftKey ? -1 : 1, 0);
     } else if (event.key === "Tab") {
@@ -543,7 +598,8 @@
     if (event.key === "Enter") {
       event.preventDefault();
       commit();
-      void focusActive();
+      if (easy) void goOn(true);
+      else void focusActive();
     } else if (event.key === "Escape") {
       event.preventDefault();
       if (mode === "nav") void focusActive();
@@ -560,11 +616,155 @@
     const block = rect;
     const entries: { row: number; col: number; raw: string }[] = [];
     for (let r = block.top; r <= block.bottom; r++) {
-      for (let c = block.left; c <= block.right; c++) entries.push({ row: r, col: c, raw: "" });
+      for (let c = block.left; c <= block.right; c++) {
+        // Easy mode: emptying a list leaves its sums; a sum goes when it is chosen alone.
+        if (easy && rectSize(block) > 1 && rawAt(r, c).startsWith("=")) continue;
+        entries.push({ row: r, col: c, raw: "" });
+      }
     }
     const erased = write(entries).length;
     const said = erased === 0 ? t.announceAlreadyEmpty : erased === 1 ? t.announceCleared : t.announceClearedMany;
     void tell(said.replace("{range}", rectName(block)).replace("{n}", String(erased)));
+  }
+
+  // ---- Easy mode ----
+
+  let barInput: HTMLInputElement | undefined = $state();
+  let listOpen = $state(false);
+  let working = false;
+
+  function setMode(next: boolean): void {
+    if (mode !== "nav") commit();
+    easy = next;
+    saveEasyMode(next);
+    announce(next ? t.easy.on : t.easy.off, "ok");
+    void focusActive();
+  }
+
+  async function focusBar(): Promise<void> {
+    await tick();
+    if (barInput) {
+      barInput.focus();
+      barInput.scrollIntoView?.({ block: "nearest" });
+    } else {
+      await focusActive();
+    }
+  }
+
+  /** Runs an action of the core on the sheet; «Deshacer» takes it back at once. */
+  async function act(action: (sheet: SheetContent) => Promise<SheetEdit>): Promise<SheetEdit | null> {
+    if (mode !== "nav") commit();
+    if (working) return null;
+    working = true;
+    const before = revision;
+    try {
+      const edit = await action({ cells: Object.fromEntries(cells), formats: Object.fromEntries(formats) });
+      if (revision !== before) return null; // Something was typed meanwhile.
+      const last = Math.max(edit.row, ...edit.changes.map((c) => c.row));
+      const grows = last >= rows;
+      if (grows) rows = last + 1;
+      const typed = setCells(edit.changes);
+      const kinds = edit.changes.map(({ row, col, format }) => ({ row, col, format: format as FormatId }));
+      remember({ cells: typed, formats: setFormats(kinds) });
+      if (grows) {
+        redraw();
+        touch();
+      }
+      select({ row: edit.row, col: edit.col }, false);
+      return edit;
+    } catch (error) {
+      announce(errorMessage(error), "error");
+      return null;
+    } finally {
+      working = false;
+    }
+  }
+
+  async function addLine(): Promise<void> {
+    const at = active.row;
+    if (!(await act((sheet) => sheetAddLine(sheet, at)))) return;
+    void tell(t.easy.lineReady.replace("{place}", placeName(rawAt, active)));
+    await focusBar();
+  }
+
+  async function removeLine(): Promise<void> {
+    const { row, col } = active;
+    if (!(await act((sheet) => sheetRemoveLine(sheet, row, col)))) return;
+    announce(t.easy.lineRemoved, "ok");
+    await focusActive();
+  }
+
+  async function addUp(): Promise<void> {
+    const block = { ...rect };
+    const edit = await act((sheet) => sheetAddUp(sheet, block));
+    if (!edit) return;
+    const total = viewAt(active.row, active.col).text;
+    announce((edit.changes.length > 0 ? t.easy.added : t.easy.alreadyAdded).replace("{v}", total), "ok");
+    await focusActive();
+  }
+
+  /** After filling a cell: the next one of the list, or a new line at its end. */
+  async function goOn(inBar: boolean): Promise<void> {
+    const to = nextToFill(rawAt, active, cols);
+    if (!to || to.row >= rows) {
+      await addLine();
+      return;
+    }
+    select(to, false);
+    if (inBar) await focusBar();
+    else await focusActive();
+  }
+
+  function fillStarter(starter: Starter): void {
+    const at = (name: string) => parseCellName(name)!;
+    // Only what the list needs: no sea of empty cells.
+    rows = 12;
+    cols = Object.keys(starter.cells).filter((name) => name.endsWith("1") && at(name).row === 0).length + 1;
+    const typed = setCells(Object.entries(starter.cells).map(([name, raw]) => ({ ...at(name), raw })));
+    const kinds = Object.entries(starter.formats).map(([name, format]) => ({ ...at(name), format: format as FormatId }));
+    remember({ cells: typed, formats: setFormats(kinds) });
+    if (!title.trim()) title = starter.title;
+    redraw();
+    select({ row: 1, col: 0 }, false);
+    void tell(t.easy.starterDone);
+    void focusBar();
+  }
+
+  /** What the list shows, for the core to make a document of it. */
+  function shownList(): ListCell[][] {
+    const last = Math.max(0, ...[...cells.keys()].map((name) => parseCellName(name)?.row ?? 0));
+    return Array.from({ length: last + 1 }, (_, row) =>
+      Array.from({ length: cols }, (_, col) => {
+        const result = engine?.get(row, col);
+        const view = viewAt(row, col);
+        const isDate = result?.kind === "number" && (formatAt(row, col) === "date" || result.hint === "date");
+        return {
+          text: view.error ? "" : view.text.replace(/[\u00a0\u202f]/g, " "),
+          number: result?.kind === "number" && !isDate ? result.value : null,
+        };
+      }),
+    );
+  }
+
+  /** A draft with the lines of this list, opened in «Facturas y albaranes». */
+  async function makeDocument(kind: DocKind): Promise<void> {
+    if (mode !== "nav") commit();
+    if (working) return;
+    working = true;
+    try {
+      const made = await documentFromList(kind, shownList());
+      listOpen = false;
+      const missing = made.without_price;
+      announce(
+        missing === 0 ? t.toDocument.done : t.toDocument.doneMissing.replace("{n}", String(missing)),
+        "ok",
+      );
+      openInTab(made.document.id);
+    } catch (error) {
+      announce(errorMessage(error), "error");
+    } finally {
+      working = false;
+    }
   }
 
   // ---- Copy, cut and paste ----
@@ -975,7 +1175,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="screen" onkeydown={onKeydown}>
+<div class="screen" class:easy onkeydown={onKeydown}>
   <h2 class="sr-only">{title || t.untitled}</h2>
   <div class="topbar">
     <Button onclick={back}>
@@ -1026,7 +1226,7 @@
   {:else if !engine}
     <p role="status">{t.loading}</p>
   {:else}
-    <div class="tools">
+    {#snippet undoButtons()}
       <div class="buttons" role="group" aria-label={t.undoLabel}>
         <button
           type="button"
@@ -1043,6 +1243,8 @@
           onclick={() => travel(false)}><span aria-hidden="true">↷</span> {t.redo}</button
         >
       </div>
+    {/snippet}
+    {#snippet clipboardAndFormat()}
       <div class="buttons" role="group" aria-label={t.clipboardLabel}>
         <button type="button" class="btn tool" aria-keyshortcuts="Control+C" onclick={() => void copyButton(false)}
           >{t.copy}</button
@@ -1066,10 +1268,37 @@
         </select>
       </label>
       <span class="sr-only" id="{uid}-formats-hint">{t.formatsHint}</span>
-    </div>
+    {/snippet}
+
+    {#if easy}
+      <div class="tools easy-tools">
+        <button type="button" class="btn btn-primary" onclick={() => void addLine()}
+          ><span aria-hidden="true">+</span> {t.easy.addLine}</button
+        >
+        <button type="button" class="btn" onclick={() => void removeLine()}>{t.easy.removeLine}</button>
+        <button type="button" class="btn" onclick={() => void addUp()}>{t.easy.addUp}</button>
+        <button type="button" class="btn" aria-disabled={!canUndo} aria-keyshortcuts="Control+Z" onclick={() => travel(true)}
+          ><span aria-hidden="true">↶</span> {t.undo}</button
+        >
+        {#if filled > 0}
+          <button type="button" class="btn" onclick={() => (listOpen = true)}>{t.toDocument.button}</button>
+        {/if}
+      </div>
+    {:else}
+      <div class="tools">
+        {@render undoButtons()}
+        {@render clipboardAndFormat()}
+      </div>
+    {/if}
     <!-- Closed on phones, so that the grid is on the first screen. -->
-    <details class="more" open={!phone}>
-      <summary>{t.moreTools}</summary>
+    <details class="more" open={!phone && !easy}>
+      <summary>{easy ? t.easy.more : t.moreTools}</summary>
+      {#if easy}
+        <div class="tools">
+          {@render undoButtons()}
+          {@render clipboardAndFormat()}
+        </div>
+      {/if}
       <div class="buttons">
         <button type="button" class="btn tool" onclick={() => void saveAs()}>{phone ? t.saveCopy : t.saveAs}</button>
         <button type="button" class="btn tool" onclick={() => (backupsOpen = true)}>{t.backups}</button>
@@ -1084,6 +1313,10 @@
         >
         <button type="button" class="btn tool" onclick={() => grow(10, 0)}>{t.addRows}</button>
         <button type="button" class="btn tool" onclick={() => grow(0, 1)}>{t.addCol}</button>
+        {#if !easy && filled > 0}
+          <button type="button" class="btn tool" onclick={() => (listOpen = true)}>{t.toDocument.button}</button>
+        {/if}
+        <button type="button" class="btn tool" onclick={() => setMode(!easy)}>{easy ? t.easy.toExcel : t.easy.toEasy}</button>
       </div>
       <span class="hint" id="{uid}-export-hint">{t.exportHint}</span>
     </details>
@@ -1102,61 +1335,101 @@
 
     {#if filled === 0}
       <section class="empty" aria-labelledby="{uid}-empty">
-        <h3 id="{uid}-empty">{t.emptyTitle}</h3>
-        <p>{t.emptyIntro}</p>
-        <Button onclick={fillExample}>{t.example}</Button>
+        {#if easy}
+          {@const ready = starters()}
+          <h3 id="{uid}-empty">{t.easy.startTitle}</h3>
+          <p>{t.easy.startIntro}</p>
+          <div class="starters">
+            <Button big onclick={() => fillStarter(ready.expenses)}>{t.easy.starters.expenses.name}</Button>
+            <Button big onclick={() => fillStarter(ready.materials)}>{t.easy.starters.materials.name}</Button>
+            <Button big onclick={() => fillStarter(ready.hours)}>{t.easy.starters.hours.name}</Button>
+          </div>
+        {:else}
+          <h3 id="{uid}-empty">{t.emptyTitle}</h3>
+          <p>{t.emptyIntro}</p>
+          <Button onclick={fillExample}>{t.example}</Button>
+        {/if}
       </section>
     {/if}
 
-    <div class="bar">
-      <div class="box">
-        <label class="field-label" for="{uid}-box">{t.cellBox}</label>
-        <input
-          id="{uid}-box"
-          type="text"
-          autocomplete="off"
-          spellcheck="false"
-          value={boxText ?? rectName(rect)}
-          aria-invalid={boxError ? true : undefined}
-          aria-describedby={boxError ? `${uid}-box-error` : `${uid}-box-hint`}
-          oninput={(e) => (boxText = e.currentTarget.value)}
-          onblur={() => (boxText = null)}
-          onkeydown={onBoxKey}
-        />
+    {#if easy}
+      <div class="here">
+        {#if calculated}
+          <p class="place">{activePlace}</p>
+          <p class="result">{activeView.error ? "" : activeView.text || "—"}</p>
+          <p>{activeFormula}</p>
+        {:else}
+          <label class="place" for="{uid}-formula">{activePlace}</label>
+          <input
+            bind:this={barInput}
+            id="{uid}-formula"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="next"
+            placeholder={t.easy.write}
+            value={barValue}
+            aria-describedby="{uid}-write"
+            oninput={onBarInput}
+            onkeydown={onBarKey}
+            onblur={onEditBlur}
+          />
+          <p id="{uid}-write" class="hint">{t.easy.writeHint}</p>
+        {/if}
+        {#if activeView.error}
+          <p class="problem"><span aria-hidden="true">⚠</span> {errorExplanation(activeView.error.type)}</p>
+        {/if}
       </div>
-      <div class="formula">
-        <label class="field-label" for="{uid}-formula">
-          {rectSize(rect) > 1
-            ? t.contentRange.replace("{cell}", activeName).replace("{range}", rectName(rect))
-            : t.content.replace("{cell}", activeName)}
-        </label>
-        <input
-          id="{uid}-formula"
-          type="text"
-          autocomplete="off"
-          spellcheck="false"
-          value={barValue}
-          aria-describedby={activeView.error ? `${uid}-problem` : undefined}
-          oninput={onBarInput}
-          onkeydown={onBarKey}
-          onblur={onEditBlur}
-        />
+    {:else}
+      <div class="bar">
+        <div class="box">
+          <label class="field-label" for="{uid}-box">{t.cellBox}</label>
+          <input
+            id="{uid}-box"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            value={boxText ?? rectName(rect)}
+            aria-invalid={boxError ? true : undefined}
+            aria-describedby={boxError ? `${uid}-box-error` : `${uid}-box-hint`}
+            oninput={(e) => (boxText = e.currentTarget.value)}
+            onblur={() => (boxText = null)}
+            onkeydown={onBoxKey}
+          />
+        </div>
+        <div class="formula">
+          <label class="field-label" for="{uid}-formula">
+            {rectSize(rect) > 1
+              ? t.contentRange.replace("{cell}", activeName).replace("{range}", rectName(rect))
+              : t.content.replace("{cell}", activeName)}
+          </label>
+          <input
+            id="{uid}-formula"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            value={barValue}
+            aria-describedby={activeView.error ? `${uid}-problem` : undefined}
+            oninput={onBarInput}
+            onkeydown={onBarKey}
+            onblur={onEditBlur}
+          />
+        </div>
       </div>
-    </div>
-    <p id="{uid}-box-hint" class="hint box-hint">{t.cellBoxHint}</p>
-    {#if boxError}
-      <p id="{uid}-box-error" class="problem" role="alert"><span aria-hidden="true">⚠</span> {boxError}</p>
+      <p id="{uid}-box-hint" class="hint box-hint">{t.cellBoxHint}</p>
+      {#if boxError}
+        <p id="{uid}-box-error" class="problem" role="alert"><span aria-hidden="true">⚠</span> {boxError}</p>
+      {/if}
+      {#if activeView.error}
+        <p class="problem" id="{uid}-problem">
+          <strong>{t.problemTitle.replace("{cell}", activeName)}.</strong>
+          <span aria-hidden="true">⚠</span>
+          {t.errorLine
+            .replace("{code}", activeView.error.code)
+            .replace("{explanation}", errorExplanation(activeView.error.type))}
+        </p>
+      {/if}
     {/if}
-    {#if activeView.error}
-      <p class="problem" id="{uid}-problem">
-        <strong>{t.problemTitle.replace("{cell}", activeName)}.</strong>
-        <span aria-hidden="true">⚠</span>
-        {t.errorLine
-          .replace("{code}", activeView.error.code)
-          .replace("{explanation}", errorExplanation(activeView.error.type))}
-      </p>
-    {/if}
-
 
     <div class="scroller">
       <table
@@ -1170,13 +1443,17 @@
         aria-multiselectable="true"
         aria-rowcount={rows + 1}
         aria-colcount={cols + 1}
-        style:width="{3.5 + cols * 7}rem"
+        style:width="{3.5 + (easy ? 6 : 0) + cols * 7}rem"
         onkeydown={onGridKeydown}
         onpointerdown={onGridPointerdown}
         onclick={onGridClick}
         ondblclick={onGridDblclick}
         {@attach clipboardKeys}
       >
+        <colgroup>
+          <col style:width="3.5rem" />
+          {#each colNames as name, c (name)}<col style:width={easy && c === 0 ? "13rem" : "7rem"} />{/each}
+        </colgroup>
         <thead>
           <tr>
             <th scope="col" class="corner"><span class="sr-only">{t.corner}</span></th>
@@ -1188,7 +1465,7 @@
         <tbody>
           {#each views as line, r (r)}
             {@const mark = marks[r] ?? NO_MARK}
-            <tr>
+            <tr class:titles={easy && r === 0 && hasTitles}>
               <th scope="row" class:on={mark.from >= 0}>{r + 1}</th>
               {#each line as view, c (c)}
                 {@const picked = c >= mark.from && c <= mark.to}
@@ -1227,10 +1504,19 @@
       </table>
     </div>
     <!-- Below the grid so that phones see the grid sooner; the grid is described by it. -->
-    <p id="{uid}-help" class="hint">{t.help} {t.helpTouch}</p>
+    <p id="{uid}-help" class="hint">{easy ? t.easy.help : `${t.help} ${t.helpTouch}`}</p>
     {#if path}<p class="hint path">{t.savedIn.replace("{path}", path)}</p>{/if}
   {/if}
 </div>
+
+<Dialog bind:open={listOpen} title={t.toDocument.title}>
+  <p>{t.toDocument.intro}</p>
+  <div class="starters">
+    <Button big onclick={() => void makeDocument("presupuesto")}>{es.facturas.kinds.presupuesto}</Button>
+    <Button big onclick={() => void makeDocument("albaran")}>{es.facturas.kinds.albaran}</Button>
+    <Button big onclick={() => void makeDocument("factura")}>{es.facturas.kinds.factura}</Button>
+  </div>
+</Dialog>
 
 <BackupsDialog bind:open={backupsOpen} docId={id} onrestore={restore} />
 
@@ -1531,6 +1817,43 @@
     border: 0;
     outline: none;
     background: transparent;
+  }
+  /* Easy mode: bigger, without the row of letters, and the titles in bold. */
+  .easy {
+    font-size: 1.125rem;
+  }
+  .easy thead {
+    display: none;
+  }
+  .easy :is(th, td) {
+    height: 2.75rem;
+  }
+  .easy .titles td {
+    background: var(--surface-2);
+    font-weight: 700;
+  }
+  .starters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .here {
+    padding: var(--space-3);
+    border: 2px solid var(--primary);
+    border-radius: var(--radius);
+  }
+  .here p {
+    margin: 0;
+  }
+  .place {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .here .result {
+    font-size: 1.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
   /* Phone: the cell box and its content share a row, and their hint is only read out. */
   @media (max-width: 40rem) {

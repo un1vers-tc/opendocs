@@ -10,12 +10,14 @@
   import { createDocument, setupStatus } from "../../lib/api/facturas";
   import type { DocKind } from "../../lib/api/types";
   import { es } from "../../lib/i18n/es";
+  import { takeWantedDocument } from "../../lib/navigate.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import CatalogueList from "./CatalogueList.svelte";
   import ClientList from "./ClientList.svelte";
   import DocumentList from "./DocumentList.svelte";
   import DocumentScreen from "./DocumentScreen.svelte";
   import FacturasHome, { type HomeTarget } from "./FacturasHome.svelte";
+  import NotesToInvoice from "./NotesToInvoice.svelte";
   import SetupWizard from "./SetupWizard.svelte";
   import TemplateList from "./TemplateList.svelte";
 
@@ -23,8 +25,8 @@
     | { name: "loading" }
     | { name: "setup" }
     | { name: "home" }
-    | { name: "clients" | "catalogue" | "templates" }
-    | { name: "documents"; overdueOnly?: boolean }
+    | { name: "clients" | "catalogue" | "templates" | "notes" }
+    | { name: "documents"; show?: "pending" | "overdue" }
     | { name: "document"; id: string };
 
   const f = es.facturas;
@@ -32,6 +34,11 @@
   let root: HTMLElement | undefined = $state();
 
   onMount(async () => {
+    const wanted = takeWantedDocument();
+    if (wanted) {
+      await go({ name: "document", id: wanted });
+      return;
+    }
     try {
       const status = await setupStatus();
       view = { name: status.installed && status.has_issuer ? "home" : "setup" };
@@ -70,7 +77,7 @@
       oncreate={create}
       onopen={open}
       onnavigate={(name) => go({ name })}
-      onoverdue={() => go({ name: "documents", overdueOnly: true })}
+      onmoney={(show) => go({ name: "documents", show })}
     />
   {:else}
     <nav aria-label={f.title}>
@@ -80,8 +87,8 @@
       </button>
     </nav>
     {#if view.name === "documents"}
-      {#key view.overdueOnly}
-        <DocumentList onopen={open} overdueOnly={view.overdueOnly} />
+      {#key view.show}
+        <DocumentList onopen={open} show={view.show} />
       {/key}
     {:else if view.name === "clients"}
       <ClientList />
@@ -89,9 +96,11 @@
       <CatalogueList />
     {:else if view.name === "templates"}
       <TemplateList />
+    {:else if view.name === "notes"}
+      <NotesToInvoice onopen={open} />
     {:else if view.name === "document"}
       {#key view.id}
-        <DocumentScreen id={view.id} onclose={home} onopen={open} />
+        <DocumentScreen id={view.id} onclose={home} onopen={open} onnotes={() => go({ name: "notes" })} />
       {/key}
     {/if}
   {/if}

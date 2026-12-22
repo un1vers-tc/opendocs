@@ -17,6 +17,7 @@ class SavedFileArgs {
   lateinit var path: String
   lateinit var mime: String
   lateinit var title: String
+  var text: String = ""
 }
 
 // opendocx: the system share and «open with» screens for a file the app has
@@ -32,6 +33,7 @@ class SharePlugin(private val activity: Activity) : Plugin(activity) {
         type = args.mime
         putExtra(Intent.EXTRA_STREAM, uri)
         putExtra(Intent.EXTRA_SUBJECT, args.title)
+        if (args.text.isNotBlank()) putExtra(Intent.EXTRA_TEXT, args.text)
       }
     }
   }

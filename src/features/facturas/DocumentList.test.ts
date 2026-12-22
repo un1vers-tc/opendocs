@@ -68,7 +68,7 @@ describe("documents list", () => {
       sentFilters.push((args as { filter: unknown }).filter);
       return [overdue, paidLate, notDue];
     });
-    render(DocumentList, { onopen: () => {}, overdueOnly: true });
+    render(DocumentList, { onopen: () => {}, show: "overdue" });
     await screen.findByRole("button", { name: "Factura 2026-001" });
     expect(screen.queryByRole("button", { name: "Factura 2026-002" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Factura 2026-003" })).toBeNull();

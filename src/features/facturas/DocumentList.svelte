@@ -12,8 +12,13 @@
   import QuarterReport from "./QuarterReport.svelte";
   import { isOverdue } from "./labels";
 
-  let { onopen, overdueOnly = false }: { onopen: (id: string) => void; overdueOnly?: boolean } =
-    $props();
+  interface Props {
+    onopen: (id: string) => void;
+    /** From the home screen: only what is still to be paid, or past its date. */
+    show?: "pending" | "overdue";
+  }
+
+  let { onopen, show }: Props = $props();
   const f = es.facturas;
   const t = f.filters;
   const KINDS: DocKind[] = ["factura", "rectificativa", "presupuesto", "albaran"];
@@ -21,7 +26,9 @@
   let kind = $state<DocKind | "">("");
   let status = $state<DocStatus | "">("");
   // "vencidas" asks for pending invoices and keeps those past their due date.
-  let payment = $state<PaymentStatus | "vencidas" | "">(untrack(() => (overdueOnly ? "vencidas" : "")));
+  let payment = $state<PaymentStatus | "vencidas" | "">(
+    untrack(() => (show === "overdue" ? "vencidas" : show === "pending" ? "pendiente" : "")),
+  );
   let includeArchived = $state(false);
   let rows = $state<DocumentSummary[]>([]);
   let loaded = $state(false);

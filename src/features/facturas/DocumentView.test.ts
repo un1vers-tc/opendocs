@@ -75,7 +75,7 @@ describe("issued document", () => {
     await fireEvent.click(screen.getByRole("button", { name: t.sendPdf }));
     await fireEvent.click(await screen.findByRole("button", { name: es.saved.share }));
     await waitFor(() => expect(names().filter((n) => n === "share_saved_file")).toHaveLength(2));
-    expect(calls.find(([n]) => n === "share_saved_file")?.[1]).toEqual({ path: PDF });
+    expect(calls.find(([n]) => n === "share_saved_file")?.[1]).toEqual({ path: PDF, text: "" });
     expect(screen.queryByRole("button", { name: es.saved.folder })).toBeNull();
     const results = await axe.run(document.body, {
       rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
@@ -104,5 +104,54 @@ describe("issued document", () => {
     expect(names()).not.toContain("duplicate_document");
     await fireEvent.click(within(dialog).getByRole("button", { name: t.invoiceAgainYes }));
     await waitFor(() => expect(onopen).toHaveBeenCalledWith("new-1"));
+  });
+});
+
+describe("messages for the client", () => {
+  let calls: [string, Record<string, unknown>][] = [];
+  const message = { subject: "Recordatorio: factura 2026-001", body: "Hola:\n\nTe escribo…", email: "", phone: "llamar tarde" };
+
+  beforeEach(() => {
+    (globalThis as { isTauri?: boolean }).isTauri = true;
+    calls = [];
+    mockIPC((command, args) => {
+      const sent = args as Record<string, unknown>;
+      calls.push([command, sent]);
+      if (command === "list_templates") return [];
+      if (command === "export_pdf") return PDF;
+      if (command === "document_message") return message;
+      if (command === "open_message" && sent.to === "llamar tarde") throw { code: "invalid", field: "phone", reason: "format" };
+      return null;
+    });
+  });
+  afterEach(() => {
+    cleanup();
+    clearMocks();
+    delete (globalThis as { isTauri?: boolean }).isTauri;
+  });
+
+  it("proposes a reminder that can be changed and opens WhatsApp even without a good number", async () => {
+    render(DocumentView, { doc: doc(), phone: false, onopen: () => {}, onchange: () => {}, onedit: () => {} });
+    await fireEvent.click(screen.getByRole("button", { name: t.remind }));
+    const dialog = await screen.findByRole("dialog", { name: es.facturas.send.reminderTitle });
+    const text = within(dialog).getByLabelText(es.facturas.send.message) as HTMLTextAreaElement;
+    await waitFor(() => expect(text.value).toBe(message.body));
+    await fireEvent.input(text, { target: { value: "Hola, Ana" } });
+    await waitFor(() => expect(within(dialog).getByText(/El PDF ya está guardado/)).toBeTruthy());
+    await fireEvent.click(within(dialog).getByRole("button", { name: es.facturas.send.whatsapp }));
+    await waitFor(() => expect(calls.filter(([c]) => c === "open_message")).toHaveLength(2));
+    expect(calls.at(-1)?.[1]).toEqual({ channel: "whatsapp", to: "", subject: message.subject, body: "Hola, Ana" });
+    const results = await axe.run(document.body, {
+      rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
+    });
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it("does not claim a paid or corrected invoice, nor a quote", () => {
+    for (const over of [{ payment_status: "pagada" }, { rectified_by: "R-2026-001" }, { kind: "presupuesto" }] as const) {
+      render(DocumentView, { doc: doc(over), phone: false, onopen: () => {}, onchange: () => {}, onedit: () => {} });
+      expect(screen.queryByRole("button", { name: t.remind })).toBeNull();
+      cleanup();
+    }
   });
 });

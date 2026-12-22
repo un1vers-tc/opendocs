@@ -36,7 +36,9 @@ describe("every error of the core has a Spanish message", () => {
   const syncRs = readFileSync(join(coreDir, "../../../src-tauri/src/sync.rs"), "utf8");
   const pairingFailures = syncRs.slice(syncRs.indexOf("PAIRING_FAILURES"));
   const syncCommands = syncRs.split("#[cfg(test)]")[0]!;
-  const backupCommands = readFileSync(join(coreDir, "../../../src-tauri/src/backup.rs"), "utf8").split("#[cfg(test)]")[0]!;
+  const backupCommands = ["backup.rs", "tools.rs"]
+    .map((name) => readFileSync(join(coreDir, "../../../src-tauri/src", name), "utf8").split("#[cfg(test)]")[0]!)
+    .join("\n");
   const backupCodeFn = backupRs.slice(backupRs.indexOf("pub fn code"), backupRs.indexOf("impl fmt::Display"));
   // The editor's file commands, its import and «Abrir»/«Enviar» (src-tauri/src/{odoc,editor_files,saved}.rs, io/import.ts).
   const editorCommands = ["odoc.rs", "editor_files.rs", "saved.rs"]

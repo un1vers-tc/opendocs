@@ -10,6 +10,7 @@
     duplicateDocument,
     exportDocx,
     exportPdf,
+    exportXlsx,
     getInvoiceSettings,
     getStyle,
     rectifyDocument,
@@ -21,6 +22,7 @@
   import { savedMessage, shareSavedFile } from "../../lib/api/saved";
   import { isPhone } from "../../lib/api/sync";
   import { listTemplates, type Template } from "../../lib/api/templates";
+  import { documentMessage, type Purpose } from "../../lib/api/tools";
   import type { DocKind, Document, Line } from "../../lib/api/types";
   import { displayDate, todayIso } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
@@ -33,6 +35,7 @@
   import Table, { type Column } from "../../lib/ui/Table.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import { documentName, documentState, isOverdue } from "./labels";
+  import SendDialog from "./SendDialog.svelte";
   import { missingFor } from "../../lib/export/templateNeeds";
 
   interface Props {
@@ -43,10 +46,12 @@
     onopen: (id: string) => void;
     /** Quotes and delivery notes can still be edited. */
     onedit: () => void;
+    /** Opens «Juntar albaranes». */
+    onnotes?: () => void;
     phone?: boolean;
   }
 
-  let { doc, onchange, onopen, onedit, phone = isPhone() }: Props = $props();
+  let { doc, onchange, onopen, onedit, onnotes, phone = isPhone() }: Props = $props();
   const f = es.facturas;
   const t = f.view;
   const fiscal = $derived(doc.kind === "factura" || doc.kind === "rectificativa");
@@ -62,6 +67,8 @@
   /** The file saved last, shown next to the buttons that saved it. */
   let saved = $state<{ path: string; at: "main" | "formats" } | null>(null);
   let againOpen = $state(false);
+  let sendOpen = $state(false);
+  let purpose = $state<Purpose>("send");
   /** «2026-014», or words for a draft. */
   const invoiceName = $derived(
     doc.invoiced_in ? (doc.invoiced_in.display_number ?? t.invoicedDraft) : null,
@@ -188,8 +195,18 @@
     run(async () => {
       const path = await exportPdf(doc.id);
       done(path, t.pdfSaved, "main");
-      if (phone) await shareSavedFile(path);
+      if (!phone) return;
+      // The PDF goes even if the text cannot be written.
+      const text = await documentMessage(doc.id, "send").catch(() => null);
+      await shareSavedFile(path, text?.body);
     });
+
+  const saveXlsx = () => run(async () => done(await exportXlsx(doc.id), t.xlsxSaved));
+
+  function write(what: Purpose): void {
+    purpose = what;
+    sendOpen = true;
+  }
 
   /** A quote or delivery note already invoiced: ask before invoicing it again. */
   function toInvoice(): void {
@@ -277,11 +294,13 @@
   <Button variant="primary" big {busy} aria-describedby={phone ? "view-send-note" : undefined} onclick={savePdf}>
     {phone ? t.sendPdf : t.savePdf}
   </Button>
+  {#if !phone}<Button {busy} onclick={() => write("send")}>{t.send}</Button>{/if}
   {#if doc.kind === "factura"}
     {#if doc.payment_status === "pagada"}
       <Button {busy} onclick={markPending}>{t.markPending}</Button>
     {:else}
       <Button {busy} onclick={askPayment}>{t.markPaid}</Button>
+      {#if !doc.rectified_by}<Button {busy} onclick={() => write("reminder")}>{t.remind}</Button>{/if}
     {/if}
   {:else if doc.kind !== "rectificativa"}
     {#if doc.invoiced_in}
@@ -289,6 +308,9 @@
       <Button {busy} onclick={() => onopen(invoice.id)}>{t.openInvoice}</Button>
     {:else}
       <Button {busy} onclick={toInvoice}>{t.toInvoice}</Button>
+      {#if doc.kind === "albaran" && onnotes}
+        <Button {busy} onclick={onnotes}>{t.joinNotes}</Button>
+      {/if}
     {/if}
     <Button {busy} onclick={onedit}>{t.edit}</Button>
   {/if}
@@ -386,6 +408,7 @@
   <h3 id="view-formats">{t.formats}</h3>
   <div class="actions">
     <Button {busy} onclick={saveWord}>{t.saveWord}</Button>
+    <Button {busy} onclick={saveXlsx}>{t.saveXlsx}</Button>
     {#if myTemplate && !templateGaps}
       <Button {busy} aria-describedby="view-template-note" onclick={saveWithTemplate}>
         {t.saveWithTemplate}
@@ -431,6 +454,8 @@
     <Button {busy} onclick={toggleArchived}>{doc.archived ? t.unarchive : t.archive}</Button>
   </div>
 </section>
+
+<SendDialog bind:open={sendOpen} id={doc.id} {purpose} {phone} />
 
 <Dialog bind:open={againOpen} title={t.invoiceAgainTitle}>
   <p>{t.invoiceAgain.replace("{n}", invoiceName ?? "")}</p>

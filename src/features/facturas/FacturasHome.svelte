@@ -3,32 +3,37 @@
   largest button; the other actions follow, then the latest documents.
 -->
 <script lang="ts" module>
-  export type HomeTarget = "clients" | "catalogue" | "documents" | "templates";
+  export type HomeTarget = "clients" | "catalogue" | "documents" | "templates" | "notes";
 </script>
 
 <script lang="ts">
   import { onMount } from "svelte";
   import { listDocuments } from "../../lib/api/facturas";
+  import { moneySummary, pendingNotes, type MoneySummary } from "../../lib/api/tools";
   import type { DocKind, DocumentSummary } from "../../lib/api/types";
-  import { todayIso } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
+  import { formatEuros } from "../../lib/money";
   import TalonarioLine from "../sync/TalonarioLine.svelte";
   import DocumentTable from "./DocumentTable.svelte";
-  import { isOverdue } from "./labels";
 
   interface Props {
     oncreate: (kind: DocKind) => void;
     onopen: (id: string) => void;
     onnavigate: (target: HomeTarget) => void;
-    /** Open the list filtered to unpaid invoices past their due date. */
-    onoverdue?: () => void;
+    /** Open the list with the invoices still to be paid, or those past their date. */
+    onmoney?: (show: "pending" | "overdue") => void;
   }
 
-  let { oncreate, onopen, onnavigate, onoverdue }: Props = $props();
+  let { oncreate, onopen, onnavigate, onmoney }: Props = $props();
   const f = es.facturas;
   const RECENT = 5;
   let recent = $state<DocumentSummary[]>([]);
-  let overdue = $state(0);
+  let money = $state<MoneySummary | null>(null);
+  /** Delivery notes still to be invoiced. */
+  let notes = $state(0);
+
+  const plural = (texts: { one: string; many: string }, n: number) =>
+    n === 1 ? texts.one : texts.many.replace("{n}", String(n));
 
   onMount(async () => {
     try {
@@ -36,13 +41,8 @@
     } catch {
       recent = []; // Outside the installed app: nothing to list.
     }
-    try {
-      const pending = await listDocuments({ kind: "factura", status: "emitida", payment: "pendiente" });
-      const today = todayIso();
-      overdue = pending.filter((doc) => isOverdue(doc, today)).length;
-    } catch {
-      overdue = 0;
-    }
+    money = await moneySummary().catch(() => null);
+    notes = (await pendingNotes().catch(() => [])).reduce((sum, client) => sum + client.notes.length, 0);
   });
 </script>
 
@@ -79,11 +79,31 @@
     </li>
   </ul>
 
-  {#if overdue > 0}
+  {#if money && (money.pending_count > 0 || money.quarter_count > 0)}
+    <section class="money" aria-label={f.money.title}>
+      <button type="button" class="btn figure" onclick={() => onmoney?.("pending")}>
+        <span>{f.money.pending}</span>
+        <strong>{formatEuros(money.pending_cents)}</strong>
+        <span class="detail">{plural(f.money.invoices, money.pending_count)}</span>
+      </button>
+      {#if money.overdue_count > 0}
+        <button type="button" class="btn figure overdue" onclick={() => onmoney?.("overdue")}>
+          <span><span aria-hidden="true">⚠</span> {f.money.overdue}</span>
+          <strong>{formatEuros(money.overdue_cents)}</strong>
+          <span class="detail">{plural(f.money.overdueInvoices, money.overdue_count)}</span>
+        </button>
+      {/if}
+      <p class="figure">
+        <span>{f.money.quarter}</span>
+        <strong>{formatEuros(money.quarter_base_cents)}</strong>
+        <span class="detail">{f.money.noVat.replace("{iva}", formatEuros(money.quarter_iva_cents))}</span>
+      </p>
+    </section>
+  {/if}
+  {#if notes > 0}
     <p>
-      <button type="button" class="btn overdue" onclick={() => onoverdue?.()}>
-        <span aria-hidden="true">⚠</span>
-        {overdue === 1 ? f.homeOverdueOne : f.homeOverdue.replace("{n}", String(overdue))}
+      <button type="button" class="btn notes" onclick={() => onnavigate("notes")}>
+        {plural(f.money.notes, notes)}
       </button>
     </p>
   {/if}
@@ -112,12 +132,39 @@
     padding: 0;
     list-style: none;
   }
+  .money {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+  }
+  .figure {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    margin: 0;
+    padding: var(--space-3);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    text-align: start;
+    font-weight: 600;
+  }
+  .figure strong {
+    font-size: 1.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .detail {
+    font-size: 1rem;
+    font-weight: 400;
+  }
   .overdue {
-    min-height: 3.5rem;
-    font-size: 1.125rem;
-    font-weight: 700;
     color: var(--warn);
     border-color: var(--warn);
+  }
+  .notes {
+    min-height: 3.5rem;
+    font-size: 1.125rem;
   }
   .actions .btn {
     min-height: 3.5rem;

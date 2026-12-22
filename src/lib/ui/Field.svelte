@@ -26,6 +26,8 @@
     required?: boolean;
     /** Several lines of text (notes, addresses). */
     multiline?: boolean;
+    /** Height of a multiline field, in lines. */
+    rows?: number;
     children?: Snippet<[FieldControl]>;
   }
 
@@ -36,6 +38,7 @@
     error = null,
     required = false,
     multiline = false,
+    rows = 3,
     children,
     ...rest
   }: Props = $props();
@@ -63,7 +66,8 @@
       {id}
       name={rest.name}
       bind:value
-      rows="3"
+      {rows}
+      maxlength={rest.maxlength}
       aria-describedby={describedby}
       aria-invalid={error ? true : undefined}
       {required}

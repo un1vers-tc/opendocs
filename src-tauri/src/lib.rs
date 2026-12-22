@@ -12,6 +12,7 @@ mod saved;
 mod spell;
 mod sync;
 mod templates;
+mod tools;
 
 use commands::AppState;
 use opendocx_core::db::Db;
@@ -106,6 +107,7 @@ pub fn run() {
             commands::rectify_document,
             files::export_pdf,
             files::export_docx,
+            files::export_xlsx,
             files::export_quarter,
             files::output_folder,
             files::choose_output_folder,
@@ -113,6 +115,16 @@ pub fn run() {
             files::open_output_folder,
             saved::open_saved_file,
             saved::share_saved_file,
+            saved::show_saved_file,
+            tools::money_summary,
+            tools::pending_notes,
+            tools::invoice_notes,
+            tools::document_message,
+            tools::open_message,
+            tools::document_from_list,
+            tools::sheet_add_line,
+            tools::sheet_remove_line,
+            tools::sheet_add_up,
             files::store_logo,
             files::read_blob,
             editor_files::editor_save_export,

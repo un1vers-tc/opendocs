@@ -16,9 +16,11 @@
     id: string;
     onclose: () => void;
     onopen: (id: string) => void;
+    /** Opens «Juntar albaranes». */
+    onnotes?: () => void;
   }
 
-  let { id, onclose, onopen }: Props = $props();
+  let { id, onclose, onopen, onnotes }: Props = $props();
   let doc = $state<Document | null>(null);
   let editing = $state(false);
   let box: HTMLElement | undefined = $state();
@@ -50,6 +52,7 @@
       {doc}
       onchange={(changed) => (doc = changed)}
       {onopen}
+      {onnotes}
       onedit={() => doc && show(doc, true)}
     />
   {/if}

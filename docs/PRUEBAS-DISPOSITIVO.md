@@ -50,6 +50,17 @@ Usa solo **datos inventados** (cliente «Cliente de Prueba S.L.», NIF `B0000000
 4. En «Word y Excel», exporta un documento a Word y pulsa «Enviar». ✔ si llega el .docx.
 5. Ajustes → «Exportar todos mis datos». ✔ si se crea un .zip y se puede enviar.
 
+### Mensajes, albaranes y hoja fácil
+1. En una factura sin cobrar pulsa «Recordar el pago» → «Abrir WhatsApp». ✔ si se abre WhatsApp con el
+   texto escrito y el teléfono del cliente. Repite con «Abrir el correo».
+2. Termina dos albaranes del mismo cliente. En el inicio pulsa «2 albaranes sin facturar…» → «Hacer factura».
+   ✔ si la factura lleva las líneas de los dos y sus números en las notas.
+3. «Word y Excel» → «Nueva hoja de cálculo» → «Material de obra». Rellena dos líneas pulsando Intro.
+   ✔ si pasa sola de casilla en casilla (el teclado no se cierra) y el total cambia.
+4. «Añadir línea», «Quitar línea», «Sumar» y «Deshacer». ✔ si el total siempre cuadra.
+5. «Hacer presupuesto o factura» → «Presupuesto». ✔ si se abre un borrador con esas líneas.
+6. En una factura, «Guardar en Excel». ✔ si se abre en Excel o LibreOffice y los importes coinciden con el PDF.
+
 ## 5. Copia de seguridad
 1. Móvil: Ajustes → «Hacer copia de seguridad» → contraseña de 10 letras o más → «Guardar copia».
    ✔ si puedes compartirla o guardarla y la app dice dónde quedó.
