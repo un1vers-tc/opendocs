@@ -12,6 +12,10 @@ use serde::{Deserialize, Serialize};
 /// Longest text accepted: Windows cuts longer addresses.
 pub const MAX_BODY_CHARS: usize = 1500;
 
+/// Windows does not reliably open addresses longer than about 2,000 characters
+/// (accents and spaces take several each): the text is copied by hand then.
+pub const MAX_WINDOWS_LINK: usize = 2000;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Purpose {

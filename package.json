@@ -1,6 +1,6 @@
 {
   "name": "opendocx",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Plantillas de facturas, presupuestos y albaranes, y editor de documentos y hojas de cálculo",
   "private": true,
   "type": "module",

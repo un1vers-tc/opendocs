@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "opendocx",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "es.opendocx.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -17,7 +17,8 @@
         "height": 800,
         "minWidth": 360,
         "minHeight": 480,
-        "zoomHotkeysEnabled": true
+        "zoomHotkeysEnabled": true,
+        "dragDropEnabled": false
       }
     ],
     "security": {
@@ -36,7 +37,9 @@
     },
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "languages": ["Spanish"],
+        "installerIcon": "icons/icon.ico"
       }
     },
     "shortDescription": "Plantillas de facturas y editor de documentos",

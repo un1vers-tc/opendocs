@@ -1554,6 +1554,8 @@ export const es = {
       pin_not_set: "No hay ningún PIN puesto.",
       not_supported: "Esto no se puede hacer en este dispositivo.",
       no_message_program: "No se ha podido abrir WhatsApp o el correo en este dispositivo. Copia el mensaje y pégalo tú.",
+      message_link_too_long:
+        "El mensaje es demasiado largo para abrirlo directamente en Windows. Acórtalo, o cópialo y pégalo tú.",
       message_needs_issued: "Primero emite el documento. Después podrás enviarlo.",
       combine_none: "Marca por lo menos un albarán.",
       combine_not_finished: "Solo se pueden juntar albaranes terminados.",

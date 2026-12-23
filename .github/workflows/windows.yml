@@ -1,0 +1,81 @@
+name: Windows
+
+# Every push to main and pull request, on a real Windows: the Rust tests, the
+# NSIS installer, and that the installed app starts, creates its data folder and
+# keeps it when the installer runs again over it. No secrets.
+#
+# The installer is left as an artifact for 30 days (Actions → Windows → the run
+# → «Artifacts») to try a version that has no release yet. release.yml builds
+# the one that is published.
+#
+# Actions are pinned by full commit SHA (the version is in the comment).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          version: 10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch, 2026-12-12
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: pnpm install --frozen-lockfile
+      - name: Build the NSIS installer
+        run: pnpm tauri build --bundles nsis --ci
+      - name: Rust tests
+        run: cargo test --workspace --locked
+      - name: The installed app starts, and an update keeps the data
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Get-ChildItem target/release/bundle/nsis/opendocx_*-setup.exe).FullName
+          $app = "$env:LOCALAPPDATA\opendocx\opendocx.exe"
+          $data = "$env:APPDATA\es.opendocx.app\opendocx.sqlite3"
+          function Install {
+            $run = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+            if ($run.ExitCode -ne 0) { throw "The installer ended with $($run.ExitCode)" }
+          }
+          function Try-App {
+            $run = Start-Process $app -PassThru
+            Start-Sleep -Seconds 20
+            if ($run.HasExited) { throw "The app closed on its own with $($run.ExitCode)" }
+            if (-not (Test-Path $data)) { throw "No database in $data" }
+            if (-not (Get-Process msedgewebview2 -ErrorAction SilentlyContinue)) { throw 'No window contents (WebView2)' }
+            Stop-Process -Id $run.Id -Force
+            Start-Sleep -Seconds 3
+          }
+          Install
+          Try-App
+          $created = (Get-Item $data).CreationTimeUtc
+          Install
+          Try-App
+          if ((Get-Item $data).CreationTimeUtc -ne $created) { throw 'The update replaced the data' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: opendocx-windows
+          path: target/release/bundle/nsis/opendocx_*-setup.exe
+          if-no-files-found: error
+          retention-days: 30

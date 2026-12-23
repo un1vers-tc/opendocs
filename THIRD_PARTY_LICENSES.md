@@ -22,7 +22,7 @@ crates/export/dict/NOTICE.txt.
 Android libraries inside the APK (AndroidX, Material Components, Kotlin, Jackson;
 all Apache-2.0): see scripts/licenses/android.txt.
 
-## npm packages (200)
+## npm packages (202)
 
 | Package | Version | Licence |
 |---|---|---|
@@ -30,11 +30,13 @@ all Apache-2.0): see scripts/licenses/android.txt.
 | @babel/helper-validator-identifier | 7.29.17 | MIT |
 | @babel/runtime | 7.29.17 | MIT |
 | @exodus/bytes | 1.16.0 | MIT |
+| @fontsource-variable/figtree | 5.3.1 | OFL-1.1 |
 | @jridgewell/gen-mapping | 0.3.13 | MIT |
 | @jridgewell/remapping | 2.3.5 | MIT |
 | @jridgewell/resolve-uri | 3.1.3 | MIT |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
 | @jridgewell/trace-mapping | 0.3.31 | MIT |
+| @lucide/svelte | 1.95.0 | ISC |
 | @oxc-project/types | 0.161.0 | MIT |
 | @rolldown/binding-linux-x64-gnu | 1.4.0 | MIT |
 | @rolldown/binding-linux-x64-musl | 1.4.0 | MIT |

@@ -63,6 +63,9 @@ pub fn open_message(
     use tauri_plugin_opener::OpenerExt;
     drop(open_db(&state)?); // refused while the app is locked
     let link = messages::link(channel, &to, &subject, &body)?;
+    if cfg!(windows) && link.len() > messages::MAX_WINDOWS_LINK {
+        return Err(CommandError::code("message_link_too_long"));
+    }
     app.opener().open_url(link, None::<&str>).map_err(|e| {
         eprintln!("opendocx: cannot open the message program: {e}");
         CommandError::code("no_message_program")
