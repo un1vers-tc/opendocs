@@ -36,7 +36,9 @@
     },
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "languages": ["Spanish"],
+        "installerIcon": "icons/icon.ico"
       }
     },
     "shortDescription": "Plantillas de facturas y editor de documentos",

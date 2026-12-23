@@ -1218,6 +1218,18 @@ fn writes_the_reminder_of_an_unpaid_invoice() {
     ] {
         assert!(text.body.contains(part), "{part} in {}", text.body);
     }
+    // The proposed text opens on Windows too, which refuses long addresses.
+    for (channel, to) in [
+        (messages::Channel::Email, &text.email),
+        (messages::Channel::Whatsapp, &text.phone),
+    ] {
+        let link = messages::link(channel, to, &text.subject, &text.body).unwrap();
+        assert!(
+            link.len() < messages::MAX_WINDOWS_LINK / 2,
+            "{}",
+            link.len()
+        );
+    }
     // A quote is sent, not claimed; and a paid invoice is not claimed either.
     let quote = issued(&mut db, DocKind::Presupuesto, &input(&client), TODAY);
     let sent = messages::message(db.conn(), &quote.id, Purpose::Send, TODAY).unwrap();
