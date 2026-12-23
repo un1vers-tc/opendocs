@@ -52,6 +52,7 @@ reales ([`docs/PRUEBAS-DISPOSITIVO.md`](docs/PRUEBAS-DISPOSITIVO.md)). Qué hace
   (listas preparadas, «Añadir línea», «Sumar») y otro como Excel (SUMA, PROMEDIO); una lista se
   convierte en presupuesto, albarán o factura.
   Abre y guarda Word (.docx, .dotx), Excel (.xlsx), CSV, PDF, HTML, texto y Markdown.
+- **A tu gusto:** siete colores, tema claro u oscuro y tres tamaños de letra.
 - **Seguridad:** PIN, copia de seguridad cifrada, exportar todos tus datos y borrar los de un
   cliente. Ayuda de IA opcional («Corregir», «Resumir») con tu propia clave, apagada por defecto.
 
@@ -64,7 +65,9 @@ Con datos inventados.
 
 ![Inicio de «Facturas y albaranes» con el botón «Nueva factura», lo que te deben y los últimos documentos](docs/capturas/facturas.png)
 
-![Formulario de una factura nueva: cliente, fechas y trabajos](docs/capturas/nueva-factura.png)
+![En el móvil: inicio, una factura con «Enviar PDF», el tema oscuro y la aplicación en verde](docs/capturas/movil.png)
+
+![Formulario de una factura nueva: cliente, fechas, trabajos y los totales al lado](docs/capturas/nueva-factura.png)
 
 ![«Word y Excel»: nuevo documento, trabajo de clase, nueva hoja de cálculo y recientes](docs/capturas/word-y-excel.png)
 
@@ -77,7 +80,8 @@ Descarga el instalador de la página «Releases» del repositorio:
 - **Ubuntu / Debian:** el `.deb` (doble clic o `sudo apt install ./opendocx_….deb`). También hay
   un AppImage que no necesita instalarse.
 - **Windows:** el `-setup.exe`. Se instala solo para tu usuario, sin pedir permisos de
-  administrador.
+  administrador. El instalador no lleva firma de pago: si Windows avisa con «Windows protegió su
+  PC», pulsa «Más información» → «Ejecutar de todas formas».
 - **Android:** el `.apk`. El móvil te pedirá permiso para instalar apps de esta fuente.
 
 **Para actualizar**, instala la versión nueva encima de la que tienes: tus facturas, clientes y

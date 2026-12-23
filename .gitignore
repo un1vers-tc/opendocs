@@ -42,6 +42,8 @@ src-tauri/target/
 src-tauri/gen/schemas/
 src-tauri/gen/android/app/build/
 src-tauri/gen/android/.gradle/
+src-tauri/gen/android/.kotlin/
+src-tauri/gen/android/app/src/main/assets/
 src-tauri/gen/android/local.properties
 .DS_Store
 Thumbs.db
