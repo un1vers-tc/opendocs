@@ -16,13 +16,13 @@
   - Móvil: la cinta del editor es una fila que se desliza y se queda arriba; herramientas de la hoja compactas (texto y cuadrícula en la primera pantalla)
   - **Hoja en modo fácil** (por defecto; `src/features/hoja/easy.ts`, acciones en Rust `core::sheet`): sin casillas ni fórmulas, listas preparadas, «Añadir línea», «Quitar línea», «Sumar»; «Ver como Excel» en «Más opciones». Una lista pasa a presupuesto, albarán o factura (`core::lists`)
   - Varios albaranes en una factura y dinero en el inicio (`core::billing`; `source_id` guarda varios ids separados por espacio); mensajes para WhatsApp o correo (`core::messages`); «Guardar en Excel» (`export::document_xlsx`)
-  - **Diseño 0.2.0:** hojas blancas sobre fondo teñido, Figtree, iconos Lucide, siete colores (`src/lib/ui/colors.css`, `color.svelte.ts`), inicio con «Últimos documentos», Ajustes por temas, avisos nuevos. Vídeos promocional y tutorial hechos fuera del repo
+  - **Diseño 0.2.x:** hojas blancas sobre fondo teñido, Figtree, iconos Lucide, siete colores (`src/lib/ui/colors.css`, `color.svelte.ts`), inicio con «Últimos documentos», Ajustes por temas, avisos nuevos. Vídeos promocional y tutorial hechos fuera del repo
   - Windows: `windows.yml`, instalador en español, `src/lib/ui/drops.ts`
   - Icono propio (`src-tauri/icons/source`; se regenera con `pnpm tauri icon src-tauri/icons/source/icons.json`)
 
 ## Siguiente paso exacto
-1. Terminar los instaladores de la 0.2.0 (APK firmado y `-setup.exe`) y fusionar `wip/diseno` en `main` (arranca `windows.yml`)
-2. Usuario: `docs/PRUEBAS-DISPOSITIVO.md` en sus aparatos (sobre todo «Enviar la factura desde el móvil»), guardar su keystore, ponerlo en los secretos de `android-release`, y etiqueta `v0.2.0` (README «Publicar una versión»)
+1. Probar en aparatos reales el APK 0.2.1 (`versionCode` 2001) y el `-setup.exe` 0.2.1, hechos aquí y entregados al usuario; mirar en Actions el resultado de `windows.yml`
+2. Usuario: `docs/PRUEBAS-DISPOSITIVO.md` en sus aparatos (sobre todo «Enviar la factura desde el móvil»), guardar su keystore, ponerlo en los secretos de `android-release`, y etiqueta `v0.2.1` (README «Publicar una versión»)
 3. AppImage: `scripts/appimage-runtime.json` está vacío (la versión sale sin AppImage). El usuario lanza en Actions → «Fill the AppImage runtime pin» → «Run workflow» (rama `main`); deja el resultado en `pin/appimage-runtime`, que se revisa y se fusiona
 
 ## Decisiones
@@ -33,7 +33,7 @@
 
 ## Problemas abiertos
 - Ramas `wip/editor`, `wip/fase4` y `wip/hoja` ya están en `main`: desde aquí no se pueden borrar (403), las borra el usuario
-- `gh` no funciona aquí: solo `git push`; las Actions las mira el usuario. El APK se compila aquí instalando el SDK (`dl.google.com` permitido; Maven Central falla a ratos: usar el espejo de Google con un init script de Gradle); el instalador de Windows, por CI
+- `gh` no funciona aquí: solo `git push`; las Actions las mira el usuario. El APK se compila aquí instalando el SDK (`dl.google.com` permitido; Maven Central falla a ratos: usar el espejo de Google con un init script de Gradle); el instalador de Windows, por CI o aquí con mingw en una copia aparte y `crate-type = ["rlib"]` (con `cdylib` el enlazador falla: demasiados símbolos)
 - 1025 Vitest y todas las de Rust pasan; copiar/pegar, «Abrir» y la cinta, probados en la app real de Linux. Sin probar en un aparato: compartir, cámara, certificados de la IA en Android, lectores de pantalla
 - Menores: L10 de REVIEW-phase1 (bytes de .docx como JSON), L12/L13 de REVIEW-phase3, imágenes EMF al importar .docx
 - Los hooks bloquean en Bash descargas directas, borrados recursivos y la identidad de git
