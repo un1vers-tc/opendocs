@@ -22,9 +22,11 @@
     label: string;
     /** One above the other (said to screen readers; all four arrows always work). */
     vertical?: boolean;
+    /** Inside a screen instead of the main sections. */
+    inline?: boolean;
   }
 
-  let { tabs, selected = $bindable(), label, vertical = false }: Props = $props();
+  let { tabs, selected = $bindable(), label, vertical = false, inline = false }: Props = $props();
 
   const buttons: HTMLButtonElement[] = $state([]);
 
@@ -61,7 +63,7 @@
   }
 </script>
 
-<div class="tabs" role="tablist" aria-label={label} aria-orientation={vertical ? "vertical" : undefined}>
+<div class="tabs" class:inline role="tablist" aria-label={label} aria-orientation={vertical ? "vertical" : undefined}>
   {#each tabs as tab, index (tab.id)}
     <button
       bind:this={buttons[index]}
@@ -85,21 +87,20 @@
   .tabs {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--space-2);
   }
 
   .tab {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: var(--space-1);
-    min-height: 4.75rem;
-    padding: var(--space-2) var(--space-1);
+    gap: 0.25rem;
+    min-width: 0;
+    padding: var(--space-2) 0.125rem 0.375rem;
     border: 1px solid transparent;
-    border-radius: var(--radius) 0 0 var(--radius);
-    background: transparent;
-    color: var(--on-rail);
+    border-radius: var(--radius);
+    background: none;
+    color: var(--text-muted);
     font-size: 0.9375rem;
     font-weight: 600;
     line-height: 1.2;
@@ -107,17 +108,29 @@
     cursor: pointer;
   }
 
-  .tab:hover {
-    background: var(--rail-on);
+  .drawing {
+    display: grid;
+    place-items: center;
+    width: 4rem;
+    max-width: 100%;
+    height: 2.25rem;
+    border-radius: 1.125rem;
+    transition: background-color 150ms ease-out;
   }
 
-  /* The open section is a tab of the page itself (shape, bolder words and a yellow
-     edge, not only a colour). */
+  .tab:hover .drawing {
+    background: var(--surface-2);
+  }
+
+  /* The open section: its drawing on a filled pill and bolder words, not only a colour. */
   .tab[aria-selected="true"] {
-    background: var(--surface);
     color: var(--primary-text);
     font-weight: 800;
-    box-shadow: inset 0.3125rem 0 0 var(--accent);
+  }
+
+  .tab[aria-selected="true"] .drawing {
+    background: var(--primary);
+    color: var(--on-primary);
   }
 
   .rest {
@@ -129,47 +142,40 @@
     white-space: nowrap;
   }
 
-  .drawing {
-    display: grid;
-    place-items: center;
-  }
-
-  /* Phone: a row at the bottom, where the thumb is. The open section has its drawing
-     on a filled pill and bolder words. */
+  /* Phone: a row at the bottom, where the thumb is. */
   @media (max-width: 40rem) {
     .tabs {
       flex-direction: row;
       gap: 0;
     }
-    .tab,
-    .tab:hover,
-    .tab[aria-selected="true"] {
+    .tab {
       flex: 1 1 0;
-      min-width: 0;
-      min-height: 4.25rem;
-      padding: var(--space-2) 0.125rem 0.375rem;
-      border-radius: var(--radius);
-      background: none;
-      box-shadow: none;
-      color: var(--text-muted);
       font-size: 0.875rem;
     }
-    .tab[aria-selected="true"] {
-      color: var(--primary-text);
-    }
-    .drawing {
-      width: 4rem;
-      max-width: 100%;
-      height: 2.125rem;
-      border-radius: 1.0625rem;
-      transition: background-color 150ms ease-out;
-    }
-    .tab:hover .drawing {
-      background: var(--surface-2);
-    }
-    .tab[aria-selected="true"] .drawing {
-      background: var(--primary);
-      color: var(--on-primary);
+  }
+
+  /* Inside a screen (the ribbon of the document editor): words only, in a row. */
+  .inline {
+    flex-flow: row wrap;
+    gap: var(--space-1);
+  }
+  .inline .tab {
+    flex: none;
+    justify-content: center;
+    min-height: var(--target);
+    padding: var(--space-1) var(--space-3);
+    font-size: 1rem;
+  }
+  .inline .tab:hover {
+    background: var(--surface-2);
+  }
+  .inline .tab[aria-selected="true"] {
+    box-shadow: inset 0 -0.1875rem 0 var(--primary);
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  @media (max-width: 40rem) {
+    .inline .tab {
+      padding-inline: var(--space-2);
     }
   }
 </style>

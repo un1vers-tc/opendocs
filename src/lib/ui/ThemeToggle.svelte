@@ -43,13 +43,13 @@
     border: 1px solid transparent;
     border-radius: var(--radius);
     background: transparent;
-    color: var(--on-rail);
+    color: var(--text-muted);
     font-size: 0.875rem;
     line-height: 1.2;
     text-align: center;
     cursor: pointer;
   }
   .rail:hover {
-    background: var(--rail-on);
+    background: var(--surface-2);
   }
 </style>

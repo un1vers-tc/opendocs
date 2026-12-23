@@ -54,6 +54,8 @@ export const es = {
     allDocuments: "Todos los documentos",
     templates: "Plantillas de Word",
     recent: "Últimos documentos",
+    seeAll: "Ver todos",
+    seeAllLabel: "Ver todos los documentos",
     /** Money on the home screen. */
     money: {
       title: "Tu dinero",
@@ -115,6 +117,8 @@ export const es = {
       rectificada: "Corregida con {n}",
       vencida: "Vencida",
       lista: "Lista para emitir",
+      /** In the short list of the home screen. */
+      pendienteShort: "Pendiente",
     },
     columns: {
       number: "Número",
@@ -1278,7 +1282,18 @@ export const es = {
         "La conexión con {host} no va cifrada: otra persona de tu red podría leer el texto y la clave. Úsalo solo en tu propia red.",
     },
     appearance: "Apariencia",
-    appearanceHelp: "Elige entre tema claro y tema oscuro.",
+    appearanceHelp: "Elige los colores y el tamaño de las letras en este dispositivo.",
+    color: "Color de la aplicación",
+    colors: {
+      morado: "Morado",
+      azul: "Azul",
+      verde: "Verde",
+      rojo: "Rojo",
+      rosa: "Rosa",
+      naranja: "Naranja",
+      grafito: "Gris oscuro",
+    },
+    colorNow: "Color de la aplicación: {color}.",
     legal: "Aviso sobre facturación",
     /** Mandatory notice (docs/COMPLIANCE.md §2). Do not reword. */
     verifactuNotice: "opendocx genera plantillas. Consulta con tu gestor su uso para facturar.",

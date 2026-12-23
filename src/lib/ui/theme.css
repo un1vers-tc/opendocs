@@ -1,109 +1,80 @@
 /*
- * opendocx look. Purple is the main colour, with the yellow of a measuring tape
- * for the one thing done most: a new invoice. Each kind of document has its own
- * colour, like the sheets of a carbon-copy invoice book («talonario») and like
- * plasterboard itself (blue, green, pink). Colour is never the only sign.
+ * opendocx look: white sheets on a tinted page, one strong button, drawings and
+ * rounded corners. Purple is the main colour; colors.css has the others that can
+ * be chosen in Ajustes.
  *
  * What is pressed is filled and has no outline; what is written in has one.
  *
  * Every pair used for text meets WCAG 1.4.3 (4.5:1) and every UI boundary
- * meets 1.4.11 (3:1) in both themes; src/lib/ui/contrast.test.ts enforces it.
+ * meets 1.4.11 (3:1) in every theme; src/lib/ui/contrast.test.ts enforces it.
+ *
+ * --bg: sheets, dialogs and fields · --surface: the page behind them ·
+ * --surface-2: buttons and what is selected · --surface-3: under the pointer ·
+ * --border: outline of what is written in · --line: separators inside a sheet
+ * (decoration, with no minimum contrast).
  */
 @font-face {
-  font-family: "Rubik Variable";
+  font-family: "Figtree Variable";
   font-display: swap;
   font-weight: 300 900;
-  src: url("@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff2") format("woff2-variations");
+  src: url("@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2") format("woff2-variations");
 }
 
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  /* Sheets, dialogs and fields. */
   --bg: #ffffff;
-  /* The page behind the sheets. */
-  --surface: #f3f0f9;
-  /* Buttons and what is selected; surface-3 is under the pointer. */
-  --surface-2: #e4dbf5;
-  --surface-3: #d3c5ee;
-  --text: #221938;
-  --text-muted: #5a5070;
-  /* Outline of what can be written in or chosen. */
-  --border: #857b9b;
-  /* Separators inside a sheet: decoration, so with no minimum contrast. */
-  --line: #ddd6ea;
-  --primary: #5b2bb3;
-  --primary-hover: #452089;
+  --surface: #f4f3f9;
+  --surface-2: #e8e4fe;
+  --surface-3: #d7cffa;
+  --line: #e5e3ee;
+  --border: #817c95;
+  --text: #201a36;
+  --text-muted: #56516b;
+  --primary: #5e22bb;
+  --primary-hover: #471291;
   --on-primary: #ffffff;
-  --primary-text: #4d2499;
-  --focus: #33146e;
-  --ok: #14603a;
-  --ok-bg: #d9f2e2;
-  --warn: #7a3d00;
-  --warn-bg: #ffe9bd;
+  --primary-text: #5316a8;
+  --focus: #370177;
+  --ok: #12603a;
+  --ok-bg: #dcf3e5;
+  --warn: #7d3f00;
+  --warn-bg: #ffedcc;
   --danger: #ab1b28;
-  --danger-bg: #fde3e4;
-  --rail: #2b1457;
-  --rail-on: #3d2173;
-  --on-rail: #eee7fb;
-  --accent: #ffc531;
-  --on-accent: #2b1457;
-  /* Kinds of document: factura uses --primary. */
-  --quote: #17588c;
-  --quote-bg: #dbebf8;
-  --note: #14603f;
-  --note-bg: #d9f0e4;
-  --corrective: #9c2450;
-  --corrective-bg: #fbe1ea;
-  --on-kind: #ffffff;
-  /* The copies under the top sheet of the invoice book. */
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b2bb3' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  --copy-1: #f7bfd0;
-  --copy-2: #ffd977;
+  --danger-bg: #fde4e5;
+  --shadow: 0 0.5rem 1.75rem rgb(40 30 70 / 0.14);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235316a8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #221a33;
-  --surface: #171122;
-  --surface-2: #382b54;
-  --surface-3: #493970;
-  --text: #f4f0fb;
-  --text-muted: #c0b6d4;
-  --border: #9389aa;
-  --line: #3b2f55;
-  --primary: #bfa6f8;
-  --primary-hover: #d5c4fc;
-  --on-primary: #1f0f40;
-  --primary-text: #cdb9fb;
-  --focus: #ffd66b;
+  --bg: #1e1c2a;
+  --surface: #12101a;
+  --surface-2: #36304f;
+  --surface-3: #493f6c;
+  --line: #333042;
+  --border: #908ba8;
+  --text: #f2f1f9;
+  --text-muted: #bbb7ce;
+  --primary: #baa8ff;
+  --primary-hover: #d2c9fe;
+  --on-primary: #180e30;
+  --primary-text: #ccc1fe;
+  --focus: #e5e0ff;
   --ok: #8fe0b1;
   --ok-bg: #143a27;
   --warn: #ffd08a;
   --warn-bg: #44290a;
   --danger: #ffb0b0;
   --danger-bg: #4a1720;
-  --rail: #0f0a19;
-  --rail-on: #2b2043;
-  --on-rail: #e6dff5;
-  --accent: #ffc531;
-  --on-accent: #2b1457;
-  --quote: #9bcdf3;
-  --quote-bg: #14324a;
-  --note: #8edcb8;
-  --note-bg: #123a2a;
-  --corrective: #f8aac3;
-  --corrective-bg: #481a2c;
-  --on-kind: #1b1230;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cdb9fb' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  --copy-1: #a35a72;
-  --copy-2: #a88230;
+  --shadow: 0 0.5rem 1.75rem rgb(0 0 0 / 0.5);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ccc1fe' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 :root {
-  /* Buttons and fields are rounded; sheets of paper hardly are. */
-  --radius: 0.625rem;
-  --radius-sheet: 0.375rem;
+  /* Buttons and fields; sheets are rounder. */
+  --radius: 0.875rem;
+  --radius-sheet: 1.25rem;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 1rem;
@@ -113,9 +84,8 @@
   --target: 2.75rem;
   /* Height of the bar at the bottom of a phone (App.svelte). */
   --bar: 0px;
-  /* Rubik (OFL): square with rounded corners, like a sheet of plasterboard. */
-  --font: "Rubik Variable", system-ui, -apple-system, "Segoe UI", Roboto,
-    "Noto Sans", "Liberation Sans", Arial, sans-serif;
+  --font: "Figtree Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
+    "Liberation Sans", Arial, sans-serif;
 }
 
 *,
@@ -159,8 +129,8 @@ h2,
 h3 {
   line-height: 1.2;
   margin: 0 0 var(--space-3);
-  font-weight: 750;
-  letter-spacing: -0.01em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -247,7 +217,7 @@ summary > svg {
 .card,
 .sheet {
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--radius-sheet);
   padding: var(--space-4);
   margin-bottom: var(--space-3);
@@ -442,7 +412,11 @@ li {
    in rem, so the phone's own font size still applies. */
 @media (max-width: 40rem) {
   h2 {
-    font-size: 1.625rem;
+    font-size: 1.875rem;
+  }
+  .card,
+  .sheet {
+    padding: var(--space-3);
   }
   .btn-big {
     width: 100%;

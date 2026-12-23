@@ -70,3 +70,12 @@ export function documentState(
   if (doc.archived) parts.push(f.states.archivado);
   return parts.join(" · ");
 }
+
+/** The state in one or two words, for the short list of the home screen. */
+export function shortState(doc: Parameters<typeof documentState>[0], today = todayIso()): string {
+  if (doc.status === "borrador") return f.states.borrador;
+  if (isOverdue(doc, today)) return f.states.vencida;
+  if (doc.kind === "rectificativa") return f.states.emitida;
+  if (doc.kind !== "factura") return doc.invoiced ? f.states.facturado : f.states.finalizado;
+  return doc.payment_status === "pagada" ? f.states.pagada : f.states.pendienteShort;
+}

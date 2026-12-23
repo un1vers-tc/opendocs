@@ -325,7 +325,7 @@
 {#if saved?.at === "main"}<SavedFile path={saved.path} {phone} />{/if}
 {#if fiscal}<p class="locked">{t.locked}</p>{/if}
 
-<div class="sheet paper {doc.kind}">
+<div class="sheet paper">
 <div class="parties">
   <section aria-labelledby="view-issuer">
     <h3 id="view-issuer">{t.issuer}</h3>
@@ -552,16 +552,6 @@
   /* The document as it is on paper, with the colour of its kind at the top. */
   .paper {
     padding: var(--space-4) clamp(var(--space-3), 4vw, var(--space-5));
-    border-top: 0.375rem solid var(--primary);
-  }
-  .paper.presupuesto {
-    border-top-color: var(--quote);
-  }
-  .paper.albaran {
-    border-top-color: var(--note);
-  }
-  .paper.rectificativa {
-    border-top-color: var(--corrective);
   }
   .paper section {
     margin-bottom: var(--space-4);

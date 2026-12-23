@@ -2,6 +2,7 @@
   import { wantedDocument } from "../lib/navigate.svelte";
   import { es } from "../lib/i18n/es";
   import type { IconName } from "../lib/ui/Icon.svelte";
+  import { isNarrow } from "../lib/ui/narrow.svelte";
   import Tabs from "../lib/ui/Tabs.svelte";
   import ThemeToggle from "../lib/ui/ThemeToggle.svelte";
   import Toaster from "../lib/ui/Toaster.svelte";
@@ -18,15 +19,6 @@
     { id: "editor", label: es.tabs.editor, icon: "doc" },
     { id: "ajustes", label: es.tabs.ajustes, icon: "settings" },
   ];
-
-  /** Narrow: the sections go in a row at the bottom (same width as in the styles). */
-  const narrow = typeof matchMedia === "function" ? matchMedia("(max-width: 40rem)") : null;
-  let vertical = $state(!narrow?.matches);
-  $effect(() => {
-    const update = () => (vertical = !narrow?.matches);
-    narrow?.addEventListener("change", update);
-    return () => narrow?.removeEventListener("change", update);
-  });
 
   let selected = $state<TabId>("facturas");
 
@@ -70,7 +62,7 @@
   <div class="shell">
   <header class="rail">
     <h1>{es.app.name}</h1>
-    <Tabs {tabs} bind:selected label={es.tabs.label} {vertical} />
+    <Tabs {tabs} bind:selected label={es.tabs.label} vertical={!isNarrow()} />
     <div class="tools"><ThemeToggle rail /></div>
   </header>
 
@@ -102,44 +94,36 @@
 <style>
   .shell {
     display: grid;
-    grid-template-columns: 7rem minmax(0, 1fr);
+    grid-template-columns: 7.25rem minmax(0, 1fr);
     min-height: 100vh;
   }
 
   .rail {
-    --focus: var(--accent);
     position: sticky;
     top: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-4);
     height: 100vh;
     overflow-y: auto;
-    padding: var(--space-3) 0 var(--space-3) var(--space-2);
-    background: var(--rail);
-    color: var(--on-rail);
-  }
-  /* Inside the edge, which would cut it. */
-  .rail :global(:focus-visible) {
-    outline-offset: -3px;
+    padding: var(--space-4) var(--space-2) var(--space-3);
+    background: var(--bg);
   }
 
   h1 {
     margin: 0;
-    padding-inline-end: var(--space-2);
+    color: var(--primary-text);
     font-size: 1.25rem;
-    font-weight: 800;
     text-align: center;
   }
 
   .tools {
     margin-top: auto;
-    padding-inline-end: var(--space-2);
   }
 
   main {
     width: 100%;
-    max-width: 76rem;
+    max-width: 78rem;
     margin: 0 auto;
     padding: var(--space-4) var(--space-4) 5rem;
   }
@@ -159,14 +143,10 @@
       top: auto;
       bottom: 0;
       z-index: 20;
-      --focus: var(--primary-hover);
       height: auto;
-      padding: 0 var(--space-2) env(safe-area-inset-bottom, 0px);
+      padding: 0.125rem var(--space-2) calc(0.125rem + env(safe-area-inset-bottom, 0px));
       overflow: visible;
       border-top: 1px solid var(--line);
-      border-radius: 1.25rem 1.25rem 0 0;
-      background: var(--bg);
-      box-shadow: 0 -0.25rem 1.25rem rgb(43 20 87 / 0.12);
     }
     h1 {
       position: absolute;
@@ -183,10 +163,10 @@
     }
     main {
       flex: 1;
-      padding: var(--space-3) var(--space-3) var(--space-4);
+      padding: var(--space-4) var(--space-3);
     }
     :global(:root:has(.rail)) {
-      --bar: 4.375rem;
+      --bar: 4.5rem;
     }
   }
   /* With the keyboard up there is no room for it: it waits at the end of the page. */

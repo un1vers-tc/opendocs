@@ -5,6 +5,8 @@
   import { es } from "../../lib/i18n/es";
   import { formatEuros } from "../../lib/money";
   import Table, { type Column } from "../../lib/ui/Table.svelte";
+  import { isNarrow } from "../../lib/ui/narrow.svelte";
+  import DocumentRows from "./DocumentRows.svelte";
   import KindMark from "./KindMark.svelte";
   import { documentName } from "./labels";
   import StateChip from "./StateChip.svelte";
@@ -29,6 +31,9 @@
   ];
 </script>
 
+{#if isNarrow()}
+  <div class="sheet"><DocumentRows label={caption} {rows} {onopen} {empty} full /></div>
+{:else}
 <Table {caption} {hideCaption} {columns} {rows} {empty}>
   {#snippet cell(doc, column)}
     {#if column.key === "number"}
@@ -49,9 +54,13 @@
     {/if}
   {/snippet}
 </Table>
+{/if}
 
 
 <style>
+  .sheet {
+    padding: var(--space-1) var(--space-2);
+  }
   .name {
     display: inline-flex;
     align-items: center;

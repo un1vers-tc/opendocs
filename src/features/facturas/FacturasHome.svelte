@@ -13,9 +13,9 @@
   import type { DocKind, DocumentSummary } from "../../lib/api/types";
   import { es } from "../../lib/i18n/es";
   import { formatEuros } from "../../lib/money";
-  import Icon from "../../lib/ui/Icon.svelte";
+  import Icon, { type IconName } from "../../lib/ui/Icon.svelte";
   import TalonarioLine from "../sync/TalonarioLine.svelte";
-  import DocumentTable from "./DocumentTable.svelte";
+  import DocumentRows from "./DocumentRows.svelte";
 
   interface Props {
     oncreate: (kind: DocKind) => void;
@@ -27,7 +27,13 @@
 
   let { oncreate, onopen, onnavigate, onmoney }: Props = $props();
   const f = es.facturas;
-  const RECENT = 5;
+  const RECENT = 6;
+  const places: { to: HomeTarget; name: "allDocuments" | "clients" | "catalogue" | "templates"; icon: IconName }[] = [
+    { to: "documents", name: "allDocuments", icon: "documents" },
+    { to: "clients", name: "clients", icon: "clients" },
+    { to: "catalogue", name: "catalogue", icon: "prices" },
+    { to: "templates", name: "templates", icon: "template" },
+  ];
   let recent = $state<DocumentSummary[]>([]);
   let money = $state<MoneySummary | null>(null);
   /** Delivery notes still to be invoiced. */
@@ -50,347 +56,228 @@
 <section aria-labelledby="facturas-title">
   <h2 id="facturas-title" tabindex="-1">{f.title}</h2>
 
-  <!-- Three sheets of an invoice book: the stub with its colour, the holes, the sheet. -->
-  <div class="book">
-    <button type="button" class="leaf new" onclick={() => oncreate("factura")}>
-      <span class="stub"><Icon name="add" size={2.25} stroke={3} /></span>
-      <span class="words">{f.newInvoice}</span>
+  <div class="create">
+    <button type="button" class="btn btn-primary new" onclick={() => oncreate("factura")}>
+      <Icon name="add" size={1.375} stroke={2.75} />{f.newInvoice}
     </button>
-    <button type="button" class="leaf quote" onclick={() => oncreate("presupuesto")}>
-      <span class="stub"><Icon name="quote" size={1.625} /></span>
-      <span class="words">{f.newQuote}</span>
+    <button type="button" class="btn" onclick={() => oncreate("presupuesto")}>
+      <Icon name="quote" />{f.newQuote}
     </button>
-    <button type="button" class="leaf note" onclick={() => oncreate("albaran")}>
-      <span class="stub"><Icon name="note" size={1.625} /></span>
-      <span class="words">{f.newDeliveryNote}</span>
+    <button type="button" class="btn" onclick={() => oncreate("albaran")}>
+      <Icon name="note" />{f.newDeliveryNote}
     </button>
   </div>
 
-  <ul class="places">
-    <li>
-      <button type="button" class="btn" onclick={() => onnavigate("documents")}>
-        <Icon name="documents" />{f.allDocuments}
-      </button>
-    </li>
-    <li>
-      <button type="button" class="btn" onclick={() => onnavigate("clients")}>
-        <Icon name="clients" />{f.clients}
-      </button>
-    </li>
-    <li>
-      <button type="button" class="btn" onclick={() => onnavigate("catalogue")}>
-        <Icon name="prices" />{f.catalogue}
-      </button>
-    </li>
-    <li>
-      <button type="button" class="btn" onclick={() => onnavigate("templates")}>
-        <Icon name="template" />{f.templates}
-      </button>
-    </li>
-  </ul>
-
-  {#if money && (money.pending_count > 0 || money.quarter_count > 0)}
-    <section class="money" aria-label={f.money.title}>
-      <button type="button" class="figure" onclick={() => onmoney?.("pending")}>
-        <span>{f.money.pending}</span>
-        <strong>{formatEuros(money.pending_cents)}</strong>
-        <span class="detail">{plural(f.money.invoices, money.pending_count)}</span>
-      </button>
-      {#if money.overdue_count > 0}
-        <button type="button" class="figure overdue" onclick={() => onmoney?.("overdue")}>
-          <span class="late"><Icon name="warn" size={1.125} /> {f.money.overdue}</span>
-          <strong>{formatEuros(money.overdue_cents)}</strong>
-          <span class="detail">{plural(f.money.overdueInvoices, money.overdue_count)}</span>
+  <div class="columns">
+    <div class="money">
+      {#if money && (money.pending_count > 0 || money.quarter_count > 0)}
+        <section class="group" aria-label={f.money.title}>
+          <button type="button" class="line" onclick={() => onmoney?.("pending")}>
+            <Icon name="money" size={1.375} />
+            <span class="name">{f.money.pending}<small>{plural(f.money.invoices, money.pending_count)}</small></span>
+            <strong>{formatEuros(money.pending_cents)}</strong>
+          </button>
+          {#if money.overdue_count > 0}
+            <button type="button" class="line overdue" onclick={() => onmoney?.("overdue")}>
+              <Icon name="warn" size={1.375} />
+              <span class="name">{f.money.overdue}<small>{plural(f.money.overdueInvoices, money.overdue_count)}</small></span>
+              <strong>{formatEuros(money.overdue_cents)}</strong>
+            </button>
+          {/if}
+          <p class="line">
+            <Icon name="invoice" size={1.375} />
+            <span class="name">{f.money.quarter}<small>{f.money.noVat.replace("{iva}", formatEuros(money.quarter_iva_cents))}</small></span>
+            <strong>{formatEuros(money.quarter_base_cents)}</strong>
+          </p>
+        </section>
+      {/if}
+      {#if notes > 0}
+        <button type="button" class="group line notes" onclick={() => onnavigate("notes")}>
+          <Icon name="note" size={1.375} />
+          <span class="name">{plural(f.money.notes, notes)}</span>
+          <Icon name="go" />
         </button>
       {/if}
-      <p class="figure">
-        <span>{f.money.quarter}</span>
-        <strong>{formatEuros(money.quarter_base_cents)}</strong>
-        <span class="detail">{f.money.noVat.replace("{iva}", formatEuros(money.quarter_iva_cents))}</span>
-      </p>
+      <TalonarioLine />
+    </div>
+
+    <section class="group recent" aria-labelledby="recent-title">
+      <div class="head">
+        <h3 id="recent-title">{f.recent}</h3>
+        {#if recent.length > 0}
+          <button type="button" class="link-button" aria-label={f.seeAllLabel} onclick={() => onnavigate("documents")}>
+            {f.seeAll}
+          </button>
+        {/if}
+      </div>
+      <DocumentRows labelledby="recent-title" rows={recent} {onopen} empty={f.noDocuments} />
     </section>
-  {/if}
-  {#if notes > 0}
-    <button type="button" class="notes" onclick={() => onnavigate("notes")}>
-      <Icon name="note" size={1.5} />
-      <span>{plural(f.money.notes, notes)}</span>
-      <Icon name="go" />
-    </button>
-  {/if}
 
-  <TalonarioLine />
-
-  <h3>{f.recent}</h3>
-  <DocumentTable caption={f.recent} hideCaption rows={recent} {onopen} empty={f.noDocuments} />
+    <ul class="group places">
+      {#each places as place (place.to)}
+        <li>
+          <button type="button" class="line" onclick={() => onnavigate(place.to)}>
+            <Icon name={place.icon} size={1.375} />
+            <span class="name">{f[place.name]}</span>
+            <Icon name="go" />
+          </button>
+        </li>
+      {/each}
+    </ul>
+  </div>
 </section>
 
 <style>
-  .book {
+  .create {
     display: grid;
-    grid-template-columns: 1.7fr 1fr 1fr;
-    align-items: stretch;
-    gap: var(--space-3);
+    grid-template-columns: 1.6fr 1fr 1fr;
+    gap: 0.75rem;
     margin-bottom: var(--space-4);
   }
-  .leaf {
-    --hole: 0.4375rem;
-    display: grid;
-    grid-template-columns: 4rem minmax(0, 1fr);
-    min-height: 7.5rem;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sheet);
+  .create .btn {
+    min-height: 4rem;
+    border-radius: 1.125rem;
+    font-size: 1.125rem;
+  }
+  .create .btn:not(.new) {
     background: var(--bg);
-    font-size: 1.3125rem;
+  }
+  .create .btn:not(.new):hover {
+    background: var(--surface-3);
+  }
+  .create .new {
+    font-size: 1.375rem;
     font-weight: 700;
-    line-height: 1.2;
-    text-align: start;
-    cursor: pointer;
   }
-  .leaf:active {
-    transform: translateY(2px);
-  }
-  .stub {
-    position: relative;
+
+  /* Computer: the documents at the left; money and places at the right. */
+  .columns {
     display: grid;
-    place-items: center;
-    border-radius: calc(var(--radius-sheet) - 1px) 0 0 calc(var(--radius-sheet) - 1px);
-    background: var(--kind);
-    color: var(--on-kind);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "recent money" "recent places";
+    align-items: start;
+    gap: var(--space-3);
   }
-  /* The holes where the sheet is torn from the stub: the page is seen through them. */
-  .stub::after {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    inset-inline-end: calc(var(--hole) / -2);
-    width: var(--hole);
-    background: radial-gradient(circle, var(--surface) calc(var(--hole) / 2 - 0.5px), transparent calc(var(--hole) / 2))
-      center / var(--hole) calc(var(--hole) * 1.9) round;
+  .money {
+    grid-area: money;
+    display: grid;
+    gap: var(--space-3);
   }
-  .words {
-    align-self: center;
-    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-    overflow-wrap: anywhere;
-  }
-  .quote {
-    --kind: var(--quote);
-  }
-  .note {
-    --kind: var(--note);
-  }
-  .quote,
-  .note {
-    border-color: var(--line);
-  }
-  .quote:hover {
-    background: var(--quote-bg);
-  }
-  .note:hover {
-    background: var(--note-bg);
-  }
-  /* The invoice is the top of the pile: its pink and yellow copies show under it. */
-  .new {
-    --kind: var(--accent);
-    --on-kind: var(--on-accent);
-    grid-template-columns: 6rem minmax(0, 1fr);
-    background: var(--primary);
-    color: var(--on-primary);
-    font-size: 2.125rem;
-    font-weight: 800;
-    letter-spacing: -0.015em;
-    box-shadow:
-      0 0.375rem 0 -1px var(--copy-1),
-      0 0.75rem 0 -2px var(--copy-2);
-  }
-  .new:hover {
-    background: var(--primary-hover);
+  .recent {
+    grid-area: recent;
   }
   .places {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin: 0 0 var(--space-4);
-    padding: 0;
+    grid-area: places;
+  }
+  .group {
+    margin: 0;
+    padding: 0.375rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sheet);
+    background: var(--bg);
     list-style: none;
   }
-  .places .btn {
-    min-height: 3.25rem;
-  }
-
-  /* One strip with the money, like the foot of an invoice. */
-  .money {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: 1px;
-    margin-bottom: var(--space-3);
-    overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sheet);
-    background: var(--line);
-  }
-  .figure {
+  .line {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
+    gap: 0.875rem;
+    width: 100%;
+    max-width: none;
+    min-height: 3.625rem;
     margin: 0;
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-2) 0.75rem;
     border: 0;
-    background: var(--bg);
-    font-weight: 600;
-    line-height: 1.35;
+    border-radius: var(--radius);
+    background: none;
+    line-height: 1.3;
     text-align: start;
   }
-  button.figure {
+  button.line {
     cursor: pointer;
   }
-  button.figure:hover {
+  button.line:hover {
     background: var(--surface-2);
   }
-  .money :focus-visible {
-    outline-offset: -4px;
+  button.line:focus-visible {
+    outline-offset: -3px;
   }
-  .figure strong {
-    font-size: 2.125rem;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    line-height: 1.2;
-    font-variant-numeric: tabular-nums;
+  .line > :global(svg) {
+    flex: none;
+    color: var(--primary-text);
   }
-  .detail {
+  .line > .name ~ :global(svg) {
     color: var(--text-muted);
-    font-size: 1rem;
+  }
+  .name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.9375rem;
     font-weight: 400;
   }
+  .line strong {
+    font-size: 1.1875rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
   .overdue,
-  .overdue .detail {
+  .overdue small,
+  .overdue > :global(svg) {
     color: var(--warn);
   }
-  .figure.overdue {
-    background: var(--warn-bg);
+  button.notes {
+    padding: 0.875rem 1.125rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sheet);
+    background: var(--surface-2);
+    color: var(--primary-text);
   }
-  .late {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375em;
+  button.notes:hover {
+    background: var(--surface-3);
   }
-
-  .notes {
+  .head {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    width: 100%;
-    min-height: 3.5rem;
-    margin-bottom: var(--space-3);
-    padding: var(--space-2) var(--space-4);
-    border: 1px solid transparent;
-    border-radius: var(--radius);
-    background: var(--note-bg);
-    color: var(--note);
-    font-weight: 650;
-    text-align: start;
-    cursor: pointer;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-1) 0.75rem 0;
   }
-  .notes:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+  .head h3 {
+    margin: 0;
   }
-  .notes span {
-    flex: 1;
-  }
-  .notes :global(svg) {
-    flex: none;
-  }
-  h3 {
-    margin-top: var(--space-4);
-    margin-bottom: var(--space-2);
+  .recent :global(.muted) {
+    padding: 0 0.75rem;
   }
 
-  @media (max-width: 62rem) {
-    .book {
+  @media (max-width: 60rem) {
+    .columns {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      grid-template-areas: "money" "recent" "places";
+    }
+    .create {
       grid-template-columns: 1fr 1fr;
     }
-    .new {
+    .create .new {
       grid-column: 1 / -1;
-      margin-bottom: 0.5rem;
+      min-height: 4.25rem;
     }
   }
   @media (max-width: 40rem) {
-    .book {
-      gap: var(--space-2);
-      /* One column when the text is very large. */
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-    }
-    .new {
-      grid-template-columns: min(5rem, 24%) minmax(0, 1fr);
-      font-size: 1.75rem;
-      min-height: 6rem;
-    }
-    .new .words {
-      padding-inline: var(--space-3) var(--space-2);
-    }
-    /* Very large text: the cross stays inside the stub. */
-    .new .stub :global(svg) {
-      max-width: 70%;
-    }
-    .quote,
-    .note {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: 2.75rem 1fr;
-      min-height: 6rem;
-      font-size: 1.125rem;
-    }
-    .quote .stub,
-    .note .stub {
-      border-radius: calc(var(--radius-sheet) - 1px) calc(var(--radius-sheet) - 1px) 0 0;
-    }
-    .quote .stub::after,
-    .note .stub::after {
-      inset: auto 0 calc(var(--hole) / -2);
-      width: auto;
-      height: var(--hole);
-      background-size: calc(var(--hole) * 1.9) var(--hole);
-    }
-    .quote .words,
-    .note .words {
-      padding: var(--space-3) var(--space-2) var(--space-2);
-      text-align: center;
-    }
-    /* Two columns while they fit (one with very large text), so the latest
-       documents are seen sooner. */
-    .places {
-      display: grid;
+    /* Two columns while they fit (one with very large text). */
+    .create {
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
     }
-    .places .btn {
-      width: 100%;
-      height: 100%;
-      min-height: 4rem;
-      justify-content: flex-start;
-      gap: 0.5rem;
-      padding: var(--space-2);
-      border-color: var(--line);
-      background: var(--bg);
-      color: var(--text);
-      font-size: 0.9375rem;
-      text-align: start;
-    }
-    .places .btn:hover {
-      background: var(--surface-2);
-    }
-    /* The drawing on a tile of its own. */
-    .places .btn :global(svg) {
-      box-sizing: content-box;
-      padding: 0.4375rem;
-      border-radius: 0.5rem;
-      background: var(--surface-2);
-      color: var(--primary-text);
-    }
-    .figure {
-      padding: var(--space-2) var(--space-3);
-    }
-    .figure strong {
-      font-size: 1.75rem;
+    .create .btn:not(.new) {
+      padding-inline: var(--space-2);
+      font-size: 1.0625rem;
     }
   }
 </style>

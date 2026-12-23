@@ -2,6 +2,7 @@
   import { es } from "../../lib/i18n/es";
   import ThemeToggle from "../../lib/ui/ThemeToggle.svelte";
   import SyncSettings from "../sync/SyncSettings.svelte";
+  import ColorPicker from "./ColorPicker.svelte";
   import AiSettings from "./AiSettings.svelte";
   import BackupSettings from "./BackupSettings.svelte";
   import IssuerSettings from "./IssuerSettings.svelte";
@@ -32,6 +33,7 @@
     <h3>{es.ajustes.appearance}</h3>
     <p class="muted">{es.ajustes.appearanceHelp}</p>
     <ThemeToggle />
+    <ColorPicker />
     <TextSizePicker />
   </div>
 

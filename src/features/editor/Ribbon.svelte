@@ -143,7 +143,7 @@
 </script>
 
 <div class="ribbon">
-  <Tabs {tabs} bind:selected label={es.editor.ribbon} />
+  <Tabs inline {tabs} bind:selected label={es.editor.ribbon} />
 
   <div role="tabpanel" id="panel-rb-inicio" aria-labelledby="tab-rb-inicio" hidden={selected !== "rb-inicio"}>
     <div class="toolbar" role="toolbar" aria-label={es.editor.tabs.inicio} use:roving>

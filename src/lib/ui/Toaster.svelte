@@ -3,7 +3,7 @@
   import Icon from "./Icon.svelte";
   import { dismiss, getToasts, pause, resume } from "./toast.svelte";
 
-  const icons = { info: "go", ok: "ok", error: "warn" } as const;
+  const icons = { info: "remind", ok: "ok", error: "warn" } as const;
 </script>
 
 <!--
@@ -26,7 +26,7 @@
 >
   {#each getToasts() as toast (toast.id)}
     <div class="toast toast-{toast.kind}">
-      <Icon name={icons[toast.kind]} />
+      <span class="drawing"><Icon name={icons[toast.kind]} size={1.375} /></span>
       <span class="toast-text" aria-hidden="true">{toast.text}</span>
       <button
         type="button"
@@ -44,16 +44,17 @@
 </section>
 
 <style>
+  /* Computer: at the corner. Phone: at the top, like the messages of the phone itself. */
   .toaster {
     position: fixed;
-    inset-inline: var(--space-3);
-    /* Clear of the phone's navigation bar when drawn edge to edge (0 on desktop). */
-    bottom: calc(var(--space-3) + var(--bar) + env(safe-area-inset-bottom, 0px));
+    inset-inline-end: var(--space-4);
+    bottom: var(--space-4);
     z-index: 50;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-end;
     gap: var(--space-2);
+    width: min(27rem, calc(100vw - 2 * var(--space-3)));
     pointer-events: none;
   }
 
@@ -61,46 +62,82 @@
     pointer-events: auto;
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    max-width: min(40rem, 100%);
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-    background: var(--rail);
-    color: var(--on-rail);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.75rem 0.5rem 0.75rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sheet);
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: var(--shadow);
     font-weight: 600;
-    --focus: var(--accent);
+    line-height: 1.35;
+    animation: arrive 260ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(1.5rem) scale(0.97);
+    }
   }
 
-  .toast :global(svg) {
+  .drawing {
+    display: grid;
     flex: none;
-    color: var(--accent);
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--primary-text);
   }
-  .toast .toast-close :global(svg) {
-    color: inherit;
+  .toast-ok .drawing {
+    background: var(--ok-bg);
+    color: var(--ok);
   }
-
   .toast-error {
+    border-color: var(--danger);
+  }
+  .toast-error .drawing {
     background: var(--danger-bg);
     color: var(--danger);
-    border-color: var(--danger);
-    --focus: var(--danger);
   }
-  .toast-error :global(svg) {
-    color: inherit;
+
+  .toast-text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .toast-close {
+    display: grid;
+    flex: none;
+    place-items: center;
     min-width: var(--target);
     min-height: var(--target);
     border: 0;
-    border-radius: var(--radius);
+    border-radius: 50%;
     background: transparent;
-    color: inherit;
+    color: var(--text-muted);
     cursor: pointer;
   }
 
   .toast-close:hover {
-    background: rgb(128 110 170 / 0.35);
+    background: var(--surface-2);
+  }
+
+  @media (max-width: 40rem) {
+    .toaster {
+      inset-inline: var(--space-2);
+      top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
+      bottom: auto;
+      width: auto;
+    }
+    @keyframes arrive {
+      from {
+        opacity: 0;
+        transform: translateY(-1.5rem) scale(0.97);
+      }
+    }
   }
 </style>

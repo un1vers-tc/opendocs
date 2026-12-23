@@ -31,10 +31,13 @@
   .chip :global(svg) {
     flex: none;
   }
+  .wait,
   .late {
     background: var(--warn-bg);
     color: var(--warn);
-    font-weight: 750;
+  }
+  .late {
+    font-weight: 800;
   }
   .paid {
     background: var(--ok-bg);

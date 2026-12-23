@@ -602,7 +602,7 @@
 
   </div>
 
-  <div class="bill sheet {doc.kind}">
+  <div class="bill sheet">
   <section aria-labelledby="totals-title" class="totals">
     <h3 id="totals-title">{t.totals}</h3>
     {#if built.sums}
@@ -782,16 +782,6 @@
     top: var(--space-3);
     max-height: calc(100vh - 2 * var(--space-3));
     overflow-y: auto;
-    border-top: 0.375rem solid var(--primary);
-  }
-  .bill.presupuesto {
-    border-top-color: var(--quote);
-  }
-  .bill.albaran {
-    border-top-color: var(--note);
-  }
-  .bill.rectificativa {
-    border-top-color: var(--corrective);
   }
   @media (max-width: 68rem) {
     .work {
