@@ -30,6 +30,7 @@
     type Talonario,
   } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
   import Field from "../../lib/ui/Field.svelte";
@@ -248,7 +249,7 @@
 
   {#if alerts.length > 0}
     <section class="alerts" aria-labelledby="sync-alerts-title">
-      <h4 id="sync-alerts-title"><span aria-hidden="true">⚠️</span> {t.alertsTitle}</h4>
+      <h4 id="sync-alerts-title"><Icon name="warn" /> {t.alertsTitle}</h4>
       <p>{blocking ? t.alertsBlocking : t.alertsHelp}</p>
       <ul>
         {#each alerts as alert (alert.id)}
@@ -299,7 +300,7 @@
             {#if device.holds_talonario}· <span aria-hidden="true">📒</span> {t.holdsTalonario}{/if}
           </p>
           {#if device.replaced_by}
-            <p class="replaced"><span aria-hidden="true">⚠️</span> {fill(t.replaced, { nombre: device.replaced_by })}</p>
+            <p class="replaced"><Icon name="warn" /> {fill(t.replaced, { nombre: device.replaced_by })}</p>
           {:else}
             <p class="muted">
               {device.last_sync_at ? fill(t.lastSync, { fecha: when(device.last_sync_at) }) : t.neverSynced}

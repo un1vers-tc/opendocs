@@ -108,7 +108,7 @@
     width: 100%;
     max-height: 50vh;
     object-fit: cover;
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: #000;
   }

@@ -21,6 +21,7 @@
   import { savedMessage } from "../../lib/api/saved";
   import { isPhone } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
   import Field from "../../lib/ui/Field.svelte";
@@ -235,7 +236,7 @@
 <h2 tabindex="-1">{f.templates}</h2>
 <p>{t.intro}</p>
 
-<section aria-labelledby="templates-import">
+<section class="sheet" aria-labelledby="templates-import">
   <h3 id="templates-import">{t.importTitle}</h3>
   <form bind:this={form} onsubmit={submit} novalidate>
     <Field label={t.file} hint={t.fileHint} required error={errors.template_file || null}>
@@ -268,7 +269,7 @@
   </form>
 </section>
 
-<section aria-labelledby="templates-map">
+<section class="sheet" aria-labelledby="templates-map">
   <h3 id="templates-map">{t.map.title}</h3>
   <p>{t.map.intro}</p>
   <Button id="templates-map-open" big {busy} onclick={() => (mapping = true)}>{t.map.start}</Button>
@@ -276,21 +277,21 @@
 
 {#if result}
   {@const r = result.report}
-  <section aria-labelledby="templates-result" class="result">
+  <section class="sheet result" aria-labelledby="templates-result">
     <h3 id="templates-result" bind:this={resultHeading} tabindex="-1">{named(t.reportTitle, result.name)}</h3>
     {#if r.missing.length + r.unknown.length + r.misplaced.length === 0}
-      <p><span aria-hidden="true">✔</span> {t.allGood}</p>
+      <p><Icon name="ok" /> {t.allGood}</p>
     {:else}
       {#if r.missing.length > 0}
-        <p><span aria-hidden="true">⚠</span> {t.missing}</p>
+        <p><Icon name="warn" /> {t.missing}</p>
         <p class="tags">{braces(r.missing)}</p>
       {/if}
       {#if r.unknown.length > 0}
-        <p><span aria-hidden="true">⚠</span> {t.unknown}</p>
+        <p><Icon name="warn" /> {t.unknown}</p>
         <p class="tags">{braces(r.unknown)}</p>
       {/if}
       {#if r.misplaced.length > 0}
-        <p><span aria-hidden="true">⚠</span> {t.misplaced}</p>
+        <p><Icon name="warn" /> {t.misplaced}</p>
         <p class="tags">{braces(r.misplaced)}</p>
       {/if}
       <p>{t.fixHint}</p>
@@ -306,11 +307,11 @@
       {#if column.key === "name"}
         {template.name}
         {#if template.missing.length > 0}
-          <span class="lacks"><span aria-hidden="true">⚠</span> {t.lacksData}</span>
+          <span class="lacks"><Icon name="warn" /> {t.lacksData}</span>
         {/if}
       {:else if column.key === "use"}
         {#if template.is_default}
-          <span class="in-use"><span aria-hidden="true">✔</span> {t.inUse}</span>
+          <span class="in-use"><Icon name="ok" /> {t.inUse}</span>
         {:else}
           <Button {busy} aria-label={named(t.useThisLabel, template.name)} onclick={() => useTemplate(template)}>
             {t.useThis}
@@ -339,7 +340,7 @@
   {#if saved?.at === "list"}<SavedFile path={saved.path} {phone} />{/if}
 </section>
 
-<section aria-labelledby="templates-example">
+<section class="sheet" aria-labelledby="templates-example">
   <h3 id="templates-example">{t.exampleTitle}</h3>
   <p>{t.exampleText}</p>
   <Button {busy} onclick={() => saveDotx(null)}>{t.exampleButton}</Button>
@@ -377,15 +378,13 @@
 
 <style>
   section {
-    margin-top: var(--space-4);
+    margin-top: var(--space-3);
   }
   .file {
     min-height: var(--target);
   }
   .result {
-    padding: var(--space-3);
-    border: 2px solid var(--border);
-    border-radius: var(--radius);
+    border-color: var(--border);
   }
   .tags {
     font-family: monospace;

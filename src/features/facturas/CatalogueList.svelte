@@ -131,8 +131,7 @@
 <h2 tabindex="-1">{f.catalogue}</h2>
 <p>{t.intro}</p>
 <p>
-  <Button variant="primary" onclick={() => edit(null)}>
-    <span aria-hidden="true">➕</span>
+  <Button icon="add" variant="primary" onclick={() => edit(null)}>
     {t.add}
   </Button>
 </p>

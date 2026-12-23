@@ -29,6 +29,8 @@
     rowHeader?: boolean;
     cell: Snippet<[T, Column]>;
     empty?: string;
+    /** Already on a sheet: without its own. */
+    plain?: boolean;
   }
 
   let {
@@ -39,6 +41,7 @@
     rowHeader = true,
     cell,
     empty = es.ui.emptyTable,
+    plain = false,
   }: Props = $props();
 
   const uid = $props.id();
@@ -49,7 +52,7 @@
 {:else}
   <!-- A scrollable region must be focusable so it can be scrolled with the keyboard. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <div class="scroll" role="region" aria-labelledby="{uid}-caption" tabindex="0">
+  <div class="scroll" class:plain role="region" aria-labelledby="{uid}-caption" tabindex="0">
     <!-- svelte-ignore a11y_no_redundant_roles -->
     <table role="table">
       <caption id="{uid}-caption" class:sr-only={hideCaption}>{caption}</caption>
@@ -90,9 +93,22 @@
 
 <style>
   .scroll {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sheet);
+    background: var(--bg);
     overflow-x: auto;
     max-width: 100%;
     container-type: inline-size;
+  }
+  .plain {
+    border-width: 0;
+    border-radius: 0;
+  }
+  .plain :is(th, td):first-child {
+    padding-inline-start: 0;
+  }
+  .plain :is(th, td):last-child {
+    padding-inline-end: 0;
   }
   .label {
     display: none;
@@ -104,17 +120,26 @@
   }
   caption {
     text-align: left;
-    font-weight: 600;
-    padding-bottom: var(--space-2);
+    font-weight: 700;
+    padding: var(--space-3) var(--space-3) var(--space-1);
   }
   th,
   td {
     text-align: left;
     padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     vertical-align: middle;
   }
   thead th {
+    border-bottom-color: var(--border);
+    color: var(--text-muted);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  tbody tr:hover {
     background: var(--surface);
   }
   tbody th {
@@ -142,10 +167,11 @@
       white-space: nowrap;
     }
     tbody tr {
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      margin-bottom: var(--space-2);
+      border-bottom: 1px solid var(--line);
       padding-block: var(--space-2);
+    }
+    tbody tr:last-child {
+      border-bottom: 0;
     }
     tbody th,
     tbody td {
@@ -164,4 +190,5 @@
       font-weight: 600;
       margin-inline-end: var(--space-2);
     }
-  }</style>
+  }
+</style>

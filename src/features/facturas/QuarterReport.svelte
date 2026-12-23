@@ -60,7 +60,7 @@
     });
 </script>
 
-<section class="report" aria-labelledby="{uid}-title">
+<section class="sheet report" aria-labelledby="{uid}-title">
   <h3 id="{uid}-title">{t.title}</h3>
   <p class="muted" id="{uid}-help">{t.help}</p>
   <div class="row">
@@ -88,10 +88,7 @@
 
 <style>
   .report {
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: var(--space-3) var(--space-4);
-    margin: var(--space-4) 0 0;
+    margin-top: var(--space-3);
   }
   .row {
     display: flex;
@@ -109,7 +106,7 @@
   .control {
     min-height: var(--target);
     padding: var(--space-2) var(--space-3);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg);
   }
@@ -120,11 +117,6 @@
     border: 0;
     padding: 0;
     margin: 0;
-  }
-  legend {
-    font-weight: 600;
-    padding: 0;
-    margin-bottom: var(--space-1);
   }
   .choice {
     display: flex;

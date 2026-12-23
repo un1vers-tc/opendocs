@@ -14,6 +14,7 @@
   } from "../../lib/api/facturas";
   import { es } from "../../lib/i18n/es";
   import { formatPercent, parseScaled } from "../../lib/numbers";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Field from "../../lib/ui/Field.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
@@ -167,7 +168,7 @@
         {/each}
         {#if errors.irpf_options}
           <p id="irpf-options-error" class="error">
-            <span aria-hidden="true">⚠</span>
+            <Icon name="warn" />
             <span class="sr-only">{es.ui.errorPrefix}</span>
             {errors.irpf_options}
           </p>
@@ -223,16 +224,6 @@
   h3 {
     font-size: 1.125rem;
     margin-bottom: var(--space-2);
-  }
-  fieldset {
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: var(--space-3) var(--space-4);
-    margin: 0 0 var(--space-3);
-  }
-  legend {
-    font-weight: 700;
-    padding: 0 var(--space-2);
   }
   .row {
     display: flex;

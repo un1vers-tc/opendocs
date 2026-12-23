@@ -17,6 +17,7 @@
   import { errorMessage, toApiError } from "../../lib/api/errors";
   import { displayDate, todayIso } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
   import Field from "../../lib/ui/Field.svelte";
@@ -188,7 +189,7 @@
   {#if last !== undefined}
     {#if needsReminder(last)}
       <p class="remind" role="status">
-        <span aria-hidden="true">⚠️</span>
+        <Icon name="warn" />
         {last === null ? t.never : `${fill(t.last, { fecha: dateOf(last) })} ${t.remind}`}
       </p>
     {:else if last !== null}
@@ -265,7 +266,7 @@
       {/if}
       {#if info.invoices_only_here > 0}
         <p class="remind" role="alert">
-          <span aria-hidden="true">⚠️</span>
+          <Icon name="warn" />
           {fill(t.onlyHere, { n: info.invoices_only_here })}
         </p>
       {/if}

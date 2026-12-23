@@ -80,7 +80,7 @@
   dialog {
     max-width: min(40rem, calc(100vw - 2rem));
     width: 100%;
-    border: 2px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--bg);
     color: var(--text);
@@ -95,7 +95,10 @@
     }
   }
   dialog::backdrop {
-    background: rgb(0 0 0 / 0.5);
+    background: rgb(27 12 58 / 0.6);
+  }
+  h2 {
+    font-size: 1.5rem;
   }
   .actions {
     display: flex;

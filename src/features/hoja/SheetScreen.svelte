@@ -1559,7 +1559,7 @@
 <style>
   .notes {
     padding: var(--space-2) var(--space-3);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-left-width: 6px;
     border-radius: var(--radius);
   }
@@ -1569,16 +1569,6 @@
   }
   .notes ul {
     margin: var(--space-1) 0 var(--space-2);
-  }
-  fieldset {
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    margin: 0 0 var(--space-3);
-    padding: var(--space-2) var(--space-3);
-  }
-  legend {
-    font-weight: 700;
-    padding: 0 var(--space-1);
   }
   .screen {
     display: flex;
@@ -1607,7 +1597,7 @@
     width: 100%;
     min-height: var(--target);
     padding: var(--space-1) var(--space-2);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg);
   }
@@ -1648,7 +1638,7 @@
     min-height: 2.25rem;
     width: auto;
     padding: var(--space-1) var(--space-2);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg);
   }
@@ -1729,7 +1719,7 @@
   .scroller {
     max-height: 65vh;
     overflow: auto;
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
   }
   /* Fixed layout: the browser does not measure every cell again when the

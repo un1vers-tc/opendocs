@@ -5,6 +5,7 @@
   what is still missing to issue it.
 -->
 <script lang="ts">
+  import Icon from "../../lib/ui/Icon.svelte";
   import { focusLater } from "../../lib/ui/focusLater";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { errorMessage, fieldMessage } from "../../lib/api/errors";
@@ -40,6 +41,7 @@
   import Field from "../../lib/ui/Field.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import ClientForm from "./ClientForm.svelte";
+  import KindMark from "./KindMark.svelte";
   import { documentName } from "./labels";
 
   /** Focus targets when a delete asks for confirmation (WCAG 2.4.3). */
@@ -451,13 +453,18 @@
 {#if !doc}
   <h2 tabindex="-1">{f.loading}</h2>
 {:else}
+  <div class="heading">
+  <KindMark kind={doc.kind} big />
   <h2 tabindex="-1">{documentName(doc)}</h2>
   <p class="save-state" class:warn={saveState === "invalid" || saveState === "error"}>
-    {#if saveState === "invalid" || saveState === "error"}<span aria-hidden="true">⚠ </span>{/if}
+    {#if saveState === "invalid" || saveState === "error"}<Icon name="warn" />{/if}
     {saveText}
   </p>
+  </div>
 
-  <section aria-labelledby="client-title" bind:this={clientBox}>
+  <div class="work">
+  <div class="data">
+  <section class="sheet" aria-labelledby="client-title" bind:this={clientBox}>
     <h3 id="client-title">{t.client}</h3>
     {#if corrective}
       <p>{doc.client?.name ?? f.noClient}</p>
@@ -471,20 +478,18 @@
         bind:query={clientQuery}
         onselect={(option) => (clientId = option.value)}
       />
-      <Button onclick={() => (newClientOpen = true)}>
-        <span aria-hidden="true">➕</span>
+      <Button icon="add" onclick={() => (newClientOpen = true)}>
         {t.newClient}
       </Button>
       {#if selectedClient}
-        <Button onclick={() => (editClientOpen = true)}>
-          <span aria-hidden="true">✏️</span>
+        <Button icon="edit" onclick={() => (editClientOpen = true)}>
           {t.editClient}
         </Button>
       {/if}
     {/if}
   </section>
 
-  <section aria-labelledby="dates-title" bind:this={datesBox}>
+  <section class="sheet" aria-labelledby="dates-title" bind:this={datesBox}>
     <h3 id="dates-title">{t.dates}</h3>
     <div class="row">
       <Field
@@ -499,7 +504,7 @@
     </div>
   </section>
 
-  <section aria-labelledby="lines-title" bind:this={linesBox}>
+  <section class="sheet" aria-labelledby="lines-title" bind:this={linesBox}>
     <h3 id="lines-title">{t.lines}</h3>
     {#each lines as line, index (line.key)}
       {@const check = built.checks.get(line.key)}
@@ -563,13 +568,12 @@
         </div>
       </fieldset>
     {/each}
-    <Button data-add-line onclick={addLine}>
-      <span aria-hidden="true">➕</span>
+    <Button icon="add" data-add-line onclick={addLine}>
       {t.addLine}
     </Button>
   </section>
 
-  <section aria-labelledby="tax-title">
+  <section class="sheet" aria-labelledby="tax-title">
     <h3 id="tax-title">{t.tax}</h3>
     {#if corrective}
       <p class="muted">{t.ivaFixed}</p>
@@ -596,6 +600,9 @@
     <Field label={t.notes} multiline bind:value={notes} />
   </section>
 
+  </div>
+
+  <div class="bill sheet {doc.kind}">
   <section aria-labelledby="totals-title" class="totals">
     <h3 id="totals-title">{t.totals}</h3>
     {#if built.sums}
@@ -673,6 +680,9 @@
     {/if}
   </p>
 
+  </div>
+  </div>
+
   <Dialog bind:open={issueOpen} title={f.issue.confirmTitle}>
     {#if nextNumber}<p><strong>{f.issue.willGet.replace("{n}", nextNumber)}</strong></p>{/if}
     <p>{doc.kind === "factura" || doc.kind === "rectificativa" ? f.issue.confirmFiscal : f.issue.confirmOther}</p>
@@ -740,34 +750,78 @@
 {/if}
 
 <style>
-  section {
-    margin-bottom: var(--space-4);
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+  .heading > * {
+    margin: 0;
   }
   .save-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375em;
     color: var(--text-muted);
   }
   .save-state.warn {
     color: var(--warn);
     font-weight: 600;
   }
+  /* The data at the left; what it adds up to, always in sight at the right. */
+  .work {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    align-items: start;
+    gap: var(--space-3);
+  }
+  .bill {
+    position: sticky;
+    top: var(--space-3);
+    max-height: calc(100vh - 2 * var(--space-3));
+    overflow-y: auto;
+    border-top: 0.375rem solid var(--primary);
+  }
+  .bill.presupuesto {
+    border-top-color: var(--quote);
+  }
+  .bill.albaran {
+    border-top-color: var(--note);
+  }
+  .bill.rectificativa {
+    border-top-color: var(--corrective);
+  }
+  @media (max-width: 68rem) {
+    .work {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    .bill {
+      position: static;
+      max-height: none;
+    }
+  }
   .row {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-end;
     gap: 0 var(--space-3);
   }
   .row > :global(*) {
-    flex: 1 1 12rem;
+    flex: 1 1 11rem;
     min-width: 0;
   }
-  fieldset {
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: var(--space-3) var(--space-4);
-    margin: 0 0 var(--space-3);
+  /* Each work is a line of the invoice, with a rule under it. */
+  .line {
+    margin-bottom: var(--space-3);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--line);
   }
-  legend {
-    font-weight: 700;
-    padding: 0 var(--space-2);
+  .line legend {
+    color: var(--text-muted);
+    font-weight: 600;
   }
   .line-end {
     display: flex;
@@ -782,11 +836,9 @@
   }
   .totals dl {
     display: grid;
-    grid-template-columns: auto auto;
-    justify-content: start;
-    gap: var(--space-1) var(--space-4);
-    font-size: 1.25rem;
-    margin: 0;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-1) var(--space-3);
+    margin: 0 0 var(--space-3);
   }
   .totals dd {
     margin: 0;
@@ -794,15 +846,43 @@
     font-variant-numeric: tabular-nums;
   }
   .totals .total {
-    font-weight: 700;
-    font-size: 1.5rem;
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border);
+    font-weight: 800;
+    font-size: 1.625rem;
+    letter-spacing: -0.01em;
+  }
+  .totals :is(dt, dd).total {
+    margin-inline: 0;
+  }
+  .totals dl {
+    column-gap: 0;
   }
   .missing {
-    border-left: 4px solid var(--border);
-    padding-left: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+  .missing h3 {
+    font-size: 1.125rem;
+    margin-bottom: var(--space-1);
+  }
+  .missing ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
   .missing li {
     margin-bottom: var(--space-2);
+  }
+  .missing li :global(.btn) {
+    width: 100%;
+    justify-content: flex-start;
+    background: var(--warn-bg);
+    color: var(--warn);
+    text-align: start;
+  }
+  .bill :global(.btn-big) {
+    width: 100%;
   }
   .ready {
     display: flex;
@@ -822,6 +902,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+    margin: 0;
   }
   .confirm {
     font-weight: 600;

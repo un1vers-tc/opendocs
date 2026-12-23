@@ -1,6 +1,7 @@
 import type { DocumentSummary } from "../../lib/api/types";
 import { todayIso } from "../../lib/dates";
 import { es } from "../../lib/i18n/es";
+import type { IconName } from "../../lib/ui/Icon.svelte";
 
 const f = es.facturas;
 
@@ -32,11 +33,15 @@ export function isOverdue(
   );
 }
 
-/** Icon shown before the state (decorative: the words say it all). */
-export function stateIcon(doc: DocumentSummary, today = todayIso()): string {
-  if (isOverdue(doc, today)) return "⚠";
-  if (doc.kind !== "factura" || doc.status !== "emitida") return "";
-  return doc.payment_status === "pagada" ? "✔" : "⏳";
+/** Look of the state (decoration: the words say it all). */
+export function stateLook(
+  doc: Parameters<typeof isOverdue>[0],
+  today = todayIso(),
+): { tone: "draft" | "late" | "wait" | "paid" | "done"; icon: IconName | null } {
+  if (doc.status === "borrador") return { tone: "draft", icon: "edit" };
+  if (isOverdue(doc, today)) return { tone: "late", icon: "warn" };
+  if (doc.kind !== "factura") return { tone: "done", icon: null };
+  return doc.payment_status === "pagada" ? { tone: "paid", icon: "ok" } : { tone: "wait", icon: "clock" };
 }
 
 /** State in words (never shown by colour alone). */

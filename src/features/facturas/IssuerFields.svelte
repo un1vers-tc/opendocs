@@ -87,17 +87,6 @@
 </fieldset>
 
 <style>
-  fieldset {
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: var(--space-3) var(--space-4);
-    margin: 0 0 var(--space-4);
-  }
-  legend {
-    font-weight: 700;
-    font-size: 1.25rem;
-    padding: 0 var(--space-2);
-  }
   .row {
     display: flex;
     flex-wrap: wrap;

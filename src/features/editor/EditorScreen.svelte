@@ -800,7 +800,7 @@
     width: 100%;
     min-height: var(--target);
     padding: var(--space-1) var(--space-2);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg);
     font-size: 1.25rem;
@@ -1035,7 +1035,7 @@
   .zoom select {
     min-height: 2rem;
     padding: 0 var(--space-1);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg);
     color: var(--text);

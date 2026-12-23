@@ -45,7 +45,6 @@ export const es = {
   facturas: {
     title: "Facturas y albaranes",
     newInvoice: "Nueva factura",
-    intro: "Crea facturas, presupuestos y albaranes y guárdalos en Word o PDF.",
     comingSoon: "Esta pantalla llegará en la próxima versión.",
     loading: "Cargando…",
     newQuote: "Nuevo presupuesto",

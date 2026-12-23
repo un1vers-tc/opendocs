@@ -12,6 +12,7 @@
   import { es } from "../../lib/i18n/es";
   import { takeWantedDocument } from "../../lib/navigate.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
   import CatalogueList from "./CatalogueList.svelte";
   import ClientList from "./ClientList.svelte";
   import DocumentList from "./DocumentList.svelte";
@@ -82,7 +83,7 @@
   {:else}
     <nav aria-label={f.title}>
       <button type="button" class="btn back" onclick={home}>
-        <span aria-hidden="true">←</span>
+        <Icon name="back" />
         {f.back}
       </button>
     </nav>

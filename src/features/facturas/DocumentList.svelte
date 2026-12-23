@@ -6,6 +6,7 @@
   import type { DocKind, DocStatus, DocumentSummary, PaymentStatus } from "../../lib/api/types";
   import { todayIso } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
+  import Icon from "../../lib/ui/Icon.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import DocumentTable from "./DocumentTable.svelte";
   import OpenDocumentFile from "./OpenDocumentFile.svelte";
@@ -96,9 +97,9 @@
 </fieldset>
 
 {#if overdue > 0}
-  <p class="overdue">
-    <span aria-hidden="true">⚠</span>
-    {overdue === 1 ? t.overdueOne : t.overdue.replace("{n}", String(overdue))}
+  <p class="note-warn">
+    <Icon name="warn" />
+    <strong>{overdue === 1 ? t.overdueOne : t.overdue.replace("{n}", String(overdue))}</strong>
   </p>
 {/if}
 
@@ -116,14 +117,7 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--space-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: var(--space-3) var(--space-4);
     margin: 0 0 var(--space-3);
-  }
-  legend {
-    font-weight: 700;
-    padding: 0 var(--space-2);
   }
   .filters label {
     display: flex;
@@ -134,7 +128,7 @@
   .control {
     min-height: var(--target);
     padding: var(--space-2) var(--space-3);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg);
   }
@@ -149,9 +143,5 @@
     width: 1.25rem;
     height: 1.25rem;
     accent-color: var(--primary);
-  }
-  .overdue {
-    font-weight: 700;
-    color: var(--warn);
   }
 </style>

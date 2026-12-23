@@ -7,6 +7,7 @@
   import { errorMessage } from "../../lib/api/errors";
   import { bringTalonario, syncStatus, talonario, SYNC_CHANGED, type SyncStatus, type Talonario } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
 
@@ -56,7 +57,7 @@
 
 {#if (status?.blocking_alerts ?? 0) > 0}
   <p class="line warn" role="status">
-    <span aria-hidden="true">⚠️</span> {t.alertsTitle}: {t.alertsBlocking} ({es.tabs.ajustes} → {t.title})
+    <Icon name="warn" /> {t.alertsTitle}: {t.alertsBlocking} ({es.tabs.ajustes} → {t.title})
   </p>
 {/if}
 {#if talon && shown}

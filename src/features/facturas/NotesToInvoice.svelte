@@ -60,8 +60,8 @@
 {/if}
 {#each clients ?? [] as client (client.client_id)}
   {@const notes = chosen(client)}
-  <fieldset>
-    <legend>{client.client_name}</legend>
+  <fieldset class="sheet">
+    <legend class="who">{client.client_name}</legend>
     <ul>
       {#each client.notes as note (note.id)}
         <li>
@@ -87,18 +87,13 @@
 {/each}
 
 <style>
-  fieldset {
-    margin: 0 0 var(--space-4);
-    padding: var(--space-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
-  legend {
-    padding: 0 var(--space-2);
+  .who {
+    float: inline-start;
+    width: 100%;
     font-size: 1.25rem;
-    font-weight: 700;
   }
   ul {
+    clear: both;
     margin: 0 0 var(--space-3);
     padding: 0;
     list-style: none;
@@ -110,7 +105,7 @@
     gap: 0 var(--space-3);
     min-height: var(--target);
     padding: var(--space-1) 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     cursor: pointer;
   }
   .name {

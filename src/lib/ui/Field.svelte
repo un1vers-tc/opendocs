@@ -17,6 +17,7 @@
   import type { Snippet } from "svelte";
   import type { HTMLInputAttributes } from "svelte/elements";
   import { es } from "../i18n/es";
+  import Icon from "./Icon.svelte";
 
   interface Props extends Omit<HTMLInputAttributes, "value" | "children"> {
     label: string;
@@ -86,7 +87,7 @@
   {/if}
   {#if error}
     <p id={errorId} class="error">
-      <span aria-hidden="true">⚠</span>
+      <Icon name="warn" />
       <span class="sr-only">{es.ui.errorPrefix}</span>
       {error}
     </p>
@@ -117,16 +118,19 @@
   .field :global(.control) {
     min-height: var(--target);
     padding: var(--space-2) var(--space-3);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg);
     width: 100%;
   }
   .has-error :global(.control) {
     border-color: var(--danger);
-    border-width: 3px;
+    box-shadow: inset 0 0 0 2px var(--danger);
   }
   .error {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.375em;
     margin: 0;
     color: var(--danger);
     font-weight: 600;

@@ -73,7 +73,7 @@
   <p>{t.intro}</p>
   <p class="muted">{t.privacy}</p>
 
-  <form bind:this={form} onsubmit={submit} novalidate>
+  <form class="sheet" bind:this={form} onsubmit={submit} novalidate>
     <IssuerFields bind:issuer {errors} />
 
     <fieldset class="choices" aria-describedby="irpf-hint">
@@ -106,16 +106,5 @@
 <style>
   .wizard {
     max-width: 44rem;
-  }
-  fieldset {
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: var(--space-3) var(--space-4);
-    margin: 0 0 var(--space-4);
-  }
-  legend {
-    font-weight: 700;
-    font-size: 1.25rem;
-    padding: 0 var(--space-2);
   }
 </style>

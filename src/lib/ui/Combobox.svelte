@@ -14,6 +14,7 @@
 
 <script lang="ts">
   import { es } from "../i18n/es";
+  import Icon from "./Icon.svelte";
   import { matchesQuery } from "../text";
 
   interface Props {
@@ -158,7 +159,7 @@
   <p class="sr-only" role="status">{expanded && query ? status : ""}</p>
   {#if error}
     <p id="{uid}-error" class="error">
-      <span aria-hidden="true">⚠</span>
+      <Icon name="warn" />
       <span class="sr-only">{es.ui.errorPrefix}</span>
       {error}
     </p>
@@ -189,7 +190,7 @@
   .control {
     min-height: var(--target);
     padding: var(--space-2) var(--space-3);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg);
     width: 100%;
@@ -210,7 +211,7 @@
     max-height: 16rem;
     overflow-y: auto;
     background: var(--bg);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
   }
   li {

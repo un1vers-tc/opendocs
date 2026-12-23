@@ -60,6 +60,7 @@
   import { aiRun } from "../../lib/api/ai";
   import { errorMessage } from "../../lib/api/errors";
   import { es } from "../../lib/i18n/es";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
@@ -144,7 +145,7 @@
 >
   <p role="status" class:waiting={phase === "sending"}>{said}</p>
   <div role="alert">
-    {#if phase === "error"}<p class="error"><span aria-hidden="true">⚠</span> {failure}</p>{/if}
+    {#if phase === "error"}<p class="error"><Icon name="warn" /> {failure}</p>{/if}
   </div>
   {#if phase === "preview" && pick}
     {#if task === "correct"}

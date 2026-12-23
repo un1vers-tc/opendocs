@@ -13,6 +13,7 @@
   import type { CellChoice, RowInfo, TemplateMap } from "../../lib/export/mapping";
   import { templateMissing } from "../../lib/export/templateNeeds";
   import { es } from "../../lib/i18n/es";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Field from "../../lib/ui/Field.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
@@ -448,7 +449,7 @@
     {#if missing.length === 0}
       <p><span aria-hidden="true">✔</span> {m.nothingMissing}</p>
     {:else}
-      <p><span aria-hidden="true">⚠</span> {m.stillMissing} {describe(missing)}.</p>
+      <p><Icon name="warn" /> {m.stillMissing} {describe(missing)}.</p>
     {/if}
     <Button {busy} aria-disabled={!map.canUndo || undefined} onclick={undo}>{m.undo}</Button>
   </section>
@@ -480,7 +481,7 @@
   .control {
     min-height: var(--target);
     padding: var(--space-2) var(--space-3);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg);
     color: inherit;
@@ -493,7 +494,7 @@
   .preview {
     max-height: 70vh;
     overflow: auto;
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: #fff;
     color: #000;
@@ -539,7 +540,7 @@
   }
   .still {
     padding: var(--space-3);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
   }
   .actions {

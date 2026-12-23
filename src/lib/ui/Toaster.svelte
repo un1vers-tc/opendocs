@@ -1,8 +1,9 @@
 <script lang="ts">
   import { es } from "../i18n/es";
+  import Icon from "./Icon.svelte";
   import { dismiss, getToasts, pause, resume } from "./toast.svelte";
 
-  const icons = { info: "ℹ️", ok: "✅", error: "⚠️" } as const;
+  const icons = { info: "go", ok: "ok", error: "warn" } as const;
 </script>
 
 <!--
@@ -25,7 +26,7 @@
 >
   {#each getToasts() as toast (toast.id)}
     <div class="toast toast-{toast.kind}">
-      <span aria-hidden="true">{icons[toast.kind]}</span>
+      <Icon name={icons[toast.kind]} />
       <span class="toast-text" aria-hidden="true">{toast.text}</span>
       <button
         type="button"
@@ -36,7 +37,7 @@
           if (event.key === "Escape") dismiss(toast.id);
         }}
       >
-        <span aria-hidden="true">✕</span>
+        <Icon name="close" />
       </button>
     </div>
   {/each}
@@ -47,7 +48,7 @@
     position: fixed;
     inset-inline: var(--space-3);
     /* Clear of the phone's navigation bar when drawn edge to edge (0 on desktop). */
-    bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--space-3) + var(--bar) + env(safe-area-inset-bottom, 0px));
     z-index: 50;
     display: flex;
     flex-direction: column;
@@ -63,19 +64,30 @@
     gap: var(--space-2);
     max-width: min(40rem, 100%);
     padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-    background: var(--surface-2);
-    color: var(--text);
-    border: 2px solid var(--border);
+    background: var(--rail);
+    color: var(--on-rail);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     font-weight: 600;
+    --focus: var(--accent);
+  }
+
+  .toast :global(svg) {
+    flex: none;
+    color: var(--accent);
+  }
+  .toast .toast-close :global(svg) {
+    color: inherit;
   }
 
   .toast-error {
+    background: var(--danger-bg);
+    color: var(--danger);
     border-color: var(--danger);
+    --focus: var(--danger);
   }
-
-  .toast-ok {
-    border-color: var(--ok);
+  .toast-error :global(svg) {
+    color: inherit;
   }
 
   .toast-close {
@@ -84,10 +96,11 @@
     border: 0;
     border-radius: var(--radius);
     background: transparent;
+    color: inherit;
     cursor: pointer;
   }
 
   .toast-close:hover {
-    background: var(--surface);
+    background: rgb(128 110 170 / 0.35);
   }
 </style>

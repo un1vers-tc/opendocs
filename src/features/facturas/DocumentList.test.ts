@@ -75,7 +75,7 @@ describe("documents list", () => {
     expect((screen.getByLabelText(t.payment) as HTMLSelectElement).value).toBe("vencidas");
     expect(sentFilters.at(-1)).toMatchObject({ payment: "pendiente" });
     const cell = screen.getByRole("button", { name: "Factura 2026-001" }).closest("tr");
-    expect(cell?.textContent).toContain("⚠");
+    expect(cell?.querySelector(".chip.late svg")).toBeTruthy();
     expect(cell?.textContent).toContain(es.facturas.states.vencida);
   });
 

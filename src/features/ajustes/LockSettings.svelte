@@ -256,16 +256,6 @@
     flex-wrap: wrap;
     gap: var(--space-2);
   }
-  fieldset {
-    border: none;
-    padding: 0;
-    margin: var(--space-3) 0 0;
-  }
-  legend {
-    font-weight: 700;
-    padding: 0;
-    margin-bottom: var(--space-1);
-  }
   .code {
     font-family: var(--font-mono, monospace);
     font-size: 1.75rem;

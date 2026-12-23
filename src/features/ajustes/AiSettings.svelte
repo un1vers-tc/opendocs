@@ -9,6 +9,7 @@
   import { errorMessage, fieldMessage, toApiError } from "../../lib/api/errors";
   import { displayDate } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
   import Field from "../../lib/ui/Field.svelte";
@@ -117,7 +118,7 @@
   <p class="muted">{t.format}</p>
   <p><strong>{statusText}</strong></p>
   {#if insecureText}
-    <p class="warning"><span aria-hidden="true">⚠</span> {insecureText}</p>
+    <p class="warning"><Icon name="warn" /> {insecureText}</p>
   {/if}
 
   <form bind:this={form} onsubmit={submit} novalidate>
@@ -180,7 +181,7 @@
       {/each}
     </ul>
     {#if insecureText}
-      <p class="warning"><span aria-hidden="true">⚠</span> {insecureText}</p>
+      <p class="warning"><Icon name="warn" /> {insecureText}</p>
     {/if}
     <p><strong>{t.consentNever}</strong></p>
   </div>

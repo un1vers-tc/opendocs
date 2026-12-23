@@ -7,6 +7,7 @@
   import { readBlob, storeLogo } from "../../lib/api/files";
   import { es } from "../../lib/i18n/es";
   import { resizeToPng } from "../../lib/image";
+  import Icon from "../../lib/ui/Icon.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
 
   let { hash = $bindable() }: { hash: string | null } = $props();
@@ -88,7 +89,7 @@
   />
   {#if error}
     <p id="{uid}-error" class="error">
-      <span aria-hidden="true">⚠</span>
+      <Icon name="warn" />
       <span class="sr-only">{es.ui.errorPrefix}</span>
       {error}
     </p>

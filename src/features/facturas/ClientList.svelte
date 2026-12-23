@@ -94,8 +94,7 @@
 <h2 tabindex="-1">{es.facturas.clients}</h2>
 
 <p>
-  <Button variant="primary" onclick={() => edit(null)}>
-    <span aria-hidden="true">➕</span>
+  <Button icon="add" variant="primary" onclick={() => edit(null)}>
     {t.add}
   </Button>
 </p>

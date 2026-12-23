@@ -8,6 +8,7 @@
   import { errorMessage } from "../../lib/api/errors";
   import { importDocumentFile, type DocumentImport } from "../../lib/api/portable";
   import { es } from "../../lib/i18n/es";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Field from "../../lib/ui/Field.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
@@ -79,7 +80,7 @@
   }
 </script>
 
-<section aria-labelledby="{uid}-title" class="open-file">
+<section aria-labelledby="{uid}-title" class="sheet open-file">
   <h3 id="{uid}-title">{t.title}</h3>
   <form onsubmit={submit} novalidate>
     <Field label={t.file} hint={t.hint} required {error}>
@@ -101,7 +102,7 @@
   {#if done}
     {@const result = done.result}
     <p bind:this={resultText} tabindex="-1" class:warn={result.outcome === "copied_as_draft"}>
-      {#if result.outcome === "copied_as_draft"}<span aria-hidden="true">⚠</span>{/if}
+      {#if result.outcome === "copied_as_draft"}<Icon name="warn" />{/if}
       {done.text}
     </p>
     <Button big onclick={() => onopen(result.id)}>
@@ -112,7 +113,7 @@
 
 <style>
   .open-file {
-    margin-top: var(--space-5);
+    margin-top: var(--space-4);
   }
   .control {
     min-height: var(--target);

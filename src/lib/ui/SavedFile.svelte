@@ -10,6 +10,7 @@
   import { isPhone } from "../api/sync";
   import { es } from "../i18n/es";
   import Button from "./Button.svelte";
+  import Icon from "./Icon.svelte";
   import { announce } from "./toast.svelte";
 
   interface Props {
@@ -40,8 +41,8 @@
 
 <div class="saved">
   <p>
-    <span aria-hidden="true">✅</span>
-    {t.title} <strong>{fileNameOf(path)}</strong>
+    <Icon name="ok" size={1.5} />
+    <span>{t.title} <strong>{fileNameOf(path)}</strong></span>
   </p>
   <div class="saved-actions">
     {#if phone}
@@ -59,10 +60,18 @@
   .saved {
     margin-block: var(--space-3);
     padding: var(--space-3);
-    border: 2px solid var(--ok);
+    border: 1px solid transparent;
     border-radius: var(--radius);
+    background: var(--ok-bg);
+    color: var(--ok);
+  }
+  .saved :global(svg) {
+    flex: none;
   }
   .saved p {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     margin: 0 0 var(--space-2);
     overflow-wrap: anywhere;
   }

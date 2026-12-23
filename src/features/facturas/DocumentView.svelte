@@ -28,12 +28,15 @@
   import { es } from "../../lib/i18n/es";
   import { formatEuros } from "../../lib/money";
   import { formatMilli, formatPercent } from "../../lib/numbers";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
   import Field from "../../lib/ui/Field.svelte";
   import SavedFile from "../../lib/ui/SavedFile.svelte";
   import Table, { type Column } from "../../lib/ui/Table.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
+  import KindMark from "./KindMark.svelte";
+  import StateChip from "./StateChip.svelte";
   import { documentName, documentState, isOverdue } from "./labels";
   import SendDialog from "./SendDialog.svelte";
   import { missingFor } from "../../lib/export/templateNeeds";
@@ -274,13 +277,16 @@
   }
 </script>
 
-<h2 tabindex="-1">{documentName(doc)}</h2>
-<p class="summary">
-  <strong class="amount">{formatEuros(doc.total_cents)}</strong>
-  <span>{documentState(doc, todayIso())}</span>
-</p>
+<div class="heading">
+  <KindMark kind={doc.kind} big />
+  <h2 tabindex="-1">{documentName(doc)}</h2>
+  <p class="summary">
+    <strong class="amount">{formatEuros(doc.total_cents)}</strong>
+    <StateChip {doc} />
+  </p>
+</div>
 {#if overdue}
-  <p class="overdue-note"><span aria-hidden="true">⚠</span> <strong>{es.facturas.filters.overdueBadge}.</strong> {t.overdueNote}</p>
+  <p class="note-warn"><Icon name="warn" /> <span><strong>{es.facturas.filters.overdueBadge}.</strong> {t.overdueNote}</span></p>
 {/if}
 {#if doc.payment_status === "pagada" && doc.paid_at}
   <p>{t.paidOn.replace("{d}", displayDate(doc.paid_at))}</p>
@@ -291,34 +297,35 @@
 
 <!-- What is done with nearly every document comes first, without scrolling. -->
 <div class="actions main-actions">
-  <Button variant="primary" big {busy} aria-describedby={phone ? "view-send-note" : undefined} onclick={savePdf}>
+  <Button variant="primary" icon={phone ? "send" : "save"} big {busy} aria-describedby={phone ? "view-send-note" : undefined} onclick={savePdf}>
     {phone ? t.sendPdf : t.savePdf}
   </Button>
-  {#if !phone}<Button {busy} onclick={() => write("send")}>{t.send}</Button>{/if}
+  {#if !phone}<Button icon="send" {busy} onclick={() => write("send")}>{t.send}</Button>{/if}
   {#if doc.kind === "factura"}
     {#if doc.payment_status === "pagada"}
-      <Button {busy} onclick={markPending}>{t.markPending}</Button>
+      <Button icon="undo" {busy} onclick={markPending}>{t.markPending}</Button>
     {:else}
-      <Button {busy} onclick={askPayment}>{t.markPaid}</Button>
-      {#if !doc.rectified_by}<Button {busy} onclick={() => write("reminder")}>{t.remind}</Button>{/if}
+      <Button icon="money" {busy} onclick={askPayment}>{t.markPaid}</Button>
+      {#if !doc.rectified_by}<Button icon="remind" {busy} onclick={() => write("reminder")}>{t.remind}</Button>{/if}
     {/if}
   {:else if doc.kind !== "rectificativa"}
     {#if doc.invoiced_in}
       {@const invoice = doc.invoiced_in}
-      <Button {busy} onclick={() => onopen(invoice.id)}>{t.openInvoice}</Button>
+      <Button icon="invoice" {busy} onclick={() => onopen(invoice.id)}>{t.openInvoice}</Button>
     {:else}
-      <Button {busy} onclick={toInvoice}>{t.toInvoice}</Button>
+      <Button icon="invoice" {busy} onclick={toInvoice}>{t.toInvoice}</Button>
       {#if doc.kind === "albaran" && onnotes}
         <Button {busy} onclick={onnotes}>{t.joinNotes}</Button>
       {/if}
     {/if}
-    <Button {busy} onclick={onedit}>{t.edit}</Button>
+    <Button icon="edit" {busy} onclick={onedit}>{t.edit}</Button>
   {/if}
 </div>
 {#if phone}<p id="view-send-note" class="muted">{t.sendPdfHint}</p>{/if}
 {#if saved?.at === "main"}<SavedFile path={saved.path} {phone} />{/if}
 {#if fiscal}<p class="locked">{t.locked}</p>{/if}
 
+<div class="sheet paper {doc.kind}">
 <div class="parties">
   <section aria-labelledby="view-issuer">
     <h3 id="view-issuer">{t.issuer}</h3>
@@ -364,7 +371,7 @@
 
 <section>
   <h3>{t.lines}</h3>
-  <Table caption={t.lines} hideCaption {columns} {rows}>
+  <Table caption={t.lines} hideCaption plain {columns} {rows}>
     {#snippet cell(line, column)}
       {#if column.key === "description"}
         {line.description}
@@ -404,11 +411,13 @@
   </section>
 {/if}
 
-<section aria-labelledby="view-formats">
+</div>
+
+<section class="sheet" aria-labelledby="view-formats">
   <h3 id="view-formats">{t.formats}</h3>
   <div class="actions">
-    <Button {busy} onclick={saveWord}>{t.saveWord}</Button>
-    <Button {busy} onclick={saveXlsx}>{t.saveXlsx}</Button>
+    <Button icon="doc" {busy} onclick={saveWord}>{t.saveWord}</Button>
+    <Button icon="sheet" {busy} onclick={saveXlsx}>{t.saveXlsx}</Button>
     {#if myTemplate && !templateGaps}
       <Button {busy} aria-describedby="view-template-note" onclick={saveWithTemplate}>
         {t.saveWithTemplate}
@@ -427,7 +436,7 @@
   </div>
   {#if saved?.at === "formats"}<SavedFile path={saved.path} {phone} />{/if}
   {#if templateGaps}
-    <p class="overdue-note"><span aria-hidden="true">⚠</span> {templateGaps}</p>
+    <p class="note-warn"><Icon name="warn" /> <span>{templateGaps}</span></p>
   {:else if myTemplate}
     <p id="view-template-note" class="muted">{t.templateNote.replace("{nombre}", myTemplate.name)}</p>
   {/if}
@@ -439,11 +448,11 @@
   {/if}
 </section>
 
-<section aria-labelledby="view-more">
+<section class="sheet" aria-labelledby="view-more">
   <h3 id="view-more">{t.more}</h3>
   <div class="actions">
     {#if doc.kind !== "rectificativa"}
-      <Button {busy} onclick={() => copy(null)}>{t.duplicate}</Button>
+      <Button icon="copy" {busy} onclick={() => copy(null)}>{t.duplicate}</Button>
     {/if}
     {#if doc.kind === "factura"}
       <Button {busy} onclick={() => ((rectifyOpen = true), (reasonError = null))}>{t.rectify}</Button>
@@ -451,7 +460,7 @@
     {#if doc.invoiced_in}
       <Button {busy} onclick={toInvoice}>{t.toInvoice}</Button>
     {/if}
-    <Button {busy} onclick={toggleArchived}>{doc.archived ? t.unarchive : t.archive}</Button>
+    <Button icon="archive" {busy} onclick={toggleArchived}>{doc.archived ? t.unarchive : t.archive}</Button>
   </div>
 </section>
 
@@ -484,9 +493,9 @@
 
 <Dialog bind:open={rectifyOpen} title={t.rectify}>
   {#if doc.rectified_by}
-    <p class="overdue-note">
-      <span aria-hidden="true">⚠</span>
-      {t.alreadyRectified.replace("{n}", doc.rectified_by)}
+    <p class="note-warn">
+      <Icon name="warn" />
+      <span>{t.alreadyRectified.replace("{n}", doc.rectified_by)}</span>
     </p>
   {/if}
   <p>{t.rectifyHelp}</p>
@@ -503,34 +512,77 @@
 </Dialog>
 
 <style>
-  section {
-    margin-bottom: var(--space-4);
+  .heading {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+  .heading > * {
+    margin: 0;
   }
   .summary {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 var(--space-3);
-    font-size: 1.125rem;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
   }
   .amount {
-    font-size: 1.75rem;
+    font-size: 2.25rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
     font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 52rem) {
+    .heading {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .summary {
+      grid-column: 1 / -1;
+    }
   }
   .main-actions {
     margin-bottom: var(--space-3);
   }
-  .overdue-note {
-    font-size: 1.125rem;
-    color: var(--warn);
-  }
   .locked {
+    color: var(--text-muted);
+  }
+  /* The document as it is on paper, with the colour of its kind at the top. */
+  .paper {
+    padding: var(--space-4) clamp(var(--space-3), 4vw, var(--space-5));
+    border-top: 0.375rem solid var(--primary);
+  }
+  .paper.presupuesto {
+    border-top-color: var(--quote);
+  }
+  .paper.albaran {
+    border-top-color: var(--note);
+  }
+  .paper.rectificativa {
+    border-top-color: var(--corrective);
+  }
+  .paper section {
+    margin-bottom: var(--space-4);
+  }
+  .paper section:last-child {
+    margin-bottom: 0;
+  }
+  .paper h3 {
+    margin-bottom: var(--space-1);
+    color: var(--text-muted);
+    font-size: 1rem;
     font-weight: 600;
+    letter-spacing: 0;
   }
   .parties {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
     gap: 0 var(--space-5);
+  }
+  .parties p {
+    margin: 0;
   }
   .pairs {
     display: grid;
@@ -539,22 +591,21 @@
     gap: var(--space-1) var(--space-4);
     margin: 0;
   }
-  .pairs dt {
-    font-weight: 600;
-  }
   .pairs dd {
     margin: 0;
+    font-variant-numeric: tabular-nums;
   }
   .totals {
+    justify-content: end;
     margin-top: var(--space-3);
-    font-size: 1.25rem;
+    font-size: 1.125rem;
   }
   .totals dd {
     text-align: right;
-    font-variant-numeric: tabular-nums;
   }
   .totals .total {
-    font-weight: 700;
+    padding-top: var(--space-2);
+    font-weight: 800;
     font-size: 1.5rem;
   }
   .actions {

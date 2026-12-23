@@ -330,7 +330,7 @@
   .pick select {
     min-height: var(--target);
     padding: var(--space-1) var(--space-2);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg);
     font-size: 1rem;

@@ -1,11 +1,13 @@
 <!-- Table of documents; the first cell of each row opens the document. -->
 <script lang="ts">
   import type { DocumentSummary } from "../../lib/api/types";
-  import { displayDate, todayIso } from "../../lib/dates";
+  import { displayDate } from "../../lib/dates";
   import { es } from "../../lib/i18n/es";
   import { formatEuros } from "../../lib/money";
   import Table, { type Column } from "../../lib/ui/Table.svelte";
-  import { documentName, documentState, isOverdue, stateIcon } from "./labels";
+  import KindMark from "./KindMark.svelte";
+  import { documentName } from "./labels";
+  import StateChip from "./StateChip.svelte";
 
   interface Props {
     caption: string;
@@ -18,7 +20,6 @@
 
   let { caption, rows, onopen, empty, hideCaption = false }: Props = $props();
   const c = es.facturas.columns;
-  const today = todayIso();
   const columns: Column[] = [
     { key: "number", label: c.number },
     { key: "date", label: c.date },
@@ -31,9 +32,12 @@
 <Table {caption} {hideCaption} {columns} {rows} {empty}>
   {#snippet cell(doc, column)}
     {#if column.key === "number"}
-      <button type="button" class="link-button" onclick={() => onopen(doc.id)}>
-        {documentName(doc)}
-      </button>
+      <span class="name">
+        <KindMark kind={doc.kind} />
+        <button type="button" class="link-button" onclick={() => onopen(doc.id)}>
+          {documentName(doc)}
+        </button>
+      </span>
     {:else if column.key === "date"}
       {displayDate(doc.issue_date)}
     {:else if column.key === "client"}
@@ -41,23 +45,16 @@
     {:else if column.key === "total"}
       {formatEuros(doc.total_cents)}
     {:else}
-      {#if stateIcon(doc, today)}<span
-          class:overdue={isOverdue(doc, today)}
-          class="icon"
-          aria-hidden="true">{stateIcon(doc, today)}</span
-        >{/if}
-      {documentState(doc, today)}
+      <StateChip {doc} />
     {/if}
   {/snippet}
 </Table>
 
 
 <style>
-  .icon {
-    margin-inline-end: 0.25em;
-  }
-  .overdue {
-    font-weight: 700;
-    color: var(--warn);
+  .name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
   }
 </style>

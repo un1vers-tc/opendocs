@@ -131,14 +131,4 @@
     font-size: 1.125rem;
     margin-bottom: var(--space-2);
   }
-  fieldset {
-    border: 1px solid var(--border);
-    border-radius: var(--radius, 0.5rem);
-    padding: var(--space-3);
-    margin: 0 0 var(--space-3);
-  }
-  legend {
-    font-weight: 700;
-    padding: 0 var(--space-1);
-  }
 </style>

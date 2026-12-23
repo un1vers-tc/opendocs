@@ -126,7 +126,7 @@
 
 <style>
   .panel {
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
     padding: var(--space-2) var(--space-3);

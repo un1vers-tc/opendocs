@@ -126,16 +126,6 @@
 </Dialog>
 
 <style>
-  fieldset {
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    margin: 0 0 var(--space-3);
-    padding: var(--space-2) var(--space-3);
-  }
-  legend {
-    font-weight: 700;
-    padding: 0 var(--space-1);
-  }
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));

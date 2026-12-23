@@ -1,47 +1,109 @@
 /*
- * opendocx design tokens. Purple is the main colour.
+ * opendocx look. Purple is the main colour, with the yellow of a measuring tape
+ * for the one thing done most: a new invoice. Each kind of document has its own
+ * colour, like the sheets of a carbon-copy invoice book («talonario») and like
+ * plasterboard itself (blue, green, pink). Colour is never the only sign.
+ *
+ * What is pressed is filled and has no outline; what is written in has one.
+ *
  * Every pair used for text meets WCAG 1.4.3 (4.5:1) and every UI boundary
  * meets 1.4.11 (3:1) in both themes; src/lib/ui/contrast.test.ts enforces it.
  */
+@font-face {
+  font-family: "Rubik Variable";
+  font-display: swap;
+  font-weight: 300 900;
+  src: url("@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff2") format("woff2-variations");
+}
+
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
+  /* Sheets, dialogs and fields. */
   --bg: #ffffff;
-  --surface: #f5f2fa;
-  --surface-2: #ebe5f5;
-  --text: #1d1a24;
-  --text-muted: #5b556b;
-  --border: #867f96;
-  --primary: #6d28d9;
-  --primary-hover: #5b21b6;
+  /* The page behind the sheets. */
+  --surface: #f3f0f9;
+  /* Buttons and what is selected; surface-3 is under the pointer. */
+  --surface-2: #e4dbf5;
+  --surface-3: #d3c5ee;
+  --text: #221938;
+  --text-muted: #5a5070;
+  /* Outline of what can be written in or chosen. */
+  --border: #857b9b;
+  /* Separators inside a sheet: decoration, so with no minimum contrast. */
+  --line: #ddd6ea;
+  --primary: #5b2bb3;
+  --primary-hover: #452089;
   --on-primary: #ffffff;
-  --primary-text: #5b21b6;
-  --focus: #4c1d95;
-  --ok: #166534;
-  --warn: #92400e;
-  --danger: #b91c1c;
+  --primary-text: #4d2499;
+  --focus: #33146e;
+  --ok: #14603a;
+  --ok-bg: #d9f2e2;
+  --warn: #7a3d00;
+  --warn-bg: #ffe9bd;
+  --danger: #ab1b28;
+  --danger-bg: #fde3e4;
+  --rail: #2b1457;
+  --rail-on: #3d2173;
+  --on-rail: #eee7fb;
+  --accent: #ffc531;
+  --on-accent: #2b1457;
+  /* Kinds of document: factura uses --primary. */
+  --quote: #17588c;
+  --quote-bg: #dbebf8;
+  --note: #14603f;
+  --note-bg: #d9f0e4;
+  --corrective: #9c2450;
+  --corrective-bg: #fbe1ea;
+  --on-kind: #ffffff;
+  /* The copies under the top sheet of the invoice book. */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b2bb3' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --copy-1: #f7bfd0;
+  --copy-2: #ffd977;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #15121c;
-  --surface: #211c2d;
-  --surface-2: #2c2540;
-  --text: #f2eff8;
-  --text-muted: #b9b2ca;
-  --border: #8d86a0;
-  --primary: #c4b5fd;
-  --primary-hover: #ddd6fe;
-  --on-primary: #1e1033;
-  --primary-text: #c4b5fd;
-  --focus: #e9d5ff;
-  --ok: #86efac;
-  --warn: #fcd34d;
-  --danger: #fca5a5;
+  --bg: #221a33;
+  --surface: #171122;
+  --surface-2: #382b54;
+  --surface-3: #493970;
+  --text: #f4f0fb;
+  --text-muted: #c0b6d4;
+  --border: #9389aa;
+  --line: #3b2f55;
+  --primary: #bfa6f8;
+  --primary-hover: #d5c4fc;
+  --on-primary: #1f0f40;
+  --primary-text: #cdb9fb;
+  --focus: #ffd66b;
+  --ok: #8fe0b1;
+  --ok-bg: #143a27;
+  --warn: #ffd08a;
+  --warn-bg: #44290a;
+  --danger: #ffb0b0;
+  --danger-bg: #4a1720;
+  --rail: #0f0a19;
+  --rail-on: #2b2043;
+  --on-rail: #e6dff5;
+  --accent: #ffc531;
+  --on-accent: #2b1457;
+  --quote: #9bcdf3;
+  --quote-bg: #14324a;
+  --note: #8edcb8;
+  --note-bg: #123a2a;
+  --corrective: #f8aac3;
+  --corrective-bg: #481a2c;
+  --on-kind: #1b1230;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cdb9fb' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --copy-1: #a35a72;
+  --copy-2: #a88230;
 }
 
 :root {
-  --radius: 0.5rem;
+  /* Buttons and fields are rounded; sheets of paper hardly are. */
+  --radius: 0.625rem;
+  --radius-sheet: 0.375rem;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 1rem;
@@ -49,8 +111,11 @@
   --space-5: 2.5rem;
   /* Minimum pointer target (WCAG 2.5.8 asks 24px; we use 44px). */
   --target: 2.75rem;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Liberation Sans", Arial,
-    sans-serif;
+  /* Height of the bar at the bottom of a phone (App.svelte). */
+  --bar: 0px;
+  /* Rubik (OFL): square with rounded corners, like a sheet of plasterboard. */
+  --font: "Rubik Variable", system-ui, -apple-system, "Segoe UI", Roboto,
+    "Noto Sans", "Liberation Sans", Arial, sans-serif;
 }
 
 *,
@@ -63,7 +128,7 @@ html {
   /* 100% keeps the user's / system font size; all sizes below are in rem. */
   font-size: 100%;
   /* Focused elements scroll clear of the fixed messages at the bottom (WCAG 2.4.11). */
-  scroll-padding-bottom: 8rem;
+  scroll-padding-bottom: calc(8rem + var(--bar));
 }
 
 /* Text size chosen in Ajustes (src/lib/ui/textSize.svelte.ts). */
@@ -83,7 +148,7 @@ body {
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
     env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   min-height: 100vh;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text);
   font-family: var(--font);
   line-height: 1.5;
@@ -92,9 +157,19 @@ body {
 h1,
 h2,
 h3 {
-  line-height: 1.25;
+  line-height: 1.2;
   margin: 0 0 var(--space-3);
+  font-weight: 750;
+  letter-spacing: -0.01em;
   text-wrap: balance;
+}
+
+h2 {
+  font-size: 2rem;
+}
+
+h3 {
+  font-size: 1.3125rem;
 }
 
 p {
@@ -125,45 +200,84 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: 0.5em;
   min-height: var(--target);
   min-width: var(--target);
   padding: var(--space-2) var(--space-3);
-  border: 2px solid var(--border);
+  /* Seen only with the high-contrast modes of the system, which drop the backgrounds. */
+  border: 1px solid transparent;
   border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--text);
-  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--primary-text);
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
   cursor: pointer;
 }
 
 .btn:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
+}
+
+.btn:active {
+  transform: translateY(1px);
 }
 
 .btn-primary {
   background: var(--primary);
-  border-color: var(--primary);
   color: var(--on-primary);
 }
 
 .btn-primary:hover {
   background: var(--primary-hover);
-  border-color: var(--primary-hover);
 }
 
 .btn-big {
-  min-height: 4rem;
+  min-height: 3.75rem;
   padding: var(--space-3) var(--space-4);
-  font-size: 1.375rem;
+  font-size: 1.25rem;
 }
 
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--space-3) var(--space-4);
+.btn > svg,
+summary > svg {
+  flex: none;
+}
+
+/* A sheet of paper on the page: groups what belongs together. */
+.card,
+.sheet {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  padding: var(--space-4);
   margin-bottom: var(--space-3);
+}
+
+/* Messages: an icon and words, on a tint. */
+.note-warn,
+.note-ok {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: none;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+.note-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.note-ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+:is(.note-warn, .note-ok) > svg {
+  flex: none;
+  margin-top: 0.1em;
 }
 
 /* Big radio buttons and checkboxes in a row: the whole box is the target, the
@@ -186,15 +300,17 @@ textarea {
   min-height: var(--target);
   min-width: 6rem;
   padding: var(--space-2) var(--space-3);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
+  background: var(--bg);
   cursor: pointer;
   font-weight: 600;
 }
 
 .choice:has(input:checked) {
   border-color: var(--primary);
-  border-width: 3px;
+  /* Thicker without moving what is inside. */
+  box-shadow: inset 0 0 0 2px var(--primary);
   background: var(--surface-2);
 }
 
@@ -251,9 +367,48 @@ textarea {
   transform: none;
 }
 
-/* A fieldset is as wide as its widest content by default: let it shrink on phones. */
+/* A group of fields: only its title, without a box inside the box. A fieldset is as wide
+   as its widest content by default: let it shrink on phones. */
 fieldset {
   min-width: 0;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 700;
+}
+
+select {
+  padding-inline-end: 2.25rem !important;
+  appearance: none;
+  background-image: var(--chevron) !important;
+  background-position: right 0.625rem center !important;
+  background-repeat: no-repeat !important;
+  background-size: 1.25rem !important;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+::file-selector-button {
+  min-height: 2rem;
+  margin-inline-end: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  background: var(--surface-2);
+  color: var(--primary-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* A closed group of options. */
+summary {
+  cursor: pointer;
 }
 
 /* Large text on a narrow screen (WCAG 1.4.10 at 320 px and 200 % text,
@@ -286,6 +441,9 @@ li {
 /* Phone layout (task 3.9): one column and full-width main buttons. Sizes stay
    in rem, so the phone's own font size still applies. */
 @media (max-width: 40rem) {
+  h2 {
+    font-size: 1.625rem;
+  }
   .btn-big {
     width: 100%;
   }
