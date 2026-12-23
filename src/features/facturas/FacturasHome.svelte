@@ -173,6 +173,7 @@
   .extra {
     grid-area: extra;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
   .recent {
@@ -196,8 +197,10 @@
   }
   .line {
     display: flex;
+    /* With very large text the amount goes below, instead of cutting the words. */
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.875rem;
+    gap: 0.25rem 0.875rem;
     width: 100%;
     max-width: none;
     min-height: 3.625rem;
@@ -226,7 +229,7 @@
     color: var(--text-muted);
   }
   .name {
-    flex: 1;
+    flex: 1 1 6rem;
     min-width: 0;
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -238,6 +241,7 @@
     font-weight: 400;
   }
   .line strong {
+    margin-inline-start: auto;
     font-size: 1.1875rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
@@ -261,8 +265,9 @@
   .head {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: var(--space-2);
+    gap: 0 var(--space-2);
     padding: var(--space-1) 0.75rem 0;
   }
   .head h3 {

@@ -175,8 +175,9 @@
   }
   nav button {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.875rem;
+    gap: 0.25rem 0.875rem;
     width: 100%;
     min-height: 3.25rem;
     padding: var(--space-2) 0.75rem;
@@ -205,7 +206,7 @@
     color: var(--primary-text);
   }
   nav button > span {
-    flex: 1;
+    flex: 1 1 5rem;
     min-width: 0;
     overflow-wrap: anywhere;
   }

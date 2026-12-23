@@ -529,18 +529,23 @@
     gap: var(--space-1) var(--space-3);
   }
   .amount {
-    font-size: 2.25rem;
+    font-size: min(2.25rem, 13vw);
     font-weight: 800;
     letter-spacing: -0.02em;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
   }
   @media (max-width: 52rem) {
+    /* The mark goes above the title when the text is very large. */
     .heading {
-      grid-template-columns: auto minmax(0, 1fr);
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .heading > h2 {
+      flex: 1 1 10rem;
     }
     .summary {
-      grid-column: 1 / -1;
+      flex: 1 1 100%;
     }
   }
   .main-actions {

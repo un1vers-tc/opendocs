@@ -57,8 +57,10 @@
   }
   button {
     display: flex;
+    /* With very large text the amount goes below, instead of cutting the words. */
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.25rem 0.75rem;
     width: 100%;
     min-height: 4rem;
     padding: 0.625rem var(--space-2);
@@ -83,11 +85,11 @@
     overflow-wrap: anywhere;
   }
   .who {
-    flex: 1;
+    flex: 1 1 6rem;
   }
   .much {
     flex: 0 1 auto;
-    max-width: 50%;
+    margin-inline-start: auto;
     text-align: end;
   }
   strong {

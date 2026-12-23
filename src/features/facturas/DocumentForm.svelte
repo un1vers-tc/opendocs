@@ -764,6 +764,15 @@
     flex: 0 1 auto;
     max-width: calc(100% - 4.5rem);
   }
+  @media (max-width: 40rem) {
+    .heading h2 {
+      flex: 1 1 10rem;
+      max-width: 100%;
+    }
+    .save-state {
+      flex-basis: 100%;
+    }
+  }
   .save-state {
     display: inline-flex;
     align-items: center;

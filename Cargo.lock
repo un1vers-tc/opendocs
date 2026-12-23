@@ -3991,7 +3991,7 @@ dependencies = [
 
 [[package]]
 name = "opendocx"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "opendocx-core",
  "opendocx-export",
@@ -4011,7 +4011,7 @@ dependencies = [
 
 [[package]]
 name = "opendocx-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "argon2",
  "chrono",
@@ -4026,7 +4026,7 @@ dependencies = [
 
 [[package]]
 name = "opendocx-export"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -4043,7 +4043,7 @@ dependencies = [
 
 [[package]]
 name = "opendocx-sync"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "age",
  "base64 0.22.1",
