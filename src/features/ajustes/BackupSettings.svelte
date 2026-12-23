@@ -219,7 +219,7 @@
         bind:value={repeat}
       />
       <label class="check"><input type="checkbox" bind:checked={show} /> {t.show}</label>
-      <p class="warn"><span aria-hidden="true">✍️</span> {t.forgetWarning}</p>
+      <p class="warn"><Icon name="edit" /> {t.forgetWarning}</p>
       <Button type="submit" variant="primary" {busy}>{t.save}</Button>
       <Button onclick={stopMaking}>{t.cancel}</Button>
     </form>

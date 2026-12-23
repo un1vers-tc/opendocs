@@ -21,6 +21,7 @@
   } from "../../lib/api/odoc";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import ClassPaperDialog, { type ClassPaperInput } from "./ClassPaperDialog.svelte";
   import { importFile } from "./io";
@@ -185,30 +186,17 @@
     <p class="muted">{t.intro}</p>
 
     <div class="start">
-      <Button id="editor-new" variant="primary" big onclick={startBlank}>
-        <span aria-hidden="true">➕</span>
-        {t.newDoc}
-      </Button>
-      <div class="with-hint">
-        <Button big onclick={() => (classOpen = true)} aria-describedby="editor-class-hint">
-          <span aria-hidden="true">🎓</span>
-          {t.classPaper}
-        </Button>
-        <p id="editor-class-hint" class="muted">{t.classPaperHint}</p>
-      </div>
-      <div class="with-hint">
-        <Button id="sheet-new" big onclick={startSheet} aria-describedby="sheet-new-hint">
-          <span aria-hidden="true">➕</span>
-          {t.newSheet}
-        </Button>
-        <p id="sheet-new-hint" class="muted">{t.newSheetHint}</p>
-      </div>
+      <Button id="editor-new" variant="primary" icon="doc" onclick={startBlank}>{t.newDoc}</Button>
+      <Button id="sheet-new" icon="sheet" onclick={startSheet} aria-describedby="sheet-new-hint">{t.newSheet}</Button>
+      <Button icon="school" onclick={() => (classOpen = true)} aria-describedby="editor-class-hint">{t.classPaper}</Button>
+      <p id="sheet-new-hint" class="hint">{t.newSheetHint}</p>
+      <p id="editor-class-hint" class="hint">{t.classPaperHint}</p>
     </div>
     <div class="files">
       {#if folder.picker}
-        <Button onclick={openPicked}>{t.open}</Button>
+        <Button icon="open" onclick={openPicked}>{t.open}</Button>
       {/if}
-      <Button onclick={() => importInput?.click()}>{t.import}</Button>
+      <Button icon="open" onclick={() => importInput?.click()}>{t.import}</Button>
       <input
         bind:this={importInput}
         type="file"
@@ -225,13 +213,13 @@
       <ul class="recent">
         {#each recent as entry (entry.path)}
           <li>
+            <span class="mark" aria-hidden="true"><Icon name={isSheetPath(entry.path) ? "sheet" : "doc"} size={1.375} /></span>
             <div class="doc">
               <button type="button" class="link-button open-doc" onclick={() => openRecent(entry)}>
                 {entry.title || untitled(entry)}
               </button>
-              <span class="kind"><span aria-hidden="true">{isSheetPath(entry.path) ? "📊" : "📄"}</span> {kindOf(entry)}</span>
-              <span class="muted when">{t.openedAt.replace("{d}", stamp.format(entry.opened_ms))}</span>
-              <span class="muted where">{entry.path}</span>
+              <span class="when">{kindOf(entry)}. {t.openedAt.replace("{d}", stamp.format(entry.opened_ms))}</span>
+              <span class="where">{entry.path}</span>
             </div>
             <button
               type="button"
@@ -249,12 +237,12 @@
       <ul class="recent">
         {#each folder.docs as entry (entry.path)}
           <li>
+            <span class="mark" aria-hidden="true"><Icon name={isSheetPath(entry.path) ? "sheet" : "doc"} size={1.375} /></span>
             <div class="doc">
               <button type="button" class="link-button" onclick={() => openRecent(entry)}>
                 {entry.title || untitled(entry)}
               </button>
-              <span class="kind"><span aria-hidden="true">{isSheetPath(entry.path) ? "📊" : "📄"}</span> {kindOf(entry)}</span>
-              <span class="muted when">{t.changedAt.replace("{d}", stamp.format(entry.opened_ms))}</span>
+              <span class="when">{kindOf(entry)}. {t.changedAt.replace("{d}", stamp.format(entry.opened_ms))}</span>
             </div>
           </li>
         {/each}
@@ -268,21 +256,35 @@
 
 <style>
   .start {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: var(--space-3);
+    display: grid;
+    grid-template-columns: 1.6fr 1fr 1fr;
+    gap: 0.25rem 0.75rem;
     margin-bottom: var(--space-3);
   }
-  .with-hint {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    max-width: 24rem;
+  .start :global(.btn) {
+    min-height: 4rem;
+    border-radius: 1.125rem;
+    font-size: 1.125rem;
   }
-  .with-hint p {
+  .start :global(.btn:not(.btn-primary)) {
+    background: var(--bg);
+  }
+  .start :global(.btn:not(.btn-primary):hover) {
+    background: var(--surface-3);
+  }
+  .start :global(.btn-primary) {
+    font-size: 1.375rem;
+    font-weight: 700;
+  }
+  .hint {
     margin: 0;
+    padding: 0 var(--space-2);
+    color: var(--text-muted);
     font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  #sheet-new-hint {
+    grid-column: 2;
   }
   .files {
     display: flex;
@@ -294,34 +296,68 @@
     outline: none;
   }
   .recent {
-    list-style: none;
     margin: 0 0 var(--space-4);
-    padding: 0;
+    padding: 0.375rem 0.875rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sheet);
+    background: var(--bg);
+    list-style: none;
   }
   .recent li {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding: var(--space-2) 0;
-    border-bottom: 1px solid var(--border);
+    gap: var(--space-2) 0.75rem;
+    padding: 0.625rem 0;
+  }
+  .recent li + li {
+    border-top: 1px solid var(--line);
+  }
+  .mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--primary-text);
   }
   .doc {
     display: flex;
+    flex: 1 1 10rem;
     flex-direction: column;
+    align-items: flex-start;
     min-width: 0;
   }
   .recent .link-button {
     font-size: 1.125rem;
+    font-weight: 700;
   }
   .when,
   .where {
-    font-size: 0.875rem;
+    color: var(--text-muted);
+    font-size: 0.9375rem;
+    line-height: 1.35;
     overflow-wrap: anywhere;
   }
-  .kind {
-    font-size: 0.875rem;
-    font-weight: 600;
+
+  @media (max-width: 60rem) {
+    .start {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+      gap: 0.75rem;
+    }
+    .start :global(.btn-primary) {
+      grid-column: 1 / -1;
+      min-height: 4.25rem;
+    }
+    .start :global(.btn) {
+      padding-inline: var(--space-2);
+    }
+    .hint,
+    #sheet-new-hint {
+      grid-column: 1 / -1;
+      margin-top: -0.375rem;
+    }
   }
 </style>

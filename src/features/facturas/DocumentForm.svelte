@@ -760,6 +760,10 @@
   .heading > * {
     margin: 0;
   }
+  .heading h2 {
+    flex: 0 1 auto;
+    max-width: calc(100% - 4.5rem);
+  }
   .save-state {
     display: inline-flex;
     align-items: center;

@@ -63,7 +63,7 @@
 {#if talon && shown}
   <div class="line">
     <p>
-      <span aria-hidden="true">📒</span>
+      <Icon name="pad" size={1.375} />
       {talon.is_this_device ? tt.here : tt.there.replace("{nombre}", name)}
     </p>
     {#if !talon.is_this_device}
@@ -80,14 +80,30 @@
 
 <style>
   .line {
-    margin-bottom: var(--space-3);
+    margin: 0;
+    padding: var(--space-2) 1.125rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sheet);
+    background: var(--bg);
   }
   .line p {
-    margin-bottom: var(--space-2);
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    margin: var(--space-2) 0;
+    line-height: 1.35;
+  }
+  .line :global(svg) {
+    flex: none;
+    color: var(--primary-text);
   }
   .warn {
+    padding-block: var(--space-3);
+    background: var(--warn-bg);
+    color: var(--warn);
     font-weight: 600;
-    padding: var(--space-2) var(--space-3);
-    border-inline-start: 4px solid var(--warn);
+  }
+  .warn :global(svg) {
+    color: inherit;
   }
 </style>

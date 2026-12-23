@@ -65,5 +65,6 @@
     display: inline-flex;
     align-items: center;
     gap: 0.625rem;
+    white-space: nowrap;
   }
 </style>

@@ -1238,6 +1238,7 @@ export const es = {
   },
   ajustes: {
     title: "Ajustes",
+    backToList: "Volver a Ajustes",
     /** Optional AI help (task 5.5). */
     ai: {
       title: "Ayuda de IA (opcional)",
@@ -1293,7 +1294,6 @@ export const es = {
       naranja: "Naranja",
       grafito: "Gris oscuro",
     },
-    colorNow: "Color de la aplicación: {color}.",
     legal: "Aviso sobre facturación",
     /** Mandatory notice (docs/COMPLIANCE.md §2). Do not reword. */
     verifactuNotice: "opendocx genera plantillas. Consulta con tu gestor su uso para facturar.",

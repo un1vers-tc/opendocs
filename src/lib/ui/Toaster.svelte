@@ -44,7 +44,7 @@
 </section>
 
 <style>
-  /* Computer: at the corner. Phone: at the top, like the messages of the phone itself. */
+  /* Computer: at the corner. Phone: above the sections, clear of the buttons to go back. */
   .toaster {
     position: fixed;
     inset-inline-end: var(--space-4);
@@ -129,15 +129,8 @@
   @media (max-width: 40rem) {
     .toaster {
       inset-inline: var(--space-2);
-      top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
-      bottom: auto;
+      bottom: calc(var(--bar) + var(--space-2));
       width: auto;
-    }
-    @keyframes arrive {
-      from {
-        opacity: 0;
-        transform: translateY(-1.5rem) scale(0.97);
-      }
     }
   }
 </style>

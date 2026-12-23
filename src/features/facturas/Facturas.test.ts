@@ -168,11 +168,9 @@ describe("home screen", () => {
     const heading = await screen.findByRole("heading", { name: es.facturas.title });
     const buttons = heading.closest("section")?.querySelectorAll("button");
     expect(buttons?.[0]?.textContent).toContain(es.facturas.newInvoice);
-    const open = await screen.findByRole("button", { name: "Factura 2026-001" });
-    const row = open.closest("tr");
-    expect(row?.textContent).toContain("10/03/2026");
-    expect(row?.textContent).toContain(formatEuros(25572));
-    expect(row?.textContent).toContain("Emitida · Pendiente de cobro");
+    const row = await screen.findByRole("button", { name: /^Factura 2026-001/ });
+    expect(row.textContent).toContain(formatEuros(25572));
+    expect(row.textContent).toContain(es.facturas.states.pendienteShort);
     const results = await axe.run(document.body, {
       rules: { "color-contrast": { enabled: false }, region: { enabled: false } },
     });

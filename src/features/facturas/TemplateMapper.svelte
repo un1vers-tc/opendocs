@@ -447,7 +447,7 @@
   <section aria-labelledby="{uid}-still" class="still">
     <h3 id="{uid}-still">{m.stillTitle}</h3>
     {#if missing.length === 0}
-      <p><span aria-hidden="true">✔</span> {m.nothingMissing}</p>
+      <p><Icon name="ok" /> {m.nothingMissing}</p>
     {:else}
       <p><Icon name="warn" /> {m.stillMissing} {describe(missing)}.</p>
     {/if}

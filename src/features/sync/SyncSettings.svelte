@@ -297,7 +297,7 @@
         <li>
           <p>
             <strong>{device.name}</strong> · {device.listens ? t.computer : t.phone}
-            {#if device.holds_talonario}· <span aria-hidden="true">📒</span> {t.holdsTalonario}{/if}
+            {#if device.holds_talonario}· <Icon name="pad" /> {t.holdsTalonario}{/if}
           </p>
           {#if device.replaced_by}
             <p class="replaced"><Icon name="warn" /> {fill(t.replaced, { nombre: device.replaced_by })}</p>

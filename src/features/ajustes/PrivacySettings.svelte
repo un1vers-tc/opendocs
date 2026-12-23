@@ -6,6 +6,7 @@
   import { isPhone } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
   import SavedFile from "../../lib/ui/SavedFile.svelte";
   import { focusLater } from "../../lib/ui/focusLater";
   import { announce } from "../../lib/ui/toast.svelte";
@@ -52,7 +53,7 @@
 <p>{phone ? t.exportHelpPhone : t.exportHelp}</p>
 <p class="muted">{t.exportWarning}</p>
 {#if confirmDrive}
-  <p role="alert" class="drive"><span aria-hidden="true">☁️</span> {t.exportDrive}</p>
+  <p role="alert" class="drive"><Icon name="cloud" /> {t.exportDrive}</p>
   <Button variant="danger" {busy} onclick={() => work(save)}>{t.exportDriveYes}</Button>
   <Button
     data-confirm="export-no"

@@ -31,7 +31,8 @@
         <button type="button" onclick={() => onopen(doc.id)}>
           <KindMark kind={doc.kind} />
           <span class="who">
-            <strong>{documentName(doc)}</strong>
+            <!-- A number is never cut at its hyphens. -->
+            <strong>{#each documentName(doc).split(" ") as word, i (i)}{i ? " " : ""}<span class="word">{word}</span>{/each}</strong>
             <span class="sub">{doc.client_name || es.facturas.noClient}</span>
             {#if full}<span class="sub">{displayDate(doc.issue_date)}</span>{/if}
           </span>
@@ -95,6 +96,9 @@
   }
   .much strong {
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .word {
     white-space: nowrap;
   }
   .sub {

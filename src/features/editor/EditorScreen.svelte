@@ -24,6 +24,7 @@
   import { isPhone } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
   import { getTextSize } from "../../lib/ui/textSize.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import AiDialog from "./AiDialog.svelte";
@@ -599,10 +600,7 @@
 <div class="screen" onkeydown={onKeydown}>
   <h2 class="sr-only">{meta.title || es.editor.untitled}</h2>
   <div class="topbar">
-    <Button onclick={back}>
-      <span aria-hidden="true">←</span>
-      {es.editor.back}
-    </Button>
+    <Button icon="back" onclick={back}>{es.editor.back}</Button>
     <label class="title">
       <span class="field-label">{es.editor.docTitle}</span>
       <input
@@ -615,7 +613,7 @@
       />
     </label>
     <p class="save" data-status={status}>
-      <span aria-hidden="true">{status === "saved" ? "✓" : status === "error" ? "⚠" : "…"}</span>
+      <Icon name={status === "saved" ? "ok" : status === "error" ? "warn" : "edit"} />
       {statusText}
     </p>
     {#if status === "error"}
@@ -807,6 +805,9 @@
     font-weight: 700;
   }
   .save {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
     margin: 0;
     font-weight: 600;
     min-width: 9rem;
@@ -825,7 +826,7 @@
 
   .desk {
     background: var(--surface-2);
-    border-radius: var(--radius);
+    border-radius: var(--radius-sheet);
     padding: var(--space-4) var(--space-2);
     overflow-x: auto;
   }
@@ -835,8 +836,8 @@
     margin: 0 auto;
     background: var(--bg);
     color: var(--text);
-    border: 1px solid var(--border);
-    box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+    border-radius: 0.25rem;
+    box-shadow: var(--shadow);
   }
   .margin {
     display: flex;

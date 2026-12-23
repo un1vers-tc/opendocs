@@ -123,6 +123,9 @@ function backend(issuer: Issuer | null = ISSUER): Calls {
 const sent = (calls: Calls, command: string) =>
   calls.find(([c]) => c === command)?.[1];
 
+/** Opens a subject of the list. */
+const openSubject = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
 describe("Ajustes", () => {
   beforeEach(() => {
     (globalThis as { isTauri?: boolean }).isTauri = true;
@@ -137,6 +140,8 @@ describe("Ajustes", () => {
   it("shows the mandatory notice and has no accessibility violations", async () => {
     backend();
     render(Ajustes);
+    await openSubject(t.yourData);
+    await openSubject(t.taxes);
     await screen.findByDisplayValue("Pladur Inventado SL");
     await screen.findByDisplayValue("21");
     expect(screen.getByText(t.verifactuNotice)).toBeTruthy();
@@ -152,6 +157,7 @@ describe("Ajustes", () => {
   it("checks the issuer before saving", async () => {
     const calls = backend();
     render(Ajustes);
+    await openSubject(t.yourData);
     const nif = await screen.findByLabelText(/^NIF/);
     await fireEvent.input(nif, { target: { value: "B12345670" } });
     await fireEvent.click(screen.getByRole("button", { name: t.saveData }));
@@ -166,12 +172,14 @@ describe("Ajustes", () => {
   it("asks for the wizard when there are no issuer details yet", async () => {
     backend(null);
     render(Ajustes);
+    await openSubject(t.yourData);
     expect(await screen.findByText(t.noIssuer)).toBeTruthy();
   });
 
   it("saves the document style and shows the core's contrast message inline", async () => {
     const calls = backend();
     render(Ajustes);
+    await openSubject(t.style);
     const color = await screen.findByLabelText(/^Color de los títulos/);
     expect((color as HTMLInputElement).value).toBe("#6d28d9");
 
@@ -199,6 +207,7 @@ describe("Ajustes", () => {
   it("saves tax options in basis points and keeps the default among them", async () => {
     const calls = backend();
     render(Ajustes);
+    await openSubject(t.taxes);
     const general = await screen.findByLabelText(/^IVA general/);
     await fireEvent.input(general, { target: { value: "21,5" } });
     // Unchecking the default 15 % moves the default to another offered rate.
@@ -224,6 +233,7 @@ describe("Ajustes", () => {
   it("refuses wrong rates and days in plain language", async () => {
     const calls = backend();
     render(Ajustes);
+    await openSubject(t.taxes);
     const general = await screen.findByLabelText(/^IVA general/);
     await fireEvent.input(general, { target: { value: "121" } });
     await fireEvent.input(screen.getByLabelText(/^Días para pagar/), {
@@ -252,6 +262,7 @@ describe("Ajustes", () => {
   it("sets a PIN, shows the recovery code once and sets the auto-lock", async () => {
     const calls = backend();
     render(Ajustes);
+    await openSubject(t.lockTitle);
     expect(screen.getByText(t.lockOff)).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: t.setPin }));
     await fireEvent.input(screen.getByLabelText(/^PIN nuevo/), {
@@ -289,6 +300,7 @@ describe("Ajustes", () => {
   it("continues an invoice series started outside opendocx", async () => {
     const calls = backend();
     render(Ajustes);
+    await openSubject(t.numberingTitle);
     expect(await screen.findByText(/La próxima factura será la 2026-001/)).toBeTruthy();
     expect(screen.getByText(/La próxima factura rectificativa será la R-2026-004/)).toBeTruthy();
     expect(screen.getByText(t.numberingLocked)).toBeTruthy();
@@ -322,6 +334,7 @@ describe("Ajustes", () => {
     backend();
     appLock.enabled = true;
     render(Ajustes);
+    await openSubject(t.lockTitle);
     await fireEvent.click(screen.getByRole("button", { name: t.changePin }));
     await fireEvent.input(screen.getByLabelText(/^PIN nuevo/), {
       target: { value: "1111" },
@@ -360,6 +373,7 @@ describe("Ajustes", () => {
   it("shows the output folder and warns when it syncs with Google", async () => {
     const calls = backend();
     render(Ajustes);
+    await openSubject(t.folderTitle);
     expect(await screen.findByText("G:\\Mi unidad\\opendocx")).toBeTruthy();
     expect(screen.getByText(t.folderDrive)).toBeTruthy();
     expect(screen.getByText(t.folderProposed)).toBeTruthy();
@@ -375,6 +389,7 @@ describe("Ajustes", () => {
     const calls = backend();
     exportFolder = { path: "D:\\Trabajo", google_drive: false };
     render(Ajustes);
+    await openSubject(t.privacy);
     expect(await screen.findByText(t.exportWarning)).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: t.exportButton }));
     await screen.findByText(t.exportDone.replace("{ruta}", "D:\\Trabajo\\opendocx-datos-2026-03-10"));
@@ -385,6 +400,7 @@ describe("Ajustes", () => {
     const calls = backend();
     exportFolder = { path: "C:\\Users\\ana\\Mi unidad", google_drive: true };
     render(Ajustes);
+    await openSubject(t.privacy);
     await fireEvent.click(await screen.findByRole("button", { name: t.exportButton }));
     expect((await screen.findByRole("alert")).textContent).toContain(t.exportDrive);
     await waitFor(() =>

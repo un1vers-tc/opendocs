@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import { isNarrow } from "../../lib/ui/narrow.svelte";
   import { onMount } from "svelte";
   import { listDocuments } from "../../lib/api/facturas";
   import { moneySummary, pendingNotes, type MoneySummary } from "../../lib/api/tools";
@@ -60,11 +61,11 @@
     <button type="button" class="btn btn-primary new" onclick={() => oncreate("factura")}>
       <Icon name="add" size={1.375} stroke={2.75} />{f.newInvoice}
     </button>
-    <button type="button" class="btn" onclick={() => oncreate("presupuesto")}>
-      <Icon name="quote" />{f.newQuote}
+    <button type="button" class="btn" aria-label={f.newQuote} onclick={() => oncreate("presupuesto")}>
+      <Icon name="quote" />{isNarrow() ? f.kinds.presupuesto : f.newQuote}
     </button>
-    <button type="button" class="btn" onclick={() => oncreate("albaran")}>
-      <Icon name="note" />{f.newDeliveryNote}
+    <button type="button" class="btn" aria-label={f.newDeliveryNote} onclick={() => oncreate("albaran")}>
+      <Icon name="note" />{isNarrow() ? f.kinds.albaran : f.newDeliveryNote}
     </button>
   </div>
 
@@ -84,12 +85,19 @@
               <strong>{formatEuros(money.overdue_cents)}</strong>
             </button>
           {/if}
+        </section>
+      {/if}
+    </div>
+
+    <div class="extra">
+      {#if money && money.quarter_count > 0}
+        <div class="group">
           <p class="line">
             <Icon name="invoice" size={1.375} />
             <span class="name">{f.money.quarter}<small>{f.money.noVat.replace("{iva}", formatEuros(money.quarter_iva_cents))}</small></span>
             <strong>{formatEuros(money.quarter_base_cents)}</strong>
           </p>
-        </section>
+        </div>
       {/if}
       {#if notes > 0}
         <button type="button" class="group line notes" onclick={() => onnavigate("notes")}>
@@ -154,13 +162,16 @@
   .columns {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
-    grid-template-rows: auto 1fr;
-    grid-template-areas: "recent money" "recent places";
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "recent money" "recent extra" "recent places";
     align-items: start;
     gap: var(--space-3);
   }
   .money {
     grid-area: money;
+  }
+  .extra {
+    grid-area: extra;
     display: grid;
     gap: var(--space-3);
   }
@@ -169,6 +180,11 @@
   }
   .places {
     grid-area: places;
+  }
+  /* Nothing to say there: no empty gap. */
+  .money:empty,
+  .extra:empty {
+    display: none;
   }
   .group {
     margin: 0;
@@ -260,7 +276,7 @@
     .columns {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: none;
-      grid-template-areas: "money" "recent" "places";
+      grid-template-areas: "money" "recent" "extra" "places";
     }
     .create {
       grid-template-columns: 1fr 1fr;

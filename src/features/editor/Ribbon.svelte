@@ -148,8 +148,8 @@
   <div role="tabpanel" id="panel-rb-inicio" aria-labelledby="tab-rb-inicio" hidden={selected !== "rb-inicio"}>
     <div class="toolbar" role="toolbar" aria-label={es.editor.tabs.inicio} use:roving>
       <div class="group">
-        <ToolButton label={t.undo} title={k.undo} glyph="↶" disabled={!state.canUndo} onclick={() => run((c) => c.undo())} />
-        <ToolButton label={t.redo} title={k.redo} glyph="↷" disabled={!state.canRedo} onclick={() => run((c) => c.redo())} />
+        <ToolButton label={t.undo} title={k.undo} icon="undo" disabled={!state.canUndo} onclick={() => run((c) => c.undo())} />
+        <ToolButton label={t.redo} title={k.redo} icon="redo" disabled={!state.canRedo} onclick={() => run((c) => c.redo())} />
       </div>
       <div class="group">
         <label class="pick">
@@ -181,16 +181,16 @@
         </label>
       </div>
       <div class="group">
-        <ToolButton label={t.bold} title={k.bold} glyph="N" glyphClass="glyph-b" pressed={state.bold} onclick={() => run((c) => c.toggleBold())} />
-        <ToolButton label={t.italic} title={k.italic} glyph="K" glyphClass="glyph-i" pressed={state.italic} onclick={() => run((c) => c.toggleItalic())} />
-        <ToolButton label={t.underline} title={k.underline} glyph="S" glyphClass="glyph-u" pressed={state.underline} onclick={() => run((c) => c.toggleUnderline())} />
-        <ToolButton label={t.strike} glyph="ab" glyphClass="glyph-s" pressed={state.strike} onclick={() => run((c) => c.toggleStrike())} />
+        <ToolButton label={t.bold} title={k.bold} icon="bold" pressed={state.bold} onclick={() => run((c) => c.toggleBold())} />
+        <ToolButton label={t.italic} title={k.italic} icon="italic" pressed={state.italic} onclick={() => run((c) => c.toggleItalic())} />
+        <ToolButton label={t.underline} title={k.underline} icon="underline" pressed={state.underline} onclick={() => run((c) => c.toggleUnderline())} />
+        <ToolButton label={t.strike} icon="strike" pressed={state.strike} onclick={() => run((c) => c.toggleStrike())} />
       </div>
       <div class="group">
-        <ToolButton label={t.alignLeft} glyph="⇤" pressed={state.align === "left"} onclick={() => run((c) => c.setTextAlign("left"))} />
-        <ToolButton label={t.alignCenter} glyph="↔" pressed={state.align === "center"} onclick={() => run((c) => c.setTextAlign("center"))} />
-        <ToolButton label={t.alignRight} glyph="⇥" pressed={state.align === "right"} onclick={() => run((c) => c.setTextAlign("right"))} />
-        <ToolButton label={t.alignJustify} glyph="☰" pressed={state.align === "justify"} onclick={() => run((c) => c.setTextAlign("justify"))} />
+        <ToolButton label={t.alignLeft} icon="left" pressed={state.align === "left"} onclick={() => run((c) => c.setTextAlign("left"))} />
+        <ToolButton label={t.alignCenter} icon="center" pressed={state.align === "center"} onclick={() => run((c) => c.setTextAlign("center"))} />
+        <ToolButton label={t.alignRight} icon="right" pressed={state.align === "right"} onclick={() => run((c) => c.setTextAlign("right"))} />
+        <ToolButton label={t.alignJustify} icon="justify" pressed={state.align === "justify"} onclick={() => run((c) => c.setTextAlign("justify"))} />
         <label class="pick">
           <span>{t.lineSpacing}</span>
           <select data-roving value={state.lineHeight} onchange={(e) => apply((c) => c.setLineSpacing(value(e)))}>
@@ -202,19 +202,19 @@
         </label>
       </div>
       <div class="group">
-        <ToolButton label={t.bulletList} glyph="•" pressed={state.bulletList} onclick={() => run((c) => c.toggleBulletList())} />
-        <ToolButton label={t.orderedList} glyph="1." pressed={state.orderedList} onclick={() => run((c) => c.toggleOrderedList())} />
-        <ToolButton label={t.outdent} glyph="⇠" onclick={() => run((c) => (state.bulletList || state.orderedList ? c.liftListItem("listItem") : c.outdent()))} />
-        <ToolButton label={t.indent} glyph="⇢" onclick={() => run((c) => (state.bulletList || state.orderedList ? c.sinkListItem("listItem") : c.indent()))} />
+        <ToolButton label={t.bulletList} icon="bullets" pressed={state.bulletList} onclick={() => run((c) => c.toggleBulletList())} />
+        <ToolButton label={t.orderedList} icon="numbers" pressed={state.orderedList} onclick={() => run((c) => c.toggleOrderedList())} />
+        <ToolButton label={t.outdent} icon="outdent" onclick={() => run((c) => (state.bulletList || state.orderedList ? c.liftListItem("listItem") : c.outdent()))} />
+        <ToolButton label={t.indent} icon="indent" onclick={() => run((c) => (state.bulletList || state.orderedList ? c.sinkListItem("listItem") : c.indent()))} />
       </div>
       <div class="group">
-        <ToolButton label={t.find} title={k.find} glyph="⌕" onclick={actions.find} />
-        <ToolButton label={t.spelling} title={k.spelling} glyph="✓" onclick={actions.spelling} />
+        <ToolButton label={t.find} title={k.find} icon="find" onclick={actions.find} />
+        <ToolButton label={t.spelling} title={k.spelling} icon="spelling" onclick={actions.spelling} />
       </div>
       {#if ai}
         <div class="group">
-          <ToolButton label={es.editor.ai.correct} title={es.editor.ai.correctHint} glyph="✎" onclick={() => actions.ai("correct")} />
-          <ToolButton label={es.editor.ai.summarize} title={es.editor.ai.summarizeHint} glyph="≡" onclick={() => actions.ai("summarize")} />
+          <ToolButton label={es.editor.ai.correct} title={es.editor.ai.correctHint} icon="ai" onclick={() => actions.ai("correct")} />
+          <ToolButton label={es.editor.ai.summarize} title={es.editor.ai.summarizeHint} icon="summary" onclick={() => actions.ai("summarize")} />
         </div>
       {/if}
     </div>
@@ -223,22 +223,22 @@
   <div role="tabpanel" id="panel-rb-insertar" aria-labelledby="tab-rb-insertar" hidden={selected !== "rb-insertar"}>
     <div class="toolbar" role="toolbar" aria-label={es.editor.tabs.insertar} use:roving>
       <div class="group">
-        <ToolButton label={t.image} glyph="▣" onclick={actions.image} />
-        <ToolButton label={t.imageAlt} glyph="✎" disabled={!state.image} onclick={actions.imageAlt} />
+        <ToolButton label={t.image} icon="image" onclick={actions.image} />
+        <ToolButton label={t.imageAlt} icon="alt" disabled={!state.image} onclick={actions.imageAlt} />
       </div>
       <div class="group">
-        <ToolButton label={t.table} glyph="▦" onclick={() => run((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))} />
-        <ToolButton label={t.rowAfter} glyph="⊞" disabled={!state.table} onclick={() => run((c) => c.addRowAfter())} />
-        <ToolButton label={t.colAfter} glyph="⊞" disabled={!state.table} onclick={() => run((c) => c.addColumnAfter())} />
-        <ToolButton label={t.deleteRow} glyph="⊟" disabled={!state.table} onclick={() => run((c) => c.deleteRow())} />
-        <ToolButton label={t.deleteCol} glyph="⊟" disabled={!state.table} onclick={() => run((c) => c.deleteColumn())} />
-        <ToolButton label={t.deleteTable} glyph="✕" disabled={!state.table} onclick={() => run((c) => c.deleteTable())} />
+        <ToolButton label={t.table} icon="table" onclick={() => run((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))} />
+        <ToolButton label={t.rowAfter} icon="row" disabled={!state.table} onclick={() => run((c) => c.addRowAfter())} />
+        <ToolButton label={t.colAfter} icon="col" disabled={!state.table} onclick={() => run((c) => c.addColumnAfter())} />
+        <ToolButton label={t.deleteRow} icon="noRow" disabled={!state.table} onclick={() => run((c) => c.deleteRow())} />
+        <ToolButton label={t.deleteCol} icon="noCol" disabled={!state.table} onclick={() => run((c) => c.deleteColumn())} />
+        <ToolButton label={t.deleteTable} icon="noTable" disabled={!state.table} onclick={() => run((c) => c.deleteTable())} />
       </div>
       <div class="group">
-        <ToolButton label={t.link} glyph="↗" onclick={actions.link} />
-        <ToolButton label={t.unlink} glyph="⊘" disabled={!state.link} onclick={() => run((c) => c.extendMarkRange("link").unsetLink())} />
-        <ToolButton label={t.codeBlock} glyph={"{ }"} pressed={state.codeBlock} onclick={() => run((c) => c.toggleCodeBlock())} />
-        <ToolButton label={t.rule} glyph="―" onclick={() => run((c) => c.setHorizontalRule())} />
+        <ToolButton label={t.link} icon="link" onclick={actions.link} />
+        <ToolButton label={t.unlink} icon="unlink" disabled={!state.link} onclick={() => run((c) => c.extendMarkRange("link").unsetLink())} />
+        <ToolButton label={t.codeBlock} icon="code" pressed={state.codeBlock} onclick={() => run((c) => c.toggleCodeBlock())} />
+        <ToolButton label={t.rule} icon="rule" onclick={() => run((c) => c.setHorizontalRule())} />
       </div>
     </div>
   </div>
@@ -267,15 +267,15 @@
             {/if}
           </select>
         </label>
-        <ToolButton label={t.pageSetup} glyph="⚙" onclick={actions.pageSetup} />
+        <ToolButton label={t.pageSetup} icon="page" onclick={actions.pageSetup} />
       </div>
       <div class="group">
-        <ToolButton label={t.header} glyph="▔" onclick={actions.header} />
-        <ToolButton label={t.footer} glyph="▁" onclick={actions.footer} />
-        <ToolButton label={t.pageNumbers} title="{t.pageNumbers}: {PAGE_FIELD}" glyph="#" pressed={hasPageNumbers} onclick={actions.pageNumbers} />
+        <ToolButton label={t.header} icon="header" onclick={actions.header} />
+        <ToolButton label={t.footer} icon="footer" onclick={actions.footer} />
+        <ToolButton label={t.pageNumbers} title="{t.pageNumbers}: {PAGE_FIELD}" icon="hash" pressed={hasPageNumbers} onclick={actions.pageNumbers} />
       </div>
       <div class="group">
-        <ToolButton label={t.classFormat} glyph="§" onclick={actions.classFormat} />
+        <ToolButton label={t.classFormat} icon="school" onclick={actions.classFormat} />
       </div>
     </div>
   </div>
@@ -283,14 +283,14 @@
   <div role="tabpanel" id="panel-rb-exportar" aria-labelledby="tab-rb-exportar" hidden={selected !== "rb-exportar"}>
     <div class="toolbar" role="toolbar" aria-label={es.editor.tabs.exportar} use:roving>
       <div class="group">
-        <ToolButton label={phone ? t.saveCopy : t.saveAs} glyph="⤓" onclick={actions.saveAs} />
-        <ToolButton label={t.backups} glyph="⟲" onclick={actions.backups} />
+        <ToolButton label={phone ? t.saveCopy : t.saveAs} icon="saveAs" onclick={actions.saveAs} />
+        <ToolButton label={t.backups} icon="history" onclick={actions.backups} />
       </div>
       <div class="group">
-        <ToolButton label={t.docx} glyph="W" disabled={exporting} onclick={actions.exportDocx} />
-        <ToolButton label={t.dotx} glyph="W" disabled={exporting} onclick={actions.exportDotx} />
-        <ToolButton label={t.pdf} glyph="P" disabled={exporting} onclick={actions.exportPdf} />
-        <ToolButton label={t.html} glyph="◇" disabled={exporting} onclick={actions.exportHtml} />
+        <ToolButton label={t.docx} icon="docx" disabled={exporting} onclick={actions.exportDocx} />
+        <ToolButton label={t.dotx} icon="dotx" disabled={exporting} onclick={actions.exportDotx} />
+        <ToolButton label={t.pdf} icon="pdf" disabled={exporting} onclick={actions.exportPdf} />
+        <ToolButton label={t.html} icon="html" disabled={exporting} onclick={actions.exportHtml} />
       </div>
     </div>
   </div>
@@ -298,9 +298,9 @@
 
 <style>
   .ribbon {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sheet);
     padding: var(--space-1) var(--space-2) var(--space-2);
   }
   .toolbar {
@@ -309,7 +309,7 @@
     align-items: flex-end;
     gap: var(--space-2) var(--space-3);
     padding-top: var(--space-2);
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--line);
   }
   .group {
     display: flex;
@@ -319,7 +319,7 @@
   }
   .group + .group {
     padding-inline-start: var(--space-3);
-    border-inline-start: 1px solid var(--border);
+    border-inline-start: 1px solid var(--line);
   }
   .pick {
     display: flex;
@@ -335,9 +335,6 @@
     background: var(--bg);
     font-size: 1rem;
     max-width: 12rem;
-  }
-  :global(.glyph-s) {
-    text-decoration: line-through;
   }
   /* At hand while writing a long text. Not on low screens (a phone on its side
      with the keyboard up), where it would leave no room for the text. */

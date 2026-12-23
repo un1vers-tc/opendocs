@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { COLORS, type Color } from "./color.svelte";
 
 /** WCAG relative luminance of a `#rrggbb` colour. */
 function luminance(hex: string): number {
@@ -15,14 +16,21 @@ function ratio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Reads the `--token: #hex` declarations of one theme block of theme.css. */
-function tokens(theme: "light" | "dark"): Record<string, string> {
-  const css = readFileSync("src/lib/ui/theme.css", "utf8");
-  const block = new RegExp(`:root\\[data-theme="${theme}"\\]\\s*\\{([^}]*)\\}`).exec(css)?.[1];
-  if (!block) throw new Error(`theme block not found: ${theme}`);
+const css = ["theme.css", "colors.css"].map((file) => readFileSync(`src/lib/ui/${file}`, "utf8")).join("\n");
+
+/** Reads the `--token: #hex` declarations of the block with exactly this selector. */
+function block(selector: string): Record<string, string> {
+  const start = css.indexOf(`${selector} {`);
+  if (start < 0) throw new Error(`block not found: ${selector}`);
   const out: Record<string, string> = {};
-  for (const m of block.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})/g)) out[m[1]!] = m[2]!;
+  for (const m of css.slice(start, css.indexOf("\n}", start)).matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})/g)) out[m[1]!] = m[2]!;
   return out;
+}
+
+/** Every token of a theme, with those of the chosen colour on top. */
+function tokens(theme: "light" | "dark", color: Color): Record<string, string> {
+  const base = block(`:root[data-theme="${theme}"]`);
+  return color === "morado" ? base : { ...base, ...block(`:root[data-theme="${theme}"][data-color="${color}"]`) };
 }
 
 // [foreground, background] pairs used for text: WCAG 1.4.3 needs 4.5:1.
@@ -40,6 +48,15 @@ const TEXT_PAIRS: [string, string][] = [
   ["ok", "bg"],
   ["warn", "bg"],
   ["danger", "bg"],
+  ["text", "surface-3"],
+  ["text-muted", "surface-2"],
+  ["primary-text", "surface-3"],
+  ["ok", "surface-2"],
+  ["warn", "surface-2"],
+  ["ok", "ok-bg"],
+  ["warn", "warn-bg"],
+  ["text", "warn-bg"],
+  ["danger", "danger-bg"],
 ];
 
 // Boundaries of controls and focus indicators: WCAG 1.4.11 needs 3:1.
@@ -52,12 +69,15 @@ const UI_PAIRS: [string, string][] = [
   ["primary-hover", "bg"],
   ["primary", "bg"],
   ["primary", "surface"],
+  ["primary", "surface-2"],
   ["ok", "surface-2"],
   ["danger", "surface-2"],
 ];
 
-describe.each(["light", "dark"] as const)("theme %s", (theme) => {
-  const t = tokens(theme);
+const themes = (["light", "dark"] as const).flatMap((theme) => COLORS.map((color) => [theme, color] as const));
+
+describe.each(themes)("theme %s, colour %s", (theme, color) => {
+  const t = tokens(theme, color);
 
   it.each(TEXT_PAIRS)("text %s on %s is at least 4.5:1", (fg, bg) => {
     expect(ratio(t[fg]!, t[bg]!)).toBeGreaterThanOrEqual(4.5);

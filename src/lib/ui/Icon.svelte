@@ -20,6 +20,18 @@
   import FileType from "@lucide/svelte/icons/file-type";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Folders from "@lucide/svelte/icons/files";
+  import History from "@lucide/svelte/icons/history";
+  import Info from "@lucide/svelte/icons/info";
+  import Lock from "@lucide/svelte/icons/lock-keyhole";
+  import Numbers from "@lucide/svelte/icons/hash";
+  import Palette from "@lucide/svelte/icons/palette";
+  import Percent from "@lucide/svelte/icons/percent";
+  import Person from "@lucide/svelte/icons/user-round";
+  import Phone from "@lucide/svelte/icons/tablet-smartphone";
+  import Redo from "@lucide/svelte/icons/redo-2";
+  import Rule from "@lucide/svelte/icons/scale";
+  import Shield from "@lucide/svelte/icons/shield-check";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
   import School from "@lucide/svelte/icons/graduation-cap";
   import Moon from "@lucide/svelte/icons/moon";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -55,6 +67,18 @@
     template: FileType,
     open: FolderOpen,
     documents: Folders,
+    backup: History,
+    info: Info,
+    lock: Lock,
+    numbers: Numbers,
+    colors: Palette,
+    taxes: Percent,
+    person: Person,
+    devices: Phone,
+    redo: Redo,
+    law: Rule,
+    privacy: Shield,
+    ai: Sparkles,
     school: School,
     moon: Moon,
     edit: Pencil,

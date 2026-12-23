@@ -33,6 +33,7 @@
   import { es } from "../../lib/i18n/es";
   import { openInTab } from "../../lib/navigate.svelte";
   import Button from "../../lib/ui/Button.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Dialog from "../../lib/ui/Dialog.svelte";
   import SavedFile from "../../lib/ui/SavedFile.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
@@ -1178,10 +1179,7 @@
 <div class="screen" class:easy onkeydown={onKeydown}>
   <h2 class="sr-only">{title || t.untitled}</h2>
   <div class="topbar">
-    <Button onclick={back}>
-      <span aria-hidden="true">←</span>
-      {es.editor.back}
-    </Button>
+    <Button icon="back" onclick={back}>{es.editor.back}</Button>
     <label class="title">
       <span class="field-label">{t.sheetTitle}</span>
       <input
@@ -1194,7 +1192,7 @@
       />
     </label>
     <p class="save" data-status={status}>
-      <span aria-hidden="true">{status === "saved" ? "✓" : status === "error" ? "⚠" : "…"}</span>
+      <Icon name={status === "saved" ? "ok" : status === "error" ? "warn" : "edit"} />
       {statusText}
     </p>
     {#if status === "error"}
@@ -1222,7 +1220,7 @@
   </div>
 
   {#if loadFailed}
-    <p class="problem" role="alert"><span aria-hidden="true">⚠</span> {t.loadFailed}</p>
+    <p class="problem" role="alert"><Icon name="warn" /> {t.loadFailed}</p>
   {:else if !engine}
     <p role="status">{t.loading}</p>
   {:else}
@@ -1233,14 +1231,14 @@
           class="btn tool"
           aria-disabled={!canUndo}
           aria-keyshortcuts="Control+Z"
-          onclick={() => travel(true)}><span aria-hidden="true">↶</span> {t.undo}</button
+          onclick={() => travel(true)}><Icon name="undo" />{t.undo}</button
         >
         <button
           type="button"
           class="btn tool"
           aria-disabled={!canRedo}
           aria-keyshortcuts="Control+Y"
-          onclick={() => travel(false)}><span aria-hidden="true">↷</span> {t.redo}</button
+          onclick={() => travel(false)}><Icon name="redo" />{t.redo}</button
         >
       </div>
     {/snippet}
@@ -1273,15 +1271,15 @@
     {#if easy}
       <div class="tools easy-tools">
         <button type="button" class="btn btn-primary" onclick={() => void addLine()}
-          ><span aria-hidden="true">+</span> {t.easy.addLine}</button
+          ><Icon name="add" />{t.easy.addLine}</button
         >
-        <button type="button" class="btn" onclick={() => void removeLine()}>{t.easy.removeLine}</button>
-        <button type="button" class="btn" onclick={() => void addUp()}>{t.easy.addUp}</button>
+        <button type="button" class="btn" onclick={() => void removeLine()}><Icon name="remove" />{t.easy.removeLine}</button>
+        <button type="button" class="btn" onclick={() => void addUp()}><Icon name="sum" />{t.easy.addUp}</button>
         <button type="button" class="btn" aria-disabled={!canUndo} aria-keyshortcuts="Control+Z" onclick={() => travel(true)}
-          ><span aria-hidden="true">↶</span> {t.undo}</button
+          ><Icon name="undo" />{t.undo}</button
         >
         {#if filled > 0}
-          <button type="button" class="btn" onclick={() => (listOpen = true)}>{t.toDocument.button}</button>
+          <button type="button" class="btn" onclick={() => (listOpen = true)}><Icon name="invoice" />{t.toDocument.button}</button>
         {/if}
       </div>
     {:else}
@@ -1377,7 +1375,7 @@
           <p id="{uid}-write" class="hint">{t.easy.writeHint}</p>
         {/if}
         {#if activeView.error}
-          <p class="problem"><span aria-hidden="true">⚠</span> {errorExplanation(activeView.error.type)}</p>
+          <p class="problem"><Icon name="warn" /> {errorExplanation(activeView.error.type)}</p>
         {/if}
       </div>
     {:else}
@@ -1418,12 +1416,12 @@
       </div>
       <p id="{uid}-box-hint" class="hint box-hint">{t.cellBoxHint}</p>
       {#if boxError}
-        <p id="{uid}-box-error" class="problem" role="alert"><span aria-hidden="true">⚠</span> {boxError}</p>
+        <p id="{uid}-box-error" class="problem" role="alert"><Icon name="warn" /> {boxError}</p>
       {/if}
       {#if activeView.error}
         <p class="problem" id="{uid}-problem">
           <strong>{t.problemTitle.replace("{cell}", activeName)}.</strong>
-          <span aria-hidden="true">⚠</span>
+          <Icon name="warn" />
           {t.errorLine
             .replace("{code}", activeView.error.code)
             .replace("{explanation}", errorExplanation(activeView.error.type))}
@@ -1559,9 +1557,8 @@
 <style>
   .notes {
     padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--border);
-    border-left-width: 6px;
-    border-radius: var(--radius);
+    border-radius: var(--radius-sheet);
+    background: var(--warn-bg);
   }
   .notes h3 {
     margin: 0;
@@ -1606,6 +1603,9 @@
     font-weight: 700;
   }
   .save {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
     margin: 0;
     font-weight: 600;
     min-width: 9rem;
@@ -1625,7 +1625,7 @@
   .tools {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
+    gap: var(--space-2);
   }
   .format {
     display: flex;
@@ -1674,9 +1674,8 @@
 
   .empty {
     padding: var(--space-3);
-    border: 2px dashed var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
+    border-radius: var(--radius-sheet);
+    background: var(--bg);
   }
   .empty h3 {
     margin: 0 0 var(--space-1);
@@ -1689,9 +1688,10 @@
   .problem {
     margin: 0;
     padding: var(--space-2) var(--space-3);
-    border: 2px solid var(--danger);
     border-radius: var(--radius);
-    background: var(--surface);
+    background: var(--danger-bg);
+    color: var(--danger);
+    font-weight: 600;
   }
 
   .bar {
@@ -1721,6 +1721,7 @@
     overflow: auto;
     border: 1px solid var(--border);
     border-radius: var(--radius);
+    background: var(--bg);
   }
   /* Fixed layout: the browser does not measure every cell again when the
      selection moves (a big sheet on a phone stays quick). */
@@ -1740,8 +1741,8 @@
   td {
     height: 2.25rem;
     padding: 0 var(--space-2);
-    border-right: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
     white-space: nowrap;
     /* Keeps the focused cell out from under the sticky headers. */
     scroll-margin: 2.75rem 2.5rem 0.5rem 3.5rem;
@@ -1829,8 +1830,14 @@
   }
   .here {
     padding: var(--space-3);
-    border: 2px solid var(--primary);
-    border-radius: var(--radius);
+    border-radius: var(--radius-sheet);
+    background: var(--bg);
+  }
+  .here input[type="text"] {
+    min-height: 3.25rem;
+    border-width: 2px;
+    border-color: var(--primary);
+    font-size: 1.25rem;
   }
   .here p {
     margin: 0;

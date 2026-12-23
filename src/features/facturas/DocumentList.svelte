@@ -144,4 +144,18 @@
     height: 1.25rem;
     accent-color: var(--primary);
   }
+  /* Phone: two filters in a row, so that the documents are on the first screen. */
+  @media (max-width: 40rem) {
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    }
+    .filters legend,
+    .filters .check {
+      grid-column: 1 / -1;
+    }
+    .filters select {
+      width: 100%;
+    }
+  }
 </style>

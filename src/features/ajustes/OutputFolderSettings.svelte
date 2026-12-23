@@ -14,6 +14,7 @@
   import { isPhone } from "../../lib/api/sync";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
 
   interface Props {
@@ -68,7 +69,7 @@
     <p class="path">{folder.path}</p>
     {#if !folder.chosen}<p>{t.folderProposed}</p>{/if}
     {#if folder.google_drive}
-      <p class="note"><span aria-hidden="true">☁️</span> {t.folderDrive}</p>
+      <p class="note"><Icon name="cloud" /> {t.folderDrive}</p>
     {/if}
     <div class="actions">
       <Button {busy} onclick={() => run(chooseOutputFolder, t.folderSaved)}>{t.changeFolder}</Button>

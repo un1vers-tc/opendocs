@@ -14,6 +14,7 @@
   import { addPersonalWord, personalWords, removePersonalWord, spellSuggest } from "../../lib/api/spell";
   import { es } from "../../lib/i18n/es";
   import Button from "../../lib/ui/Button.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
   import { announce } from "../../lib/ui/toast.svelte";
   import { nextError, spellState, type SpellError, type SpellStorage } from "./spell";
 
@@ -212,7 +213,7 @@
   {:else if view.pending && !current}
     <p>{t.checking}</p>
   {:else if !current}
-    <p class="ok"><span aria-hidden="true">✓</span> {t.none}</p>
+    <p class="ok"><Icon name="ok" /> {t.none}</p>
   {:else}
     <p class="word" id="{uid}-word">
       <strong>{t.word.replace("{w}", current.word)}</strong>
